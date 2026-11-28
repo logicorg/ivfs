@@ -9,10 +9,13 @@
     <script>
       try {
         const theme = localStorage.getItem("ivfs-theme")
+        const mild = theme === "mild-dark"
         const dark =
           theme === "dark" ||
+          mild ||
           (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
         document.documentElement.classList.toggle("dark", dark)
+        document.documentElement.classList.toggle("mild-dark", mild)
       } catch {}
     </script>
   </head>

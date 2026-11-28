@@ -1,12 +1,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 
-import { parseTheme, resolveTheme, themeStorageKey, type Theme } from "@/lib/theme"
+import { parseTheme, resolveTheme, themeClasses, themeStorageKey, type Theme } from "@/lib/theme"
 
 const darkQuery = "(prefers-color-scheme: dark)"
 
 const ThemeContext = createContext<{ theme: Theme; setTheme: (theme: Theme) => void } | null>(null)
 
-// ThemeProvider keeps the .dark class on <html> in line with the reader's
+// ThemeProvider keeps the .dark and .mild-dark classes on <html> in line with the reader's
 // choice, and with the operating system while that choice is "system".
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => parseTheme(readStored()))
@@ -14,8 +14,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const media = window.matchMedia(darkQuery)
     const apply = () => {
-      const dark = resolveTheme(theme, media.matches) === "dark"
-      document.documentElement.classList.toggle("dark", dark)
+      const classes = themeClasses(resolveTheme(theme, media.matches))
+      for (const [name, on] of Object.entries(classes)) {
+        document.documentElement.classList.toggle(name, on)
+      }
     }
     apply()
     if (theme !== "system") {

@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun } from "lucide-react"
+import { CloudMoon, Monitor, Moon, Sun } from "lucide-react"
 
 import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
@@ -33,6 +33,10 @@ export function ThemeToggle() {
           <DropdownMenuRadioItem value="dark">
             <Moon />
             Dark
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="mild-dark">
+            <CloudMoon />
+            Mild dark
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="system">
             <Monitor />
