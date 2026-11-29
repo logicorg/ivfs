@@ -13,7 +13,6 @@ import (
 	ledgeraccountswf "github.com/logicorg/ivfs/finance/workflows/ledger/accounts"
 	journalwf "github.com/logicorg/ivfs/finance/workflows/ledger/journal"
 	"github.com/logicorg/ivfs/pkg/model"
-	"github.com/logicorg/ivfs/pkg/ptr"
 	"github.com/shopspring/decimal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -21,9 +20,6 @@ import (
 // The steps OpenAccount and AddBalance share. Each runs a lower-level workflow
 // as a child, and each is retrieve-or-insert, so running them again changes
 // nothing.
-
-// openingBalanceDescription describes every opening balance entry.
-const openingBalanceDescription = "Opening balance"
 
 // financialAccountRef is the financial account balances are opened in, with
 // the names the result rows show.
@@ -80,23 +76,25 @@ func openBalances(
 		result.Balances = append(result.Balances, summarise(sharedAccount, nil))
 	}
 
-	postings := openingBalancePostings(balances[0].ID, balances[0].Kind, shared[0].ID, opening)
-	if postings == nil {
+	if opening.IsZero() {
 		return result, nil
 	}
-	var posted jt.PostJournalEntryResult
-	err := workflow.ExecuteChildWorkflow(ctx, journalwf.PostJournalEntry, jt.PostJournalEntryInput{
-		IdempotencyKey: openingBalanceKey(balances[0].ID),
-		OccurredAt:     at,
-		Description:    ptr.NewPtr(openingBalanceDescription),
-		Postings:       postings,
-	}).Get(ctx, &posted)
+	var set jt.SetOpeningBalanceResult
+	err := workflow.ExecuteChildWorkflow(ctx, journalwf.SetOpeningEntry, jt.SetOpeningBalanceInput{
+		LedgerAccountID:  balances[0].ID,
+		OpeningAccountID: shared[0].ID,
+		Amount:           opening,
+		At:               at,
+		IfAbsent:         true,
+	}).Get(ctx, &set)
 	if err != nil {
-		return nil, fmt.Errorf("post the opening balance of %s: %w", balances[0].Name, err)
+		return nil, fmt.Errorf("set the opening balance of %s: %w", balances[0].Name, err)
 	}
-	result.OpeningEntries = append(result.OpeningEntries, ast.OpeningEntry{
-		LedgerAccountID: balances[0].ID, JournalEntryID: posted.JournalEntryID,
-	})
+	if set.JournalEntryID != nil {
+		result.OpeningEntries = append(result.OpeningEntries, ast.OpeningEntry{
+			LedgerAccountID: balances[0].ID, JournalEntryID: *set.JournalEntryID,
+		})
+	}
 	return result, nil
 }
 

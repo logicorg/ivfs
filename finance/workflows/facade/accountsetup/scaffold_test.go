@@ -4,9 +4,7 @@ import (
 	"testing"
 
 	ast "github.com/logicorg/ivfs/finance/common/types/accountsetuptypes"
-	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
 	"github.com/logicorg/ivfs/pkg/model"
-	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
 )
 
@@ -129,73 +127,6 @@ func TestBuiltInInstitution(t *testing.T) {
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			require.Equal(t, tc.want, builtInInstitution(tc.input))
-		})
-	}
-}
-
-func TestOpeningBalanceKey(t *testing.T) {
-	require.Equal(t, "opening-balance:42", openingBalanceKey(42))
-}
-
-// TestOpeningBalancePostings checks that an opening balance is booked in the
-// balance's natural direction against "Opening balances": a debit for money
-// held in an asset, a credit for money owed on a liability, the other way
-// round for a negative amount, and nothing for zero.
-func TestOpeningBalancePostings(t *testing.T) {
-	const balance, opening = 10, 20
-
-	tests := map[string]struct {
-		kind   model.LedgerAccountKind
-		amount string
-		want   []jt.PostingInput
-	}{
-		"money held in an asset": {
-			kind:   model.LedgerAccountAsset,
-			amount: "1200.50",
-			want: []jt.PostingInput{
-				{LedgerAccountID: balance, Amount: decimal.RequireFromString("1200.50"), Side: model.PostingDebit},
-				{LedgerAccountID: opening, Amount: decimal.RequireFromString("1200.50"), Side: model.PostingCredit},
-			},
-		},
-		"an overdrawn asset": {
-			kind:   model.LedgerAccountAsset,
-			amount: "-75",
-			want: []jt.PostingInput{
-				{LedgerAccountID: balance, Amount: decimal.NewFromInt(75), Side: model.PostingCredit},
-				{LedgerAccountID: opening, Amount: decimal.NewFromInt(75), Side: model.PostingDebit},
-			},
-		},
-		"money owed on a card": {
-			kind:   model.LedgerAccountLiability,
-			amount: "300",
-			want: []jt.PostingInput{
-				{LedgerAccountID: balance, Amount: decimal.NewFromInt(300), Side: model.PostingCredit},
-				{LedgerAccountID: opening, Amount: decimal.NewFromInt(300), Side: model.PostingDebit},
-			},
-		},
-		"a card in credit": {
-			kind:   model.LedgerAccountLiability,
-			amount: "-20",
-			want: []jt.PostingInput{
-				{LedgerAccountID: balance, Amount: decimal.NewFromInt(20), Side: model.PostingDebit},
-				{LedgerAccountID: opening, Amount: decimal.NewFromInt(20), Side: model.PostingCredit},
-			},
-		},
-		"zero": {
-			kind:   model.LedgerAccountAsset,
-			amount: "0.00",
-		},
-	}
-
-	for name, tc := range tests {
-		t.Run(name, func(t *testing.T) {
-			got := openingBalancePostings(balance, tc.kind, opening, decimal.RequireFromString(tc.amount))
-			require.Len(t, got, len(tc.want))
-			for i := range tc.want {
-				require.Equal(t, tc.want[i].LedgerAccountID, got[i].LedgerAccountID)
-				require.Equal(t, tc.want[i].Side, got[i].Side)
-				require.Truef(t, tc.want[i].Amount.Equal(got[i].Amount), "amount %s, want %s", got[i].Amount, tc.want[i].Amount)
-			}
 		})
 	}
 }

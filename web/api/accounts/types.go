@@ -185,3 +185,46 @@ type DeleteAccountInput struct {
 type DeletionPreviewInput struct {
 	ID int64 `path:"id" minimum:"1"`
 }
+
+// OpeningBalanceInput is the request of GET
+// /api/ledger-accounts/{id}/opening-balance.
+type OpeningBalanceInput struct {
+	ID int64 `path:"id" minimum:"1"`
+}
+
+// OpeningBalance is a balance's opening entry.
+type OpeningBalance struct {
+	Amount         gateway.Amount `json:"amount" doc:"the money held, or owed for a liability; negative for the other way round"`
+	At             time.Time      `json:"at"`
+	JournalEntryID int64          `json:"journalEntryId"`
+}
+
+// OpeningBalanceOutput is the response of GET
+// /api/ledger-accounts/{id}/opening-balance.
+type OpeningBalanceOutput struct {
+	Body OpeningBalance
+}
+
+// OpeningBalanceForm sets a balance's opening balance.
+type OpeningBalanceForm struct {
+	Amount gateway.Amount `json:"amount" doc:"the money held, or owed for a liability; zero removes the opening balance"`
+	At     time.Time      `json:"at" required:"false" doc:"the instant it holds at, before every other posting on the balance; now if omitted"`
+}
+
+// SetOpeningBalanceInput is the request of POST
+// /api/ledger-accounts/{id}/opening-balance.
+type SetOpeningBalanceInput struct {
+	ID   int64 `path:"id" minimum:"1"`
+	Body OpeningBalanceForm
+}
+
+// SetOpeningBalance is the balance's opening entry after the change.
+type SetOpeningBalance struct {
+	JournalEntryID *int64 `json:"journalEntryId,omitempty" doc:"none once the opening balance is removed"`
+}
+
+// SetOpeningBalanceOutput is the response of POST
+// /api/ledger-accounts/{id}/opening-balance.
+type SetOpeningBalanceOutput struct {
+	Body SetOpeningBalance
+}

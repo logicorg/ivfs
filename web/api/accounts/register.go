@@ -25,4 +25,6 @@ func Register(api huma.API, c client.Client) {
 	registerRenameLedgerAccount(api, c)
 	registerOpen(api, c)
 	registerAddBalance(api, c)
+	registerOpeningBalance(api, c)
+	registerSetOpeningBalance(api, c)
 }

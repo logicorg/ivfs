@@ -5,7 +5,8 @@
 - Depends on: [ADR 0002](0002-ledger-domain-and-application-api.md), [ADR 0003](0003-categories-and-tags.md), [ADR 0004](0004-position-subledger.md), and [ADR 0005](0005-uniqueness-and-idempotent-creation.md)
 - Amends: ADR 0003 (where the category facade lives and how it is built) and ADR 0005 (a create that matches a closed row)
 - Amended by: [ADR 0019](0019-currency-neutral-categories.md) ("Expenses" and "Income"
-  are shared accounts)
+  are shared accounts), and [#88](https://github.com/logicorg/ivfs/issues/88) (an opening
+  balance set or changed later, and a differing one refused)
 - Related: [RFC 0001](../rfcs/0001-financial-account-identifiers.md) (recording account identifiers)
 
 ## Context
@@ -233,6 +234,25 @@ the entry instead of posting a second one, so a balance has at most one
 opening balance. A different amount sent later is not reconciled, as with any
 retrieve-or-insert; a wrong opening balance is corrected by editing or
 deleting its entry (ADR 0017).
+
+**Amended by #88.** Every opening balance now goes through one activity,
+`SetOpeningBalance`, which checks and writes in one transaction with the
+balance locked:
+
+- `OpenAccount` and `AddBalance` call it only to add a missing one. The same
+  amount again returns the entry unchanged. A different amount fails with
+  `ErrResourceConflict` instead of being silently dropped, and still writes
+  nothing.
+- The `SetOpeningBalance` workflow sets one on a balance that has none, changes
+  an existing one in place (same id and key, as a replace in ADR 0017), and
+  deletes it for zero, which frees the key (ADR 0011). It accepts any asset or
+  liability of a financial account except "Investments". A closed balance,
+  financial account or institution fails with `ErrResourceClosed`.
+- In both cases the date must be strictly before every other posting on that
+  balance, or the running balance before it would be wrong. A later date fails
+  with `ErrInvalidParameter`, which names the earliest posting. Postings on the
+  account's other balances don't count, and a change of amount alone always
+  passes.
 
 ### Results
 

@@ -735,6 +735,26 @@ export type OpenedAccount = {
     outcome: 'opened' | 'institution_not_found';
 };
 
+export type OpeningBalance = {
+    /**
+     * the money held, or owed for a liability; negative for the other way round
+     */
+    amount: string;
+    at: string;
+    journalEntryId: number;
+};
+
+export type OpeningBalanceForm = {
+    /**
+     * the money held, or owed for a liability; zero removes the opening balance
+     */
+    amount: string;
+    /**
+     * the instant it holds at, before every other posting on the balance; now if omitted
+     */
+    at?: string;
+};
+
 export type OpeningCurrency = {
     /**
      * ISO 4217 code, such as EUR
@@ -859,6 +879,13 @@ export type SellForm = {
      * the units sold, greater than zero
      */
     units: string;
+};
+
+export type SetOpeningBalance = {
+    /**
+     * none once the opening balance is removed
+     */
+    journalEntryId?: number;
 };
 
 export type SplitForm = {
@@ -2752,6 +2779,80 @@ export type PreviewLedgerAccountDeletionResponses = {
 };
 
 export type PreviewLedgerAccountDeletionResponse = PreviewLedgerAccountDeletionResponses[keyof PreviewLedgerAccountDeletionResponses];
+
+export type GetOpeningBalanceData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/ledger-accounts/{id}/opening-balance';
+};
+
+export type GetOpeningBalanceErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetOpeningBalanceError = GetOpeningBalanceErrors[keyof GetOpeningBalanceErrors];
+
+export type GetOpeningBalanceResponses = {
+    /**
+     * OK
+     */
+    200: OpeningBalance;
+};
+
+export type GetOpeningBalanceResponse = GetOpeningBalanceResponses[keyof GetOpeningBalanceResponses];
+
+export type SetOpeningBalanceData = {
+    body: OpeningBalanceForm;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/ledger-accounts/{id}/opening-balance';
+};
+
+export type SetOpeningBalanceErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type SetOpeningBalanceError = SetOpeningBalanceErrors[keyof SetOpeningBalanceErrors];
+
+export type SetOpeningBalanceResponses = {
+    /**
+     * OK
+     */
+    200: SetOpeningBalance;
+};
+
+export type SetOpeningBalanceResponse = SetOpeningBalanceResponses[keyof SetOpeningBalanceResponses];
 
 export type RenameLedgerAccountData = {
     body: AccountName;

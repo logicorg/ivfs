@@ -18,7 +18,8 @@ func registerAddBalance(api huma.API, c client.Client) {
 		Path:        "/api/financial-accounts/{id}/balances",
 		Summary:     "Add a named balance to a financial account",
 		Description: "Adds an asset balance, such as a savings vault, in a currency, and books its opening balance. " +
-			"A balance with the same name and currency in the account is returned unchanged, with no second opening entry.",
+			"A balance with the same name and currency in the account is returned unchanged, with no second opening entry; " +
+			"a different opening balance for it is a conflict, changed instead from the ledger account.",
 		Tags:   tags,
 		Errors: []int{http.StatusUnprocessableEntity, http.StatusNotFound, http.StatusConflict},
 	}, func(ctx context.Context, in *AddBalanceInput) (*AddBalanceOutput, error) {

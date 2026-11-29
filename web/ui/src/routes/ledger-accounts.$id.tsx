@@ -8,6 +8,7 @@ import {
   closeLedgerAccountMutation,
   deleteLedgerAccountMutation,
   getLedgerAccountBalanceOptions,
+  getOpeningBalanceOptions,
   listCurrenciesOptions,
   listJournalEntriesInfiniteOptions,
   previewLedgerAccountDeletionOptions,
@@ -17,12 +18,14 @@ import { CloseDialog } from "@/components/close-dialog"
 import { DeleteDialog } from "@/components/delete-dialog"
 import { ProblemMessages } from "@/components/form-fields"
 import { JournalEntrySheet } from "@/components/journal-entry-sheet"
+import { OpeningBalanceDialog } from "@/components/opening-balance-dialog"
 import { RenameDialog } from "@/components/rename-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDate } from "@/lib/dates"
 import { formatAmount } from "@/lib/money"
+import { canHaveOpeningBalance, isNoOpeningBalance } from "@/lib/opening-balance"
 import { statementLines } from "@/lib/statement"
 
 // pageSize is how many entries each "Show older entries" loads.
@@ -62,6 +65,7 @@ function Statement() {
       ) : (
         <>
           <StatementHeader balance={balance.data} />
+          <OpeningBalanceLine balance={balance.data} />
           <Entries
             account={balance.data}
             onSelect={(entryId) => navigate({ search: { entry: entryId }, replace: entry !== undefined })}
@@ -140,6 +144,51 @@ function StatementHeader({ balance }: { balance: Balance }) {
         variables={{ path }}
         onDeleted={() => void navigate({ to: "/accounts" })}
       />
+    </div>
+  )
+}
+
+// OpeningBalanceLine shows what the balance opened with, and offers to set or
+// change it where it can have one.
+function OpeningBalanceLine({ balance }: { balance: Balance }) {
+  const currencies = useQuery(listCurrenciesOptions())
+  const precision = currencies.data?.currencies.find((currency) => currency.id === balance.currencyId)?.precision
+  const offered = canHaveOpeningBalance(balance)
+  const opening = useQuery({
+    ...getOpeningBalanceOptions({ path: { id: balance.ledgerAccountId } }),
+    enabled: offered,
+    retry: (count, error) => !isNoOpeningBalance(error) && count < 3,
+  })
+  const [setting, setSetting] = useState(false)
+
+  if (!offered) {
+    return null
+  }
+  if (opening.isPending) {
+    return <p className="text-sm text-muted-foreground">Loading the opening balance…</p>
+  }
+  if (opening.isError && !isNoOpeningBalance(opening.error)) {
+    return <ProblemMessages error={opening.error} />
+  }
+  const current = opening.data
+
+  return (
+    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+      {current ? (
+        <span>
+          Opened with{" "}
+          <span className="font-medium text-foreground tabular-nums">
+            {formatAmount(current.amount, balance.currencyCode, precision)}
+          </span>{" "}
+          on {formatDate(current.at)}
+        </span>
+      ) : (
+        <span>No opening balance</span>
+      )}
+      <Button variant="ghost" size="sm" onClick={() => setSetting(true)}>
+        {current ? "Change opening balance" : "Set opening balance"}
+      </Button>
+      <OpeningBalanceDialog open={setting} onOpenChange={setSetting} balance={balance} current={current} />
     </div>
   )
 }
