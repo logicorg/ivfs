@@ -33,9 +33,12 @@ function TemporalStatus() {
         {health.isPending ? (
           <Badge variant="outline">checking…</Badge>
         ) : health.isSuccess ? (
-          <Badge variant="secondary">reachable</Badge>
+          <Badge variant="success">reachable</Badge>
         ) : (
-          <Badge variant="destructive">{health.error.detail ?? "the gateway is unreachable"}</Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="destructive">unreachable</Badge>
+            <span className="text-sm text-muted-foreground">{health.error.detail ?? "the gateway is unreachable"}</span>
+          </div>
         )}
       </CardContent>
     </Card>
