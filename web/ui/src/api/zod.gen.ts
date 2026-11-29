@@ -43,8 +43,16 @@ export const zAsset = z.object({
     ticker: z.string().optional()
 });
 
+export const zAssetChanges = z.object({
+    description: z.string().optional(),
+    isin: z.string().optional(),
+    name: z.string().min(1).optional(),
+    ticker: z.string().optional()
+});
+
 export const zAssetForm = z.object({
     description: z.string().optional(),
+    isin: z.string().optional(),
     kind: z.enum([
         'equity',
         'stock',
@@ -657,6 +665,35 @@ export const zCreateAssetBody = zAssetForm;
  * OK
  */
 export const zCreateAssetResponse = zCreatedAsset;
+
+export const zDeleteAssetPath = z.object({
+    id: z.int().gte(1)
+});
+
+/**
+ * No Content
+ */
+export const zDeleteAssetResponse = z.void();
+
+export const zGetAssetPath = z.object({
+    id: z.int().gte(1)
+});
+
+/**
+ * OK
+ */
+export const zGetAssetResponse = zAsset;
+
+export const zUpdateAssetBody = zAssetChanges;
+
+export const zUpdateAssetPath = z.object({
+    id: z.int().gte(1)
+});
+
+/**
+ * No Content
+ */
+export const zUpdateAssetResponse = z.void();
 
 export const zListAssetValuesPath = z.object({
     id: z.int().gte(1)

@@ -31,6 +31,15 @@ func (s *UnitTestSuite) Test_InsertAsset() {
 			params:   at.InsertAssetParams{Name: "Apple Inc.", Kind: model.AssetKindETF},
 			want:     model.Asset{Name: "Apple Inc.", Kind: model.AssetKindStock, Ticker: ptr.NewPtr("AAPL")},
 		},
+		"an asset with an ISIN": {
+			params: at.InsertAssetParams{Name: "iShares Core MSCI World", Kind: model.AssetKindETF, ISIN: ptr.NewPtr("IE00B4L5Y983")},
+			want:   model.Asset{Name: "iShares Core MSCI World", Kind: model.AssetKindETF, ISIN: ptr.NewPtr("IE00B4L5Y983")},
+		},
+		"an ISIN another asset has": {
+			existing:  &model.Asset{Name: "Gold", Kind: model.AssetKindCommodity, ISIN: ptr.NewPtr("XC0009655157")},
+			params:    at.InsertAssetParams{Name: "Physical gold", ISIN: ptr.NewPtr("XC0009655157")},
+			wantError: "resource Asset conflict",
+		},
 		"a blank name": {
 			params:    at.InsertAssetParams{Name: " ", Kind: model.AssetKindStock},
 			wantError: "missing required parameters: Name",
@@ -41,6 +50,7 @@ func (s *UnitTestSuite) Test_InsertAsset() {
 		s.Run(name, func() {
 			if tc.existing != nil {
 				temporaltesting.Insert(s.T(), s.DB, tc.existing)
+				defer temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.Asset)(nil), tc.existing.ID)
 			}
 
 			// A second run is a retry: it must return the same asset and store
@@ -69,6 +79,7 @@ func (s *UnitTestSuite) Test_InsertAsset() {
 			require.Equal(s.T(), tc.want.Kind, stored[0].Kind)
 			require.Equal(s.T(), tc.want.Ticker, stored[0].Ticker)
 			require.Equal(s.T(), tc.want.Description, stored[0].Description)
+			require.Equal(s.T(), tc.want.ISIN, stored[0].ISIN)
 
 			temporaltesting.Delete(s.T(), s.DB, (*model.Asset)(nil), ids[0])
 		})

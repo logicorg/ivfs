@@ -18,13 +18,16 @@ func registerCreate(api huma.API, c client.Client) {
 		Method:      http.MethodPost,
 		Path:        "/api/assets",
 		Summary:     "Create an asset, or find the one with its name",
-		Description: "An asset with the name already is returned as it is, its kind, ticker, and description unchanged.",
+		Description: "An asset with the name already is returned as it is, its kind, ticker, ISIN, and description unchanged. A new asset with the ISIN of another is a conflict.",
 		Tags:        tags,
-		Errors:      []int{http.StatusUnprocessableEntity},
+		Errors:      []int{http.StatusUnprocessableEntity, http.StatusConflict},
 	}, func(ctx context.Context, in *CreateAssetInput) (*CreateAssetOutput, error) {
 		params := at.InsertAssetParams{Name: in.Body.Name, Kind: model.AssetKind(in.Body.Kind)}
 		if in.Body.Ticker != "" {
 			params.Ticker = &in.Body.Ticker
+		}
+		if in.Body.ISIN != "" {
+			params.ISIN = &in.Body.ISIN
 		}
 		if in.Body.Description != "" {
 			params.Description = &in.Body.Description

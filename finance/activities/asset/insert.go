@@ -9,11 +9,13 @@ import (
 	at "github.com/logicorg/ivfs/finance/common/types/assettypes"
 	"github.com/logicorg/ivfs/internal/pkg/errors"
 	"github.com/logicorg/ivfs/pkg/model"
+	"github.com/logicorg/ivfs/pkg/sqllib"
 )
 
 // InsertAsset is an activity that inserts an asset in the database, or
 // returns the one with its name unchanged. An asset with no kind is stored as
-// other, since nothing reads an empty kind.
+// other, since nothing reads an empty kind. An ISIN another asset has is a
+// conflict.
 func (a *AssetActivity) InsertAsset(
 	ctx context.Context,
 	params at.InsertAssetParams,
@@ -46,8 +48,12 @@ func (a *AssetActivity) InsertAsset(
 		Kind:        kind,
 		Description: params.Description,
 		Ticker:      params.Ticker,
+		ISIN:        params.ISIN,
 	}
 	_, err = db.NewInsert().Model(asset).Returning("id").Exec(ctx)
+	if conflict := sqllib.AlreadyExists(err, "Asset"); conflict != nil {
+		return nil, conflict
+	}
 	if err != nil {
 		return nil, err
 	}

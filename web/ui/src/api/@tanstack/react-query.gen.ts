@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addBalance, applyPreset, buyAsset, closeCategory, closeFinancialAccount, closeInstitution, closeLedgerAccount, createAsset, createCategory, createCounterparty, createCurrency, createTag, deleteCategory, deleteCounterparty, deleteCurrency, deleteFinancialAccount, deleteInstitution, deleteJournalEntry, deleteLedgerAccount, deletePositionMovement, deleteTag, getAccountBalances, getCategoryTotals, getDefaultPreset, getHealth, getJournalEntry, getLedgerAccountBalance, getNetWorthSeries, listAssets, listAssetValues, listCategories, listConversionRates, listCounterparties, listCurrencies, listFinancialAccounts, listHoldingMovements, listHoldings, listJournalEntries, listTags, moveCategory, openAccount, type Options, previewCategoryDeletion, previewFinancialAccountDeletion, previewInstitutionDeletion, previewLedgerAccountDeletion, recordExpense, recordIncome, recordTransfer, renameCategory, renameCounterparty, renameFinancialAccount, renameLedgerAccount, retrieveUserSettings, sellAsset, setJournalEntryTags, updateCurrency, updateExpense, updateIncome, updateTag, updateTransfer, updateUserSettings, vestAsset } from '../sdk.gen';
-import type { AddBalanceData, AddBalanceError, AddBalanceResponse, ApplyPresetData, ApplyPresetError, ApplyPresetResponse, BuyAssetData, BuyAssetError, BuyAssetResponse, CloseCategoryData, CloseCategoryError, CloseCategoryResponse, CloseFinancialAccountData, CloseFinancialAccountError, CloseFinancialAccountResponse, CloseInstitutionData, CloseInstitutionError, CloseInstitutionResponse, CloseLedgerAccountData, CloseLedgerAccountError, CloseLedgerAccountResponse, CreateAssetData, CreateAssetError, CreateAssetResponse, CreateCategoryData, CreateCategoryError, CreateCategoryResponse, CreateCounterpartyData, CreateCounterpartyError, CreateCounterpartyResponse, CreateCurrencyData, CreateCurrencyError, CreateCurrencyResponse, CreateTagData, CreateTagError, CreateTagResponse, DeleteCategoryData, DeleteCategoryError, DeleteCategoryResponse, DeleteCounterpartyData, DeleteCounterpartyError, DeleteCounterpartyResponse, DeleteCurrencyData, DeleteCurrencyError, DeleteCurrencyResponse, DeleteFinancialAccountData, DeleteFinancialAccountError, DeleteFinancialAccountResponse, DeleteInstitutionData, DeleteInstitutionError, DeleteInstitutionResponse, DeleteJournalEntryData, DeleteJournalEntryError, DeleteJournalEntryResponse, DeleteLedgerAccountData, DeleteLedgerAccountError, DeleteLedgerAccountResponse, DeletePositionMovementData, DeletePositionMovementError, DeletePositionMovementResponse, DeleteTagData, DeleteTagError, DeleteTagResponse, GetAccountBalancesData, GetAccountBalancesError, GetAccountBalancesResponse, GetCategoryTotalsData, GetCategoryTotalsError, GetCategoryTotalsResponse, GetDefaultPresetData, GetDefaultPresetError, GetDefaultPresetResponse, GetHealthData, GetHealthError, GetHealthResponse, GetJournalEntryData, GetJournalEntryError, GetJournalEntryResponse, GetLedgerAccountBalanceData, GetLedgerAccountBalanceError, GetLedgerAccountBalanceResponse, GetNetWorthSeriesData, GetNetWorthSeriesError, GetNetWorthSeriesResponse, ListAssetsData, ListAssetsError, ListAssetsResponse, ListAssetValuesData, ListAssetValuesError, ListAssetValuesResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListConversionRatesData, ListConversionRatesError, ListConversionRatesResponse, ListCounterpartiesData, ListCounterpartiesError, ListCounterpartiesResponse, ListCurrenciesData, ListCurrenciesError, ListCurrenciesResponse, ListFinancialAccountsData, ListFinancialAccountsError, ListFinancialAccountsResponse, ListHoldingMovementsData, ListHoldingMovementsError, ListHoldingMovementsResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListJournalEntriesData, ListJournalEntriesError, ListJournalEntriesResponse, ListTagsData, ListTagsError, ListTagsResponse, MoveCategoryData, MoveCategoryError, MoveCategoryResponse, OpenAccountData, OpenAccountError, OpenAccountResponse, PreviewCategoryDeletionData, PreviewCategoryDeletionError, PreviewCategoryDeletionResponse, PreviewFinancialAccountDeletionData, PreviewFinancialAccountDeletionError, PreviewFinancialAccountDeletionResponse, PreviewInstitutionDeletionData, PreviewInstitutionDeletionError, PreviewInstitutionDeletionResponse, PreviewLedgerAccountDeletionData, PreviewLedgerAccountDeletionError, PreviewLedgerAccountDeletionResponse, RecordExpenseData, RecordExpenseError, RecordExpenseResponse, RecordIncomeData, RecordIncomeError, RecordIncomeResponse, RecordTransferData, RecordTransferError, RecordTransferResponse, RenameCategoryData, RenameCategoryError, RenameCategoryResponse, RenameCounterpartyData, RenameCounterpartyError, RenameCounterpartyResponse, RenameFinancialAccountData, RenameFinancialAccountError, RenameFinancialAccountResponse, RenameLedgerAccountData, RenameLedgerAccountError, RenameLedgerAccountResponse, RetrieveUserSettingsData, RetrieveUserSettingsError, RetrieveUserSettingsResponse, SellAssetData, SellAssetError, SellAssetResponse, SetJournalEntryTagsData, SetJournalEntryTagsError, SetJournalEntryTagsResponse, UpdateCurrencyData, UpdateCurrencyError, UpdateCurrencyResponse, UpdateExpenseData, UpdateExpenseError, UpdateExpenseResponse, UpdateIncomeData, UpdateIncomeError, UpdateIncomeResponse, UpdateTagData, UpdateTagError, UpdateTagResponse, UpdateTransferData, UpdateTransferError, UpdateTransferResponse, UpdateUserSettingsData, UpdateUserSettingsError, UpdateUserSettingsResponse, VestAssetData, VestAssetError, VestAssetResponse } from '../types.gen';
+import { addBalance, applyPreset, buyAsset, closeCategory, closeFinancialAccount, closeInstitution, closeLedgerAccount, createAsset, createCategory, createCounterparty, createCurrency, createTag, deleteAsset, deleteCategory, deleteCounterparty, deleteCurrency, deleteFinancialAccount, deleteInstitution, deleteJournalEntry, deleteLedgerAccount, deletePositionMovement, deleteTag, getAccountBalances, getAsset, getCategoryTotals, getDefaultPreset, getHealth, getJournalEntry, getLedgerAccountBalance, getNetWorthSeries, listAssets, listAssetValues, listCategories, listConversionRates, listCounterparties, listCurrencies, listFinancialAccounts, listHoldingMovements, listHoldings, listJournalEntries, listTags, moveCategory, openAccount, type Options, previewCategoryDeletion, previewFinancialAccountDeletion, previewInstitutionDeletion, previewLedgerAccountDeletion, recordExpense, recordIncome, recordTransfer, renameCategory, renameCounterparty, renameFinancialAccount, renameLedgerAccount, retrieveUserSettings, sellAsset, setJournalEntryTags, updateAsset, updateCurrency, updateExpense, updateIncome, updateTag, updateTransfer, updateUserSettings, vestAsset } from '../sdk.gen';
+import type { AddBalanceData, AddBalanceError, AddBalanceResponse, ApplyPresetData, ApplyPresetError, ApplyPresetResponse, BuyAssetData, BuyAssetError, BuyAssetResponse, CloseCategoryData, CloseCategoryError, CloseCategoryResponse, CloseFinancialAccountData, CloseFinancialAccountError, CloseFinancialAccountResponse, CloseInstitutionData, CloseInstitutionError, CloseInstitutionResponse, CloseLedgerAccountData, CloseLedgerAccountError, CloseLedgerAccountResponse, CreateAssetData, CreateAssetError, CreateAssetResponse, CreateCategoryData, CreateCategoryError, CreateCategoryResponse, CreateCounterpartyData, CreateCounterpartyError, CreateCounterpartyResponse, CreateCurrencyData, CreateCurrencyError, CreateCurrencyResponse, CreateTagData, CreateTagError, CreateTagResponse, DeleteAssetData, DeleteAssetError, DeleteAssetResponse, DeleteCategoryData, DeleteCategoryError, DeleteCategoryResponse, DeleteCounterpartyData, DeleteCounterpartyError, DeleteCounterpartyResponse, DeleteCurrencyData, DeleteCurrencyError, DeleteCurrencyResponse, DeleteFinancialAccountData, DeleteFinancialAccountError, DeleteFinancialAccountResponse, DeleteInstitutionData, DeleteInstitutionError, DeleteInstitutionResponse, DeleteJournalEntryData, DeleteJournalEntryError, DeleteJournalEntryResponse, DeleteLedgerAccountData, DeleteLedgerAccountError, DeleteLedgerAccountResponse, DeletePositionMovementData, DeletePositionMovementError, DeletePositionMovementResponse, DeleteTagData, DeleteTagError, DeleteTagResponse, GetAccountBalancesData, GetAccountBalancesError, GetAccountBalancesResponse, GetAssetData, GetAssetError, GetAssetResponse, GetCategoryTotalsData, GetCategoryTotalsError, GetCategoryTotalsResponse, GetDefaultPresetData, GetDefaultPresetError, GetDefaultPresetResponse, GetHealthData, GetHealthError, GetHealthResponse, GetJournalEntryData, GetJournalEntryError, GetJournalEntryResponse, GetLedgerAccountBalanceData, GetLedgerAccountBalanceError, GetLedgerAccountBalanceResponse, GetNetWorthSeriesData, GetNetWorthSeriesError, GetNetWorthSeriesResponse, ListAssetsData, ListAssetsError, ListAssetsResponse, ListAssetValuesData, ListAssetValuesError, ListAssetValuesResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListConversionRatesData, ListConversionRatesError, ListConversionRatesResponse, ListCounterpartiesData, ListCounterpartiesError, ListCounterpartiesResponse, ListCurrenciesData, ListCurrenciesError, ListCurrenciesResponse, ListFinancialAccountsData, ListFinancialAccountsError, ListFinancialAccountsResponse, ListHoldingMovementsData, ListHoldingMovementsError, ListHoldingMovementsResponse, ListHoldingsData, ListHoldingsError, ListHoldingsResponse, ListJournalEntriesData, ListJournalEntriesError, ListJournalEntriesResponse, ListTagsData, ListTagsError, ListTagsResponse, MoveCategoryData, MoveCategoryError, MoveCategoryResponse, OpenAccountData, OpenAccountError, OpenAccountResponse, PreviewCategoryDeletionData, PreviewCategoryDeletionError, PreviewCategoryDeletionResponse, PreviewFinancialAccountDeletionData, PreviewFinancialAccountDeletionError, PreviewFinancialAccountDeletionResponse, PreviewInstitutionDeletionData, PreviewInstitutionDeletionError, PreviewInstitutionDeletionResponse, PreviewLedgerAccountDeletionData, PreviewLedgerAccountDeletionError, PreviewLedgerAccountDeletionResponse, RecordExpenseData, RecordExpenseError, RecordExpenseResponse, RecordIncomeData, RecordIncomeError, RecordIncomeResponse, RecordTransferData, RecordTransferError, RecordTransferResponse, RenameCategoryData, RenameCategoryError, RenameCategoryResponse, RenameCounterpartyData, RenameCounterpartyError, RenameCounterpartyResponse, RenameFinancialAccountData, RenameFinancialAccountError, RenameFinancialAccountResponse, RenameLedgerAccountData, RenameLedgerAccountError, RenameLedgerAccountResponse, RetrieveUserSettingsData, RetrieveUserSettingsError, RetrieveUserSettingsResponse, SellAssetData, SellAssetError, SellAssetResponse, SetJournalEntryTagsData, SetJournalEntryTagsError, SetJournalEntryTagsResponse, UpdateAssetData, UpdateAssetError, UpdateAssetResponse, UpdateCurrencyData, UpdateCurrencyError, UpdateCurrencyResponse, UpdateExpenseData, UpdateExpenseError, UpdateExpenseResponse, UpdateIncomeData, UpdateIncomeError, UpdateIncomeResponse, UpdateTagData, UpdateTagError, UpdateTagResponse, UpdateTransferData, UpdateTransferError, UpdateTransferResponse, UpdateUserSettingsData, UpdateUserSettingsError, UpdateUserSettingsResponse, VestAssetData, VestAssetError, VestAssetResponse } from '../types.gen';
 
 /**
  * Open a financial account with its balances
@@ -81,12 +81,68 @@ export const listAssetsOptions = (options?: Options<ListAssetsData>) => queryOpt
 /**
  * Create an asset, or find the one with its name
  *
- * An asset with the name already is returned as it is, its kind, ticker, and description unchanged.
+ * An asset with the name already is returned as it is, its kind, ticker, ISIN, and description unchanged. A new asset with the ISIN of another is a conflict.
  */
 export const createAssetMutation = (options?: Partial<Options<CreateAssetData>>): UseMutationOptions<CreateAssetResponse, CreateAssetError, Options<CreateAssetData>> => {
     const mutationOptions: UseMutationOptions<CreateAssetResponse, CreateAssetError, Options<CreateAssetData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await createAsset({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete an asset that nothing references
+ *
+ * An asset with position movements or values cannot be deleted. Deleting an asset that does not exist changes nothing.
+ */
+export const deleteAssetMutation = (options?: Partial<Options<DeleteAssetData>>): UseMutationOptions<DeleteAssetResponse, DeleteAssetError, Options<DeleteAssetData>> => {
+    const mutationOptions: UseMutationOptions<DeleteAssetResponse, DeleteAssetError, Options<DeleteAssetData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteAsset({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getAssetQueryKey = (options: Options<GetAssetData>) => createQueryKey('getAsset', options);
+
+/**
+ * Get an asset
+ */
+export const getAssetOptions = (options: Options<GetAssetData>) => queryOptions<GetAssetResponse, GetAssetError, GetAssetResponse, ReturnType<typeof getAssetQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getAsset({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getAssetQueryKey(options)
+});
+
+/**
+ * Change an asset's name, ticker, ISIN, or description
+ *
+ * A name or an ISIN another asset has is a conflict, and changes nothing.
+ */
+export const updateAssetMutation = (options?: Partial<Options<UpdateAssetData>>): UseMutationOptions<UpdateAssetResponse, UpdateAssetError, Options<UpdateAssetData>> => {
+    const mutationOptions: UseMutationOptions<UpdateAssetResponse, UpdateAssetError, Options<UpdateAssetData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateAsset({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

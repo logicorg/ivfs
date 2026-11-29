@@ -99,8 +99,22 @@ export type Asset = {
     ticker?: string;
 };
 
+export type AssetChanges = {
+    description?: string;
+    /**
+     * ISO 6166 identifier, unique among assets
+     */
+    isin?: string;
+    name?: string;
+    ticker?: string;
+};
+
 export type AssetForm = {
     description?: string;
+    /**
+     * ISO 6166 identifier, unique among assets
+     */
+    isin?: string;
     kind: 'equity' | 'stock' | 'etf' | 'fund' | 'bond' | 'crypto' | 'commodity' | 'real_estate' | 'vehicle' | 'other';
     /**
      * the asset's name; an asset with this name already is returned as it is
@@ -1128,6 +1142,10 @@ export type CreateAssetData = {
 
 export type CreateAssetErrors = {
     /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
      * Unprocessable Entity
      */
     422: ErrorModel;
@@ -1147,6 +1165,115 @@ export type CreateAssetResponses = {
 };
 
 export type CreateAssetResponse = CreateAssetResponses[keyof CreateAssetResponses];
+
+export type DeleteAssetData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/assets/{id}';
+};
+
+export type DeleteAssetErrors = {
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type DeleteAssetError = DeleteAssetErrors[keyof DeleteAssetErrors];
+
+export type DeleteAssetResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteAssetResponse = DeleteAssetResponses[keyof DeleteAssetResponses];
+
+export type GetAssetData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/assets/{id}';
+};
+
+export type GetAssetErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetAssetError = GetAssetErrors[keyof GetAssetErrors];
+
+export type GetAssetResponses = {
+    /**
+     * OK
+     */
+    200: Asset;
+};
+
+export type GetAssetResponse = GetAssetResponses[keyof GetAssetResponses];
+
+export type UpdateAssetData = {
+    body: AssetChanges;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/assets/{id}';
+};
+
+export type UpdateAssetErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type UpdateAssetError = UpdateAssetErrors[keyof UpdateAssetErrors];
+
+export type UpdateAssetResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UpdateAssetResponse = UpdateAssetResponses[keyof UpdateAssetResponses];
 
 export type ListAssetValuesData = {
     body?: never;
