@@ -42,7 +42,7 @@ type openAccountCase struct {
 	// expects.
 	ledgerAccounts []expectedLedgerAccount
 	// opening is the opening entry the workflow posts, if any.
-	opening *jt.PostJournalEntryInput
+	opening *jt.SetOpeningBalanceInput
 	want    *ast.OpenAccountResult
 }
 
@@ -83,8 +83,8 @@ func (tc openAccountCase) mock(env *testsuite.TestWorkflowEnvironment) {
 	}
 
 	if tc.opening != nil {
-		env.OnWorkflow(journalwf.PostJournalEntry, mock.Anything, openingEntry(*tc.opening)).
-			Return(&jt.PostJournalEntryResult{JournalEntryID: 500}, nil).Once()
+		env.OnWorkflow(journalwf.SetOpeningBalance, mock.Anything, openingEntry(*tc.opening)).
+			Return(&jt.SetOpeningBalanceResult{JournalEntryID: ptr.Int64(500)}, nil).Once()
 	}
 }
 
@@ -179,13 +179,7 @@ func (s *WorkflowUnitTestSuite) TestOpenAccount() {
 				Currencies: []ast.CurrencyBalance{{Code: "EUR", OpeningBalance: decimal.NewFromInt(1200)}},
 			},
 			institution: revolut, existing: true, account: personal, ledgerAccounts: revolutLedger,
-			opening: &jt.PostJournalEntryInput{
-				IdempotencyKey: "opening-balance:100", OccurredAt: start, Description: ptr.NewPtr("Opening balance"),
-				Postings: []jt.PostingInput{
-					{LedgerAccountID: 100, Amount: decimal.NewFromInt(1200), Side: model.PostingDebit},
-					{LedgerAccountID: 200, Amount: decimal.NewFromInt(1200), Side: model.PostingCredit},
-				},
-			},
+			opening: &jt.SetOpeningBalanceInput{LedgerAccountID: 100, Amount: decimal.NewFromInt(1200), At: start, IfAbsent: true},
 			want: &ast.OpenAccountResult{
 				Outcome: ast.OutcomeOpened, InstitutionID: 2, InstitutionName: "Revolut", FinancialAccountID: 10, FinancialAccountName: "Revolut Personal",
 				Balances: ast.Balances{Balances: rows(revolut, personal, revolutLedger), OpeningEntries: []ast.OpeningEntry{{LedgerAccountID: 100, JournalEntryID: 500}}},
@@ -220,13 +214,7 @@ func (s *WorkflowUnitTestSuite) TestOpenAccount() {
 				OpeningBalancesAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 			},
 			institution: amex, account: amexGold, ledgerAccounts: amexLedger,
-			opening: &jt.PostJournalEntryInput{
-				IdempotencyKey: "opening-balance:120", OccurredAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Description: ptr.NewPtr("Opening balance"),
-				Postings: []jt.PostingInput{
-					{LedgerAccountID: 120, Amount: decimal.NewFromInt(300), Side: model.PostingCredit},
-					{LedgerAccountID: 200, Amount: decimal.NewFromInt(300), Side: model.PostingDebit},
-				},
-			},
+			opening: &jt.SetOpeningBalanceInput{LedgerAccountID: 120, Amount: decimal.NewFromInt(300), At: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), IfAbsent: true},
 			want: &ast.OpenAccountResult{
 				Outcome: ast.OutcomeOpened, InstitutionID: 4, InstitutionName: "Amex", FinancialAccountID: 12, FinancialAccountName: "Amex Gold",
 				Balances: ast.Balances{Balances: rows(amex, amexGold, amexLedger), OpeningEntries: []ast.OpeningEntry{{LedgerAccountID: 120, JournalEntryID: 500}}},
@@ -246,13 +234,7 @@ func (s *WorkflowUnitTestSuite) TestOpenAccount() {
 				Currencies: []ast.CurrencyBalance{{Code: "EUR", OpeningBalance: decimal.NewFromInt(182000)}},
 			},
 			institution: intesa, account: mortgage, ledgerAccounts: mortgageLedger,
-			opening: &jt.PostJournalEntryInput{
-				IdempotencyKey: "opening-balance:140", OccurredAt: start, Description: ptr.NewPtr("Opening balance"),
-				Postings: []jt.PostingInput{
-					{LedgerAccountID: 140, Amount: decimal.NewFromInt(182000), Side: model.PostingCredit},
-					{LedgerAccountID: 200, Amount: decimal.NewFromInt(182000), Side: model.PostingDebit},
-				},
-			},
+			opening: &jt.SetOpeningBalanceInput{LedgerAccountID: 140, Amount: decimal.NewFromInt(182000), At: start, IfAbsent: true},
 			want: &ast.OpenAccountResult{
 				Outcome: ast.OutcomeOpened, InstitutionID: 6, InstitutionName: "Intesa", FinancialAccountID: 14, FinancialAccountName: "Mortgage",
 				Balances: ast.Balances{Balances: rows(intesa, mortgage, mortgageLedger), OpeningEntries: []ast.OpeningEntry{{LedgerAccountID: 140, JournalEntryID: 500}}},
