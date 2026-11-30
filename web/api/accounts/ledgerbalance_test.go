@@ -14,14 +14,19 @@ import (
 )
 
 // TestLedgerBalance checks that the balance keeps its exact amount, that the
-// instant reaches LedgerAccountBalance, now when omitted, and that a ledger
-// account that does not exist is a 404.
+// instant reaches LedgerAccountBalance, now when omitted, that an opening
+// balance comes with it, and that a ledger account that does not exist is a
+// 404.
 func TestLedgerBalance(t *testing.T) {
 	card := jt.LedgerAccountBalanceResult{
 		LedgerAccountID: 101, LedgerAccountName: "Card balance", Kind: model.LedgerAccountLiability,
 		CurrencyID: 2, CurrencyCode: "USD", Balance: decimal.RequireFromString("-0.01"),
 	}
 	cardBody := `{"ledgerAccountId":101,"ledgerAccountName":"Card balance","kind":"liability","currencyId":2,"currencyCode":"USD","balance":"-0.01","closed":false}`
+	opened := card
+	opened.OpeningBalance = &jt.OpeningBalance{JournalEntryID: 7, Amount: decimal.RequireFromString("250.10"), At: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	openedBody := `{"ledgerAccountId":101,"ledgerAccountName":"Card balance","kind":"liability","currencyId":2,"currencyCode":"USD","balance":"-0.01","closed":false,` +
+		`"openingBalance":{"amount":"250.1","at":"2026-01-01T00:00:00Z","journalEntryId":7}}`
 
 	apitest.RunCases(t, Register, map[string]apitest.Case{
 		"the balance now": {
@@ -32,6 +37,15 @@ func TestLedgerBalance(t *testing.T) {
 				Result:   card,
 			},
 			WantStatus: http.StatusOK, WantBody: cardBody,
+		},
+		"with an opening balance": {
+			Method: http.MethodGet, Path: "/api/ledger-accounts/101/balance",
+			Call: &apitest.WorkflowCall{
+				Workflow: reportingwf.LedgerAccountBalance,
+				Params:   jt.LedgerAccountBalanceParams{LedgerAccountID: 101},
+				Result:   opened,
+			},
+			WantStatus: http.StatusOK, WantBody: openedBody,
 		},
 		"the balance at an instant": {
 			Method: http.MethodGet, Path: "/api/ledger-accounts/101/balance?at=2026-01-31T23:59:59Z",

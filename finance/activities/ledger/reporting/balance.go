@@ -3,12 +3,14 @@ package reporting
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
 	internalerrors "github.com/logicorg/ivfs/internal/pkg/errors"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/shopspring/decimal"
+	"github.com/uptrace/bun"
 )
 
 // LedgerAccountBalance returns a balance in the account's natural direction.
@@ -51,6 +53,10 @@ func (a *Activities) LedgerAccountBalance(ctx context.Context, params jt.LedgerA
 	if account.Kind == model.LedgerAccountLiability || account.Kind == model.LedgerAccountEquity || account.Kind == model.LedgerAccountIncome {
 		balance = balance.Neg()
 	}
+	opening, err := openingBalance(ctx, db, account)
+	if err != nil {
+		return nil, err
+	}
 	return &jt.LedgerAccountBalanceResult{
 		LedgerAccountID:   account.ID,
 		LedgerAccountName: account.Name,
@@ -59,5 +65,25 @@ func (a *Activities) LedgerAccountBalance(ctx context.Context, params jt.LedgerA
 		CurrencyCode:      account.Currency.Code,
 		Balance:           balance,
 		Closed:            account.ClosedAt != nil,
+		OpeningBalance:    opening,
+	}, nil
+}
+
+// openingBalance is the account's opening entry, whatever the instant the
+// balance is cut off at, or nil when it has none.
+func openingBalance(ctx context.Context, db bun.IDB, account *model.LedgerAccount) (*jt.OpeningBalance, error) {
+	var entry model.JournalEntry
+	err := db.NewSelect().Model(&entry).Relation("Postings").
+		Where("je.idempotency_key = ?", jt.OpeningBalanceKey(account.ID)).Scan(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("retrieve the opening entry of ledger account %d: %w", account.ID, err)
+	}
+	return &jt.OpeningBalance{
+		JournalEntryID: entry.ID,
+		Amount:         jt.OpeningEntryAmount(account, entry.Postings),
+		At:             entry.OccurredAt,
 	}, nil
 }

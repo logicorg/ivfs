@@ -124,4 +124,7 @@ type LedgerAccountBalanceResult struct {
 	CurrencyCode      string                  `json:"currencyCode"`
 	Balance           decimal.Decimal         `json:"balance"`
 	Closed            bool                    `json:"closed"`
+	// OpeningBalance is the balance's opening entry, none when it has none.
+	// Only LedgerAccountBalance fills it.
+	OpeningBalance *OpeningBalance `json:"openingBalance,omitempty"`
 }
