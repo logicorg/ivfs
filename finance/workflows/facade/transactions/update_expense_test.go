@@ -168,7 +168,7 @@ func (s *WorkflowUnitTestSuite) TestUpdateExpense_Errors() {
 		},
 		{name: "an unknown category", entry: 41, balance: cash.ID, category: 999, unknownCategory: 999, wantError: "retrieve category 999"},
 		{name: "an unknown account", entry: 41, balance: 999, category: groceries.ID, unknownAccount: 999, wantError: "retrieve ledger account 999"},
-		{name: "a counterparty that cannot be created", entry: 41, balance: cash.ID, category: groceries.ID, counterpartyErr: "insert counterparty: connection reset", wantError: `create counterparty "Esselunga"`},
+		{name: "a counterparty that cannot be created", entry: 41, balance: cash.ID, category: groceries.ID, counterpartyErr: "insert counterparty: connection reset", wantError: `counterparty "Esselunga"`},
 		{name: "an unknown entry", entry: 41, balance: cash.ID, category: groceries.ID, replaceErr: "resource JournalEntry not found with ID: 41", wantError: "update expense: "},
 		{name: "a closed account the entry never touched", entry: 41, balance: cash.ID, category: groceries.ID, replaceErr: "resource LedgerAccount with ID: 100 is closed", wantError: "resource LedgerAccount with ID: 100 is closed"},
 	}

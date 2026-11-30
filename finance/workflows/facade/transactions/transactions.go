@@ -152,7 +152,7 @@ func post(ctx workflow.Context, m movement) (*tt.RecordResult, error) {
 // metadata, postings, and tags, with no position movements, and, when
 // updateCounterparty is set, its counterparty, none clearing it. A transfer
 // leaves it unset, as it carries none and would otherwise clear the one the
-// entry has (ADR 0017). The entry keeps its own key, so the one in entry is not
+// entry has. The entry keeps its own key, so the one in entry is not
 // used. An unknown entry, or an account it may not move onto, fails here,
 // inside the transaction that replaces.
 func replace(ctx workflow.Context, journalEntryID int64, kind string, entry jt.PostJournalEntryInput, updateCounterparty bool) (*tt.UpdateResult, error) {
@@ -190,7 +190,7 @@ func expenseSplits(ctx workflow.Context, splits []tt.Split, currencyID int64) ([
 }
 
 // counterpartyOf returns the counterparty with the given name, creating it
-// when none has it yet (ADR 0005), and nil for no name. It runs once the rest
+// when none has it yet, and nil for no name. It runs once the rest
 // of the transaction is checked, so a refused one creates nothing; one whose
 // posting then fails leaves a counterparty the next attempt retrieves.
 func counterpartyOf(ctx workflow.Context, name string) (*int64, error) {
@@ -199,7 +199,7 @@ func counterpartyOf(ctx workflow.Context, name string) (*int64, error) {
 	}
 	var result cpt.CreateCounterpartyResult
 	if err := workflow.ExecuteChildWorkflow(ctx, counterpartieswf.CreateCounterparty, cpt.CreateCounterpartyInput{Name: name}).Get(ctx, &result); err != nil {
-		return nil, fmt.Errorf("create counterparty %q: %w", name, err)
+		return nil, fmt.Errorf("counterparty %q: %w", name, err)
 	}
 	return &result.CounterpartyID, nil
 }

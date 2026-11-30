@@ -29,7 +29,7 @@ type ReplaceJournalEntryInput struct {
 	// CounterpartyID replaces the entry's counterparty when
 	// UpdateCounterparty is set, and none clears it. Unset, the entry keeps
 	// the one it has: a transfer or a trade carries none, and replacing from
-	// it would clear it (ADR 0017).
+	// it would clear it.
 	CounterpartyID     *int64 `json:"counterpartyId,omitempty"`
 	UpdateCounterparty bool   `json:"updateCounterparty,omitempty"`
 }

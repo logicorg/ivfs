@@ -13,7 +13,7 @@ import (
 // retrieved, or created, and set on the entry. It fails with
 // ErrInvalidParameter, writing nothing, when the balance is not a balance or
 // the category is not an income one. A repeated idempotency key returns the
-// entry first posted with it.
+// entry first posted with it, counterparty included.
 func RecordIncome(ctx workflow.Context, input tt.RecordIncomeInput) (*tt.RecordResult, error) {
 	if err := input.Validate(); err != nil {
 		return nil, err

@@ -107,7 +107,7 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome_Errors() {
 		{name: "an unknown account", key: "77ab", balance: 999, category: salary.ID, unknownAccount: 999, wantError: "retrieve ledger account 999"},
 		{name: "an unknown category", key: "77ab", balance: cash.ID, category: 999, unknownCategory: 999, wantError: "retrieve category 999"},
 		{name: "a shared account that cannot be found", key: "77ab", balance: cash.ID, category: salary.ID, accountErr: "resource Currency with ID: 1 is closed", wantError: "find the Income account of currency 1"},
-		{name: "a counterparty that cannot be created", key: "77ab", balance: cash.ID, category: salary.ID, counterpartyErr: "insert counterparty: connection reset", wantError: `create counterparty "Esselunga"`},
+		{name: "a counterparty that cannot be created", key: "77ab", balance: cash.ID, category: salary.ID, counterpartyErr: "insert counterparty: connection reset", wantError: `counterparty "Esselunga"`},
 		{name: "a failed posting", key: "77ab", balance: cash.ID, category: salary.ID, postErr: "resource LedgerAccount with ID: 100 is closed", wantError: "resource LedgerAccount with ID: 100 is closed"},
 	}
 
