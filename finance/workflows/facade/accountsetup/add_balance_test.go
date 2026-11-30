@@ -82,28 +82,19 @@ func (f addBalanceFixtures) wantBalances() []act.AccountSummary {
 	}
 }
 
-// openingEntry matches the journal entry want by what it books rather than by
-// its representation: a decimal such as 500.50 arrives as 500.5, equal in
-// value but not in its fields, and no metadata arrives as an empty map.
-func openingEntry(want jt.PostJournalEntryInput) any {
-	return mock.MatchedBy(func(got jt.PostJournalEntryInput) bool {
-		if got.IdempotencyKey != want.IdempotencyKey || !got.OccurredAt.Equal(want.OccurredAt) ||
-			*got.Description != *want.Description || len(got.Metadata) != 0 || len(got.Postings) != len(want.Postings) {
-			return false
-		}
-		for i, posting := range want.Postings {
-			if got.Postings[i].LedgerAccountID != posting.LedgerAccountID || got.Postings[i].Side != posting.Side ||
-				!got.Postings[i].Amount.Equal(posting.Amount) {
-				return false
-			}
-		}
-		return true
+// openingEntry matches the opening balance want by value rather than by
+// representation: a decimal such as 500.50 arrives as 500.5, equal in value
+// but not in its fields.
+func openingEntry(want jt.SetOpeningBalanceInput) any {
+	return mock.MatchedBy(func(got jt.SetOpeningBalanceInput) bool {
+		return got.LedgerAccountID == want.LedgerAccountID &&
+			got.Amount.Equal(want.Amount) && got.At.Equal(want.At) && got.IfAbsent == want.IfAbsent
 	})
 }
 
 // TestAddBalance checks that the balance is created under the financial
 // account with the shared accounts of its currency, that its opening balance
-// is booked against "Opening balances" with a key derived from the balance,
+// is set against "Opening balances" only if the balance has none yet,
 // at the given instant or else at the time of the request, and that no entry
 // is posted without an opening balance.
 func (s *WorkflowUnitTestSuite) TestAddBalance() {
@@ -137,15 +128,9 @@ func (s *WorkflowUnitTestSuite) TestAddBalance() {
 			f.mockLedgerAccounts(env)
 			want := &ast.AddBalanceResult{Outcome: ast.OutcomeOpened, LedgerAccountID: 100, Balances: ast.Balances{Balances: f.wantBalances()}}
 			if !tc.postedAt.IsZero() {
-				env.OnWorkflow(journalwf.PostJournalEntry, mock.Anything, openingEntry(jt.PostJournalEntryInput{
-					IdempotencyKey: "opening-balance:100",
-					OccurredAt:     tc.postedAt,
-					Description:    ptr.NewPtr("Opening balance"),
-					Postings: []jt.PostingInput{
-						{LedgerAccountID: 100, Amount: decimal.RequireFromString("500.50"), Side: model.PostingDebit},
-						{LedgerAccountID: 200, Amount: decimal.RequireFromString("500.50"), Side: model.PostingCredit},
-					},
-				})).Return(&jt.PostJournalEntryResult{JournalEntryID: 500}, nil).Once()
+				env.OnWorkflow(journalwf.SetOpeningBalance, mock.Anything, openingEntry(jt.SetOpeningBalanceInput{
+					LedgerAccountID: 100, Amount: decimal.RequireFromString("500.50"), At: tc.postedAt, IfAbsent: true,
+				})).Return(&jt.SetOpeningBalanceResult{JournalEntryID: ptr.Int64(500)}, nil).Once()
 				want.OpeningEntries = []ast.OpeningEntry{{LedgerAccountID: 100, JournalEntryID: 500}}
 			}
 
@@ -217,6 +202,16 @@ func (s *WorkflowUnitTestSuite) TestAddBalance_Errors() {
 				env.OnWorkflow(ledgeraccountswf.CreateLedgerAccount, mock.Anything, mock.Anything).Return(nil, errors.New("database down"))
 			},
 			wantError: "create ledger account Savings vault",
+		},
+		"the balance already has a different opening balance": {
+			input: ast.AddBalanceInput{FinancialAccountID: 10, Name: "Savings vault", CurrencyCode: "EUR", OpeningBalance: decimal.NewFromInt(100)},
+			mock: func(env *testsuite.TestWorkflowEnvironment) {
+				f.mockLookups(env)
+				f.mockLedgerAccounts(env)
+				env.OnWorkflow(journalwf.SetOpeningBalance, mock.Anything, mock.Anything).
+					Return(nil, errors.New(`resource LedgerAccount conflict: balance "Savings vault" already has an opening balance of 40`))
+			},
+			wantError: "already has an opening balance of 40",
 		},
 	}
 

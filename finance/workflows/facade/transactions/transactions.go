@@ -8,10 +8,12 @@ import (
 	"time"
 
 	act "github.com/logicorg/ivfs/finance/common/types/accounttypes"
+	cpt "github.com/logicorg/ivfs/finance/common/types/counterpartytypes"
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
 	tt "github.com/logicorg/ivfs/finance/common/types/transactiontypes"
 	ledgeraccountswf "github.com/logicorg/ivfs/finance/workflows/ledger/accounts"
 	categorieswf "github.com/logicorg/ivfs/finance/workflows/ledger/categories"
+	counterpartieswf "github.com/logicorg/ivfs/finance/workflows/ledger/counterparties"
 	journalwf "github.com/logicorg/ivfs/finance/workflows/ledger/journal"
 	internalerrors "github.com/logicorg/ivfs/internal/pkg/errors"
 	"github.com/logicorg/ivfs/pkg/model"
@@ -37,6 +39,10 @@ type movement struct {
 	occurredAt  time.Time
 	description string
 	tagIDs      []int64
+	// counterpartyID is who was paid, or who paid, nil for none. Only an expense
+	// and an income carry one; a transfer is between the person's own
+	// balances.
+	counterpartyID *int64
 }
 
 // split is part of a movement's amount debited on an account of its own,
@@ -115,6 +121,7 @@ func (m movement) entry() jt.PostJournalEntryInput {
 		IdempotencyKey: m.kind + ":" + m.idempotencyKey,
 		OccurredAt:     m.occurredAt,
 		TagIDs:         m.tagIDs,
+		CounterpartyID: m.counterpartyID,
 		Postings:       postings,
 	}
 	if m.description != "" {
@@ -142,10 +149,13 @@ func post(ctx workflow.Context, m movement) (*tt.RecordResult, error) {
 }
 
 // replace makes the journal entry what entry states: its date, description,
-// metadata, postings, and tags, with no position movements. The entry keeps its own
-// key, so the one in entry is not used. An unknown entry, or an account it may
-// not move onto, fails here, inside the transaction that replaces.
-func replace(ctx workflow.Context, journalEntryID int64, kind string, entry jt.PostJournalEntryInput) (*tt.UpdateResult, error) {
+// metadata, postings, and tags, with no position movements, and, when
+// updateCounterparty is set, its counterparty, none clearing it. A transfer
+// leaves it unset, as it carries none and would otherwise clear the one the
+// entry has. The entry keeps its own key, so the one in entry is not
+// used. An unknown entry, or an account it may not move onto, fails here,
+// inside the transaction that replaces.
+func replace(ctx workflow.Context, journalEntryID int64, kind string, entry jt.PostJournalEntryInput, updateCounterparty bool) (*tt.UpdateResult, error) {
 	input := jt.ReplaceJournalEntryInput{
 		JournalEntryID: journalEntryID,
 		OccurredAt:     entry.OccurredAt,
@@ -153,6 +163,9 @@ func replace(ctx workflow.Context, journalEntryID int64, kind string, entry jt.P
 		Metadata:       entry.Metadata,
 		Postings:       entry.Postings,
 		TagIDs:         entry.TagIDs,
+	}
+	if updateCounterparty {
+		input.CounterpartyID, input.UpdateCounterparty = entry.CounterpartyID, true
 	}
 
 	var result jt.ReplaceJournalEntryResult
@@ -174,4 +187,19 @@ func expenseSplits(ctx workflow.Context, splits []tt.Split, currencyID int64) ([
 		resolved[i] = split{account: account, category: s.CategoryID, amount: s.Amount}
 	}
 	return resolved, nil
+}
+
+// counterpartyOf returns the counterparty with the given name, creating it
+// when none has it yet, and nil for no name. It runs once the rest
+// of the transaction is checked, so a refused one creates nothing; one whose
+// posting then fails leaves a counterparty the next attempt retrieves.
+func counterpartyOf(ctx workflow.Context, name string) (*int64, error) {
+	if name == "" {
+		return nil, nil
+	}
+	var result cpt.CreateCounterpartyResult
+	if err := workflow.ExecuteChildWorkflow(ctx, counterpartieswf.CreateCounterparty, cpt.CreateCounterpartyInput{Name: name}).Get(ctx, &result); err != nil {
+		return nil, fmt.Errorf("counterparty %q: %w", name, err)
+	}
+	return &result.CounterpartyID, nil
 }

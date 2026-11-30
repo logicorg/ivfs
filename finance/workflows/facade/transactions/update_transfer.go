@@ -8,7 +8,8 @@ import (
 // UpdateTransfer makes a journal entry a transfer with the given fields,
 // whatever it was before, with the checks of RecordTransfer. The entry keeps
 // its id, and loses any position movement it had, so the holdings left
-// negative are returned as warnings.
+// negative are returned as warnings. It keeps its counterparty, as a transfer
+// names none.
 //
 // The entry can switch between one currency and two. Between currencies it
 // takes the postings and the metadata of an FX conversion, with the charge as
@@ -24,10 +25,10 @@ func UpdateTransfer(ctx workflow.Context, input tt.UpdateTransferInput) (*tt.Upd
 		return nil, err
 	}
 	if conversion == nil {
-		return replace(ctx, input.JournalEntryID, transferKind, m.entry())
+		return replace(ctx, input.JournalEntryID, transferKind, m.entry(), false)
 	}
 	if err := conversion.Validate(); err != nil {
 		return nil, err
 	}
-	return replace(ctx, input.JournalEntryID, transferKind, conversion.ToJournalEntry())
+	return replace(ctx, input.JournalEntryID, transferKind, conversion.ToJournalEntry(), false)
 }

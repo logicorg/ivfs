@@ -34,10 +34,13 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome() {
 		account     *model.LedgerAccount
 		description string
 		tags        []int64
+		// counterparty is the one the transaction names, nil for none.
+		counterparty *model.Counterparty
 	}{
 		{name: "a salary into cash, with a note and a tag", balance: cash, category: salary, account: income, description: "October salary", tags: []int64{5}},
 		{name: "a cashback onto the card, without a note", balance: cardBalance, category: salary, account: income},
 		{name: "paid in dollars", balance: cashUSD, category: salary, account: incomeUSD},
+		{name: "paid by an employer", balance: cash, category: salary, account: income, counterparty: employer},
 	}
 
 	for _, tc := range tests {
@@ -45,6 +48,7 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome() {
 			env := s.NewTestWorkflowEnvironment()
 			mockLedgerAccounts(env)
 			mockCategories(env)
+			mockCounterparties(env)
 			want := jt.PostJournalEntryInput{
 				IdempotencyKey: "income:77ab",
 				OccurredAt:     occurredAt,
@@ -57,13 +61,14 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome() {
 				want.Description = ptr.NewPtr(tc.description)
 			}
 			want.TagIDs = tc.tags
+			want.CounterpartyID = idOf(tc.counterparty)
 			env.OnWorkflow(journalwf.PostJournalEntry, mock.Anything, entry(want)).
 				Return(&jt.PostJournalEntryResult{JournalEntryID: 43}, nil).Once()
 
 			env.ExecuteWorkflow(RecordIncome, tt.RecordIncomeInput{
 				IdempotencyKey: "77ab", BalanceLedgerAccountID: tc.balance.ID, CategoryID: tc.category.ID,
 				Amount: amount, OccurredAt: occurredAt, Description: tc.description,
-				TagIDs: tc.tags,
+				TagIDs: tc.tags, Counterparty: nameOf(tc.counterparty),
 			})
 
 			require.NoError(s.T(), env.GetWorkflowError())
@@ -90,7 +95,9 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome_Errors() {
 		// accountErr and postErr are what CreateLedgerAccount and
 		// PostJournalEntry fail with, when reached.
 		accountErr, postErr string
-		wantError           string
+		// counterpartyErr is what CreateCounterparty fails with, when reached.
+		counterpartyErr string
+		wantError       string
 	}{
 		{name: "an invalid request", balance: cash.ID, category: salary.ID, wantError: "validation error"},
 		{name: "a balance that is a shared account", key: "77ab", balance: expenses.ID, category: salary.ID, wantError: `invalid parameter: "Expenses" is not a balance`},
@@ -99,6 +106,7 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome_Errors() {
 		{name: "an unknown account", key: "77ab", balance: 999, category: salary.ID, unknownAccount: 999, wantError: "retrieve ledger account 999"},
 		{name: "an unknown category", key: "77ab", balance: cash.ID, category: 999, unknownCategory: 999, wantError: "retrieve category 999"},
 		{name: "a shared account that cannot be found", key: "77ab", balance: cash.ID, category: salary.ID, accountErr: "resource Currency with ID: 1 is closed", wantError: "find the Income account of currency 1"},
+		{name: "a counterparty that cannot be created", key: "77ab", balance: cash.ID, category: salary.ID, counterpartyErr: "insert counterparty: connection reset", wantError: `counterparty "Esselunga"`},
 		{name: "a failed posting", key: "77ab", balance: cash.ID, category: salary.ID, postErr: "resource LedgerAccount with ID: 100 is closed", wantError: "resource LedgerAccount with ID: 100 is closed"},
 	}
 
@@ -119,12 +127,16 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome_Errors() {
 			if tc.postErr != "" {
 				env.OnWorkflow(journalwf.PostJournalEntry, mock.Anything, mock.Anything).Return(nil, errors.New(tc.postErr))
 			}
+			// The shop is named in every case, so one refused by the checks shows
+			// it creates no counterparty.
+			mockCreateCounterparty(env, tc.postErr != "", tc.counterpartyErr)
 			mockLedgerAccounts(env)
 			mockCategories(env)
 
 			env.ExecuteWorkflow(RecordIncome, tt.RecordIncomeInput{
 				IdempotencyKey: tc.key, BalanceLedgerAccountID: tc.balance, CategoryID: tc.category,
 				Amount: decimal.RequireFromString("2000.50"), OccurredAt: time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC),
+				Counterparty: shop.Name,
 			})
 
 			require.ErrorContains(s.T(), env.GetWorkflowError(), tc.wantError)

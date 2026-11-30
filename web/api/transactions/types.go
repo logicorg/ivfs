@@ -36,6 +36,7 @@ type Expense struct {
 	Description            string         `json:"description,omitempty" required:"false" doc:"a note on the entry"`
 	TagIDs                 []int64        `json:"tagIds,omitempty" required:"false" doc:"the tags of the entry; a repeated id counts once"`
 	Lines                  []SplitForm    `json:"lines,omitempty" required:"false" doc:"what a payment spent on several things went on, adding up to amount, in place of categoryId"`
+	Counterparty           string         `json:"counterparty,omitempty" required:"false" doc:"who was paid, such as the shop, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's"`
 }
 
 // Income is money earned on a category into a balance, as it is recorded or
@@ -47,6 +48,7 @@ type Income struct {
 	OccurredAt             time.Time      `json:"occurredAt" doc:"the instant the money was earned"`
 	Description            string         `json:"description,omitempty" required:"false" doc:"a note on the entry"`
 	TagIDs                 []int64        `json:"tagIds,omitempty" required:"false" doc:"the tags of the entry; a repeated id counts once"`
+	Counterparty           string         `json:"counterparty,omitempty" required:"false" doc:"who paid, such as the employer, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's"`
 }
 
 // Transfer is money moved from one balance to another, such as a card paid

@@ -23,6 +23,8 @@ func TestUpdateIncome(t *testing.T) {
 	}
 	withNote := salary
 	withNote.Description, withNote.TagIDs = "September salary", []int64{3}
+	withCounterparty := salary
+	withCounterparty.Counterparty = "ACME"
 	update := func(params tt.UpdateIncomeInput, err error) *apitest.WorkflowCall {
 		call := &apitest.WorkflowCall{Workflow: transactionswf.UpdateIncome, Params: params, Err: err}
 		if err == nil {
@@ -40,6 +42,11 @@ func TestUpdateIncome(t *testing.T) {
 		"with a note and a tag": {
 			Method: http.MethodPut, Path: "/api/transactions/incomes/41", Body: body + `,"description":"September salary","tagIds":[3]}`,
 			Call:       update(withNote, nil),
+			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":41}`,
+		},
+		"with a counterparty": {
+			Method: http.MethodPut, Path: "/api/transactions/incomes/41", Body: body + `,"counterparty":"ACME"}`,
+			Call:       update(withCounterparty, nil),
 			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":41}`,
 		},
 		"a draft": {
