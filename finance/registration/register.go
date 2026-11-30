@@ -80,6 +80,7 @@ func Register(r worker.Registry, pools tenancy.Pools) {
 	r.RegisterWorkflow(assets.RetrieveAllAssets)
 	r.RegisterWorkflow(assets.RetrieveAsset)
 	r.RegisterWorkflow(assets.ListAssets)
+	r.RegisterWorkflow(assets.UpdateAsset)
 
 	r.RegisterWorkflow(assetvalues.RetrieveAssetValueHistory)
 
@@ -136,6 +137,7 @@ func Register(r worker.Registry, pools tenancy.Pools) {
 	r.RegisterWorkflow(ledgerjournalwf.ReplaceJournalEntry)
 	r.RegisterWorkflow(ledgerjournalwf.ListJournalEntries)
 	r.RegisterWorkflow(ledgerjournalwf.SetJournalEntryTags)
+	r.RegisterWorkflow(ledgerjournalwf.SetOpeningBalance)
 	r.RegisterWorkflow(ledgerreportingwf.LedgerAccountBalance)
 	r.RegisterWorkflow(ledgeraccountswf.CreateFinancialAccount)
 	r.RegisterWorkflow(ledgeraccountswf.RetrieveFinancialAccount)

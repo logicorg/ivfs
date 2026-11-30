@@ -18,6 +18,8 @@ import { Route as NetWorthRouteImport } from './routes/net-worth'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as TagsRouteImport } from './routes/tags'
+import { Route as AssetsIndexRouteImport } from './routes/assets.index'
+import { Route as AssetsIdRouteImport } from './routes/assets.$id'
 import { Route as CounterpartiesIndexRouteImport } from './routes/counterparties.index'
 import { Route as CounterpartiesIdRouteImport } from './routes/counterparties.$id'
 import { Route as LedgerAccountsIdRouteImport } from './routes/ledger-accounts.$id'
@@ -71,6 +73,16 @@ const TagsRoute = TagsRouteImport.update({
   path: '/tags',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AssetsIndexRoute = AssetsIndexRouteImport.update({
+  id: '/assets/',
+  path: '/assets/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssetsIdRoute = AssetsIdRouteImport.update({
+  id: '/assets/$id',
+  path: '/assets/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CounterpartiesIndexRoute = CounterpartiesIndexRouteImport.update({
   id: '/counterparties/',
   path: '/counterparties/',
@@ -118,11 +130,13 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/tags': typeof TagsRoute
+  '/assets/$id': typeof AssetsIdRoute
   '/counterparties/$id': typeof CounterpartiesIdRoute
   '/ledger-accounts/$id': typeof LedgerAccountsIdRoute
   '/record/expense': typeof RecordExpenseRoute
   '/record/income': typeof RecordIncomeRoute
   '/record/transfer': typeof RecordTransferRoute
+  '/assets/': typeof AssetsIndexRoute
   '/counterparties/': typeof CounterpartiesIndexRoute
   '/holdings/$financialAccountId/$assetId': typeof HoldingsFinancialAccountIdAssetIdRoute
 }
@@ -136,11 +150,13 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/tags': typeof TagsRoute
+  '/assets/$id': typeof AssetsIdRoute
   '/counterparties/$id': typeof CounterpartiesIdRoute
   '/ledger-accounts/$id': typeof LedgerAccountsIdRoute
   '/record/expense': typeof RecordExpenseRoute
   '/record/income': typeof RecordIncomeRoute
   '/record/transfer': typeof RecordTransferRoute
+  '/assets': typeof AssetsIndexRoute
   '/counterparties': typeof CounterpartiesIndexRoute
   '/holdings/$financialAccountId/$assetId': typeof HoldingsFinancialAccountIdAssetIdRoute
 }
@@ -155,11 +171,13 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/tags': typeof TagsRoute
+  '/assets/$id': typeof AssetsIdRoute
   '/counterparties/$id': typeof CounterpartiesIdRoute
   '/ledger-accounts/$id': typeof LedgerAccountsIdRoute
   '/record/expense': typeof RecordExpenseRoute
   '/record/income': typeof RecordIncomeRoute
   '/record/transfer': typeof RecordTransferRoute
+  '/assets/': typeof AssetsIndexRoute
   '/counterparties/': typeof CounterpartiesIndexRoute
   '/holdings/$financialAccountId/$assetId': typeof HoldingsFinancialAccountIdAssetIdRoute
 }
@@ -175,11 +193,13 @@ export interface FileRouteTypes {
     | '/settings'
     | '/status'
     | '/tags'
+    | '/assets/$id'
     | '/counterparties/$id'
     | '/ledger-accounts/$id'
     | '/record/expense'
     | '/record/income'
     | '/record/transfer'
+    | '/assets/'
     | '/counterparties/'
     | '/holdings/$financialAccountId/$assetId'
   fileRoutesByTo: FileRoutesByTo
@@ -193,11 +213,13 @@ export interface FileRouteTypes {
     | '/settings'
     | '/status'
     | '/tags'
+    | '/assets/$id'
     | '/counterparties/$id'
     | '/ledger-accounts/$id'
     | '/record/expense'
     | '/record/income'
     | '/record/transfer'
+    | '/assets'
     | '/counterparties'
     | '/holdings/$financialAccountId/$assetId'
   id:
@@ -211,11 +233,13 @@ export interface FileRouteTypes {
     | '/settings'
     | '/status'
     | '/tags'
+    | '/assets/$id'
     | '/counterparties/$id'
     | '/ledger-accounts/$id'
     | '/record/expense'
     | '/record/income'
     | '/record/transfer'
+    | '/assets/'
     | '/counterparties/'
     | '/holdings/$financialAccountId/$assetId'
   fileRoutesById: FileRoutesById
@@ -230,11 +254,13 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   StatusRoute: typeof StatusRoute
   TagsRoute: typeof TagsRoute
+  AssetsIdRoute: typeof AssetsIdRoute
   CounterpartiesIdRoute: typeof CounterpartiesIdRoute
   LedgerAccountsIdRoute: typeof LedgerAccountsIdRoute
   RecordExpenseRoute: typeof RecordExpenseRoute
   RecordIncomeRoute: typeof RecordIncomeRoute
   RecordTransferRoute: typeof RecordTransferRoute
+  AssetsIndexRoute: typeof AssetsIndexRoute
   CounterpartiesIndexRoute: typeof CounterpartiesIndexRoute
   HoldingsFinancialAccountIdAssetIdRoute: typeof HoldingsFinancialAccountIdAssetIdRoute
 }
@@ -304,6 +330,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TagsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/assets/': {
+      id: '/assets/'
+      path: '/assets'
+      fullPath: '/assets/'
+      preLoaderRoute: typeof AssetsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assets/$id': {
+      id: '/assets/$id'
+      path: '/assets/$id'
+      fullPath: '/assets/$id'
+      preLoaderRoute: typeof AssetsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/counterparties/': {
       id: '/counterparties/'
       path: '/counterparties'
@@ -366,11 +406,13 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   StatusRoute: StatusRoute,
   TagsRoute: TagsRoute,
+  AssetsIdRoute: AssetsIdRoute,
   CounterpartiesIdRoute: CounterpartiesIdRoute,
   LedgerAccountsIdRoute: LedgerAccountsIdRoute,
   RecordExpenseRoute: RecordExpenseRoute,
   RecordIncomeRoute: RecordIncomeRoute,
   RecordTransferRoute: RecordTransferRoute,
+  AssetsIndexRoute: AssetsIndexRoute,
   CounterpartiesIndexRoute: CounterpartiesIndexRoute,
   HoldingsFinancialAccountIdAssetIdRoute:
     HoldingsFinancialAccountIdAssetIdRoute,

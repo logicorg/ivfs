@@ -11,6 +11,8 @@ type UpdateAssetParams struct {
 	UpdateDescription bool
 	Ticker            *string
 	UpdateTicker      bool
+	ISIN              *string
+	UpdateISIN        bool
 
 	CreatedAt *time.Time
 }

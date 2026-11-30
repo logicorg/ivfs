@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddBalanceData, AddBalanceErrors, AddBalanceResponses, ApplyPresetData, ApplyPresetErrors, ApplyPresetResponses, BuyAssetData, BuyAssetErrors, BuyAssetResponses, CloseCategoryData, CloseCategoryErrors, CloseCategoryResponses, CloseFinancialAccountData, CloseFinancialAccountErrors, CloseFinancialAccountResponses, CloseInstitutionData, CloseInstitutionErrors, CloseInstitutionResponses, CloseLedgerAccountData, CloseLedgerAccountErrors, CloseLedgerAccountResponses, CreateAssetData, CreateAssetErrors, CreateAssetResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateCounterpartyData, CreateCounterpartyErrors, CreateCounterpartyResponses, CreateCurrencyData, CreateCurrencyErrors, CreateCurrencyResponses, CreateTagData, CreateTagErrors, CreateTagResponses, DeleteCategoryData, DeleteCategoryErrors, DeleteCategoryResponses, DeleteCounterpartyData, DeleteCounterpartyErrors, DeleteCounterpartyResponses, DeleteCurrencyData, DeleteCurrencyErrors, DeleteCurrencyResponses, DeleteFinancialAccountData, DeleteFinancialAccountErrors, DeleteFinancialAccountResponses, DeleteInstitutionData, DeleteInstitutionErrors, DeleteInstitutionResponses, DeleteJournalEntryData, DeleteJournalEntryErrors, DeleteJournalEntryResponses, DeleteLedgerAccountData, DeleteLedgerAccountErrors, DeleteLedgerAccountResponses, DeletePositionMovementData, DeletePositionMovementErrors, DeletePositionMovementResponses, DeleteTagData, DeleteTagErrors, DeleteTagResponses, GetAccountBalancesData, GetAccountBalancesErrors, GetAccountBalancesResponses, GetCategoryTotalsData, GetCategoryTotalsErrors, GetCategoryTotalsResponses, GetDefaultPresetData, GetDefaultPresetErrors, GetDefaultPresetResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJournalEntryData, GetJournalEntryErrors, GetJournalEntryResponses, GetLedgerAccountBalanceData, GetLedgerAccountBalanceErrors, GetLedgerAccountBalanceResponses, GetNetWorthSeriesData, GetNetWorthSeriesErrors, GetNetWorthSeriesResponses, ListAssetsData, ListAssetsErrors, ListAssetsResponses, ListAssetValuesData, ListAssetValuesErrors, ListAssetValuesResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListConversionRatesData, ListConversionRatesErrors, ListConversionRatesResponses, ListCounterpartiesData, ListCounterpartiesErrors, ListCounterpartiesResponses, ListCurrenciesData, ListCurrenciesErrors, ListCurrenciesResponses, ListFinancialAccountsData, ListFinancialAccountsErrors, ListFinancialAccountsResponses, ListHoldingMovementsData, ListHoldingMovementsErrors, ListHoldingMovementsResponses, ListHoldingsData, ListHoldingsErrors, ListHoldingsResponses, ListJournalEntriesData, ListJournalEntriesErrors, ListJournalEntriesResponses, ListTagsData, ListTagsErrors, ListTagsResponses, MoveCategoryData, MoveCategoryErrors, MoveCategoryResponses, OpenAccountData, OpenAccountErrors, OpenAccountResponses, PreviewCategoryDeletionData, PreviewCategoryDeletionErrors, PreviewCategoryDeletionResponses, PreviewFinancialAccountDeletionData, PreviewFinancialAccountDeletionErrors, PreviewFinancialAccountDeletionResponses, PreviewInstitutionDeletionData, PreviewInstitutionDeletionErrors, PreviewInstitutionDeletionResponses, PreviewLedgerAccountDeletionData, PreviewLedgerAccountDeletionErrors, PreviewLedgerAccountDeletionResponses, RecordExpenseData, RecordExpenseErrors, RecordExpenseResponses, RecordIncomeData, RecordIncomeErrors, RecordIncomeResponses, RecordTransferData, RecordTransferErrors, RecordTransferResponses, RenameCategoryData, RenameCategoryErrors, RenameCategoryResponses, RenameCounterpartyData, RenameCounterpartyErrors, RenameCounterpartyResponses, RenameFinancialAccountData, RenameFinancialAccountErrors, RenameFinancialAccountResponses, RenameLedgerAccountData, RenameLedgerAccountErrors, RenameLedgerAccountResponses, RetrieveUserSettingsData, RetrieveUserSettingsErrors, RetrieveUserSettingsResponses, SellAssetData, SellAssetErrors, SellAssetResponses, SetJournalEntryTagsData, SetJournalEntryTagsErrors, SetJournalEntryTagsResponses, UpdateCurrencyData, UpdateCurrencyErrors, UpdateCurrencyResponses, UpdateExpenseData, UpdateExpenseErrors, UpdateExpenseResponses, UpdateIncomeData, UpdateIncomeErrors, UpdateIncomeResponses, UpdateTagData, UpdateTagErrors, UpdateTagResponses, UpdateTransferData, UpdateTransferErrors, UpdateTransferResponses, UpdateUserSettingsData, UpdateUserSettingsErrors, UpdateUserSettingsResponses, VestAssetData, VestAssetErrors, VestAssetResponses } from './types.gen';
+import type { AddBalanceData, AddBalanceErrors, AddBalanceResponses, ApplyPresetData, ApplyPresetErrors, ApplyPresetResponses, BuyAssetData, BuyAssetErrors, BuyAssetResponses, CloseCategoryData, CloseCategoryErrors, CloseCategoryResponses, CloseFinancialAccountData, CloseFinancialAccountErrors, CloseFinancialAccountResponses, CloseInstitutionData, CloseInstitutionErrors, CloseInstitutionResponses, CloseLedgerAccountData, CloseLedgerAccountErrors, CloseLedgerAccountResponses, CreateAssetData, CreateAssetErrors, CreateAssetResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateCounterpartyData, CreateCounterpartyErrors, CreateCounterpartyResponses, CreateCurrencyData, CreateCurrencyErrors, CreateCurrencyResponses, CreateTagData, CreateTagErrors, CreateTagResponses, DeleteAssetData, DeleteAssetErrors, DeleteAssetResponses, DeleteCategoryData, DeleteCategoryErrors, DeleteCategoryResponses, DeleteCounterpartyData, DeleteCounterpartyErrors, DeleteCounterpartyResponses, DeleteCurrencyData, DeleteCurrencyErrors, DeleteCurrencyResponses, DeleteFinancialAccountData, DeleteFinancialAccountErrors, DeleteFinancialAccountResponses, DeleteInstitutionData, DeleteInstitutionErrors, DeleteInstitutionResponses, DeleteJournalEntryData, DeleteJournalEntryErrors, DeleteJournalEntryResponses, DeleteLedgerAccountData, DeleteLedgerAccountErrors, DeleteLedgerAccountResponses, DeletePositionMovementData, DeletePositionMovementErrors, DeletePositionMovementResponses, DeleteTagData, DeleteTagErrors, DeleteTagResponses, GetAccountBalancesData, GetAccountBalancesErrors, GetAccountBalancesResponses, GetAssetData, GetAssetErrors, GetAssetResponses, GetCategoryTotalsData, GetCategoryTotalsErrors, GetCategoryTotalsResponses, GetDefaultPresetData, GetDefaultPresetErrors, GetDefaultPresetResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJournalEntryData, GetJournalEntryErrors, GetJournalEntryResponses, GetLedgerAccountBalanceData, GetLedgerAccountBalanceErrors, GetLedgerAccountBalanceResponses, GetNetWorthSeriesData, GetNetWorthSeriesErrors, GetNetWorthSeriesResponses, ListAssetsData, ListAssetsErrors, ListAssetsResponses, ListAssetValuesData, ListAssetValuesErrors, ListAssetValuesResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListConversionRatesData, ListConversionRatesErrors, ListConversionRatesResponses, ListCounterpartiesData, ListCounterpartiesErrors, ListCounterpartiesResponses, ListCurrenciesData, ListCurrenciesErrors, ListCurrenciesResponses, ListFinancialAccountsData, ListFinancialAccountsErrors, ListFinancialAccountsResponses, ListHoldingMovementsData, ListHoldingMovementsErrors, ListHoldingMovementsResponses, ListHoldingsData, ListHoldingsErrors, ListHoldingsResponses, ListJournalEntriesData, ListJournalEntriesErrors, ListJournalEntriesResponses, ListTagsData, ListTagsErrors, ListTagsResponses, MoveCategoryData, MoveCategoryErrors, MoveCategoryResponses, OpenAccountData, OpenAccountErrors, OpenAccountResponses, PreviewCategoryDeletionData, PreviewCategoryDeletionErrors, PreviewCategoryDeletionResponses, PreviewFinancialAccountDeletionData, PreviewFinancialAccountDeletionErrors, PreviewFinancialAccountDeletionResponses, PreviewInstitutionDeletionData, PreviewInstitutionDeletionErrors, PreviewInstitutionDeletionResponses, PreviewLedgerAccountDeletionData, PreviewLedgerAccountDeletionErrors, PreviewLedgerAccountDeletionResponses, RecordExpenseData, RecordExpenseErrors, RecordExpenseResponses, RecordIncomeData, RecordIncomeErrors, RecordIncomeResponses, RecordTransferData, RecordTransferErrors, RecordTransferResponses, RenameCategoryData, RenameCategoryErrors, RenameCategoryResponses, RenameCounterpartyData, RenameCounterpartyErrors, RenameCounterpartyResponses, RenameFinancialAccountData, RenameFinancialAccountErrors, RenameFinancialAccountResponses, RenameLedgerAccountData, RenameLedgerAccountErrors, RenameLedgerAccountResponses, RetrieveUserSettingsData, RetrieveUserSettingsErrors, RetrieveUserSettingsResponses, SellAssetData, SellAssetErrors, SellAssetResponses, SetJournalEntryTagsData, SetJournalEntryTagsErrors, SetJournalEntryTagsResponses, SetOpeningBalanceData, SetOpeningBalanceErrors, SetOpeningBalanceResponses, UpdateAssetData, UpdateAssetErrors, UpdateAssetResponses, UpdateCurrencyData, UpdateCurrencyErrors, UpdateCurrencyResponses, UpdateExpenseData, UpdateExpenseErrors, UpdateExpenseResponses, UpdateIncomeData, UpdateIncomeErrors, UpdateIncomeResponses, UpdateTagData, UpdateTagErrors, UpdateTagResponses, UpdateTransferData, UpdateTransferErrors, UpdateTransferResponses, UpdateUserSettingsData, UpdateUserSettingsErrors, UpdateUserSettingsResponses, VestAssetData, VestAssetErrors, VestAssetResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -21,7 +21,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 /**
  * Open a financial account with its balances
  *
- * Finds or creates the account and gives it the balances its type needs in each currency, with their opening balances. A missing institution is created only when createInstitution is set; otherwise the outcome is institution_not_found and nothing is written. Opening an account that exists adds the currencies it does not hold yet.
+ * Finds or creates the account and gives it the balances its type needs in each currency, with their opening balances. A missing institution is created only when createInstitution is set; otherwise the outcome is institution_not_found and nothing is written. Opening an account that exists adds the currencies it does not hold yet; a different opening balance for a balance that has one is a conflict, changed instead from the ledger account.
  */
 export const openAccount = <ThrowOnError extends boolean = false>(options: Options<OpenAccountData, ThrowOnError>): RequestResult<OpenAccountResponses, OpenAccountErrors, ThrowOnError> => (options.client ?? client).post<OpenAccountResponses, OpenAccountErrors, ThrowOnError>({
     url: '/api/accounts/open',
@@ -42,10 +42,36 @@ export const listAssets = <ThrowOnError extends boolean = false>(options?: Optio
 /**
  * Create an asset, or find the one with its name
  *
- * An asset with the name already is returned as it is, its kind, ticker, and description unchanged.
+ * An asset with the name already is returned as it is, its kind, ticker, ISIN, and description unchanged. A new asset with the ISIN of another is a conflict.
  */
 export const createAsset = <ThrowOnError extends boolean = false>(options: Options<CreateAssetData, ThrowOnError>): RequestResult<CreateAssetResponses, CreateAssetErrors, ThrowOnError> => (options.client ?? client).post<CreateAssetResponses, CreateAssetErrors, ThrowOnError>({
     url: '/api/assets',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete an asset that nothing references
+ *
+ * An asset with position movements or values cannot be deleted. Deleting an asset that does not exist changes nothing.
+ */
+export const deleteAsset = <ThrowOnError extends boolean = false>(options: Options<DeleteAssetData, ThrowOnError>): RequestResult<DeleteAssetResponses, DeleteAssetErrors, ThrowOnError> => (options.client ?? client).delete<DeleteAssetResponses, DeleteAssetErrors, ThrowOnError>({ url: '/api/assets/{id}', ...options });
+
+/**
+ * Get an asset
+ */
+export const getAsset = <ThrowOnError extends boolean = false>(options: Options<GetAssetData, ThrowOnError>): RequestResult<GetAssetResponses, GetAssetErrors, ThrowOnError> => (options.client ?? client).get<GetAssetResponses, GetAssetErrors, ThrowOnError>({ url: '/api/assets/{id}', ...options });
+
+/**
+ * Change an asset's name, ticker, ISIN, or description
+ *
+ * A name or an ISIN another asset has is a conflict, and changes nothing.
+ */
+export const updateAsset = <ThrowOnError extends boolean = false>(options: Options<UpdateAssetData, ThrowOnError>): RequestResult<UpdateAssetResponses, UpdateAssetErrors, ThrowOnError> => (options.client ?? client).patch<UpdateAssetResponses, UpdateAssetErrors, ThrowOnError>({
+    url: '/api/assets/{id}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -234,7 +260,7 @@ export const getAccountBalances = <ThrowOnError extends boolean = false>(options
 /**
  * Add a named balance to a financial account
  *
- * Adds an asset balance, such as a savings vault, in a currency, and books its opening balance. A balance with the same name and currency in the account is returned unchanged, with no second opening entry.
+ * Adds an asset balance, such as a savings vault, in a currency, and books its opening balance. A balance with the same name and currency in the account is returned unchanged, with no second opening entry; a different opening balance for it is a conflict, changed instead from the ledger account.
  */
 export const addBalance = <ThrowOnError extends boolean = false>(options: Options<AddBalanceData, ThrowOnError>): RequestResult<AddBalanceResponses, AddBalanceErrors, ThrowOnError> => (options.client ?? client).post<AddBalanceResponses, AddBalanceErrors, ThrowOnError>({
     url: '/api/financial-accounts/{id}/balances',
@@ -411,6 +437,20 @@ export const closeLedgerAccount = <ThrowOnError extends boolean = false>(options
  * Reports what DELETE /api/ledger-accounts/{id} would do to the account as it is now, and changes nothing.
  */
 export const previewLedgerAccountDeletion = <ThrowOnError extends boolean = false>(options: Options<PreviewLedgerAccountDeletionData, ThrowOnError>): RequestResult<PreviewLedgerAccountDeletionResponses, PreviewLedgerAccountDeletionErrors, ThrowOnError> => (options.client ?? client).get<PreviewLedgerAccountDeletionResponses, PreviewLedgerAccountDeletionErrors, ThrowOnError>({ url: '/api/ledger-accounts/{id}/deletion-preview', ...options });
+
+/**
+ * Set or change a balance's opening balance
+ *
+ * Posts the opening entry, or changes the one there in place; zero removes it. The date must come before every other posting on the balance. Only an asset or liability of a financial account, other than a brokerage's Investments, has one, and a closed balance, account, or institution cannot change it.
+ */
+export const setOpeningBalance = <ThrowOnError extends boolean = false>(options: Options<SetOpeningBalanceData, ThrowOnError>): RequestResult<SetOpeningBalanceResponses, SetOpeningBalanceErrors, ThrowOnError> => (options.client ?? client).post<SetOpeningBalanceResponses, SetOpeningBalanceErrors, ThrowOnError>({
+    url: '/api/ledger-accounts/{id}/opening-balance',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Rename a ledger account

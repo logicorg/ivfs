@@ -43,8 +43,16 @@ export const zAsset = z.object({
     ticker: z.string().optional()
 });
 
+export const zAssetChanges = z.object({
+    description: z.string().optional(),
+    isin: z.string().optional(),
+    name: z.string().min(1).optional(),
+    ticker: z.string().optional()
+});
+
 export const zAssetForm = z.object({
     description: z.string().optional(),
+    isin: z.string().optional(),
     kind: z.enum([
         'equity',
         'stock',
@@ -70,27 +78,6 @@ export const zAssetValue = z.object({
     date: z.iso.date(),
     observedAt: z.iso.datetime(),
     value: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/)
-});
-
-export const zBalance = z.object({
-    balance: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
-    closed: z.boolean(),
-    currencyCode: z.string(),
-    currencyId: z.int(),
-    kind: z.enum([
-        'asset',
-        'liability',
-        'equity',
-        'income',
-        'expense'
-    ]),
-    ledgerAccountId: z.int(),
-    ledgerAccountName: z.string()
-});
-
-export const zAccountBalances = z.object({
-    balances: z.array(zBalance),
-    financialAccountId: z.int()
 });
 
 export const zBalanceForm = z.object({
@@ -386,6 +373,39 @@ export const zOpenedAccount = z.object({
     outcome: z.enum(['opened', 'institution_not_found'])
 });
 
+export const zOpeningBalance = z.object({
+    amount: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
+    at: z.iso.datetime(),
+    journalEntryId: z.int()
+});
+
+export const zBalance = z.object({
+    balance: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
+    closed: z.boolean(),
+    currencyCode: z.string(),
+    currencyId: z.int(),
+    kind: z.enum([
+        'asset',
+        'liability',
+        'equity',
+        'income',
+        'expense'
+    ]),
+    ledgerAccountId: z.int(),
+    ledgerAccountName: z.string(),
+    openingBalance: zOpeningBalance.optional()
+});
+
+export const zAccountBalances = z.object({
+    balances: z.array(zBalance),
+    financialAccountId: z.int()
+});
+
+export const zOpeningBalanceForm = z.object({
+    amount: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
+    at: z.iso.datetime().optional()
+});
+
 export const zOpeningCurrency = z.object({
     code: z.string().min(1),
     openingBalance: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/).optional()
@@ -503,6 +523,10 @@ export const zSellForm = z.object({
     occurredAt: z.iso.datetime(),
     tagIds: z.array(z.int()).optional(),
     units: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/)
+});
+
+export const zSetOpeningBalance = z.object({
+    journalEntryId: z.int().optional()
 });
 
 export const zSplitForm = z.object({
@@ -661,6 +685,35 @@ export const zCreateAssetBody = zAssetForm;
  * OK
  */
 export const zCreateAssetResponse = zCreatedAsset;
+
+export const zDeleteAssetPath = z.object({
+    id: z.int().gte(1)
+});
+
+/**
+ * No Content
+ */
+export const zDeleteAssetResponse = z.void();
+
+export const zGetAssetPath = z.object({
+    id: z.int().gte(1)
+});
+
+/**
+ * OK
+ */
+export const zGetAssetResponse = zAsset;
+
+export const zUpdateAssetBody = zAssetChanges;
+
+export const zUpdateAssetPath = z.object({
+    id: z.int().gte(1)
+});
+
+/**
+ * No Content
+ */
+export const zUpdateAssetResponse = z.void();
 
 export const zListAssetValuesPath = z.object({
     id: z.int().gte(1)
@@ -1097,6 +1150,17 @@ export const zPreviewLedgerAccountDeletionPath = z.object({
  * OK
  */
 export const zPreviewLedgerAccountDeletionResponse = zAccountDeletionPreview;
+
+export const zSetOpeningBalanceBody = zOpeningBalanceForm;
+
+export const zSetOpeningBalancePath = z.object({
+    id: z.int().gte(1)
+});
+
+/**
+ * OK
+ */
+export const zSetOpeningBalanceResponse = zSetOpeningBalance;
 
 export const zRenameLedgerAccountBody = zAccountName;
 

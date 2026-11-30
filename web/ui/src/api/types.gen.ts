@@ -99,8 +99,22 @@ export type Asset = {
     ticker?: string;
 };
 
+export type AssetChanges = {
+    description?: string;
+    /**
+     * ISO 6166 identifier, unique among assets
+     */
+    isin?: string;
+    name?: string;
+    ticker?: string;
+};
+
 export type AssetForm = {
     description?: string;
+    /**
+     * ISO 6166 identifier, unique among assets
+     */
+    isin?: string;
     kind: 'equity' | 'stock' | 'etf' | 'fund' | 'bond' | 'crypto' | 'commodity' | 'real_estate' | 'vehicle' | 'other';
     /**
      * the asset's name; an asset with this name already is returned as it is
@@ -145,6 +159,10 @@ export type Balance = {
     kind: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
     ledgerAccountId: number;
     ledgerAccountName: string;
+    /**
+     * the balance's opening entry; only GET /api/ledger-accounts/{id}/balance returns it, and not when there is none
+     */
+    openingBalance?: OpeningBalance;
 };
 
 export type BalanceForm = {
@@ -751,6 +769,26 @@ export type OpenedAccount = {
     outcome: 'opened' | 'institution_not_found';
 };
 
+export type OpeningBalance = {
+    /**
+     * the money held, or owed for a liability; negative for the other way round
+     */
+    amount: string;
+    at: string;
+    journalEntryId: number;
+};
+
+export type OpeningBalanceForm = {
+    /**
+     * the money held, or owed for a liability; zero removes the opening balance
+     */
+    amount: string;
+    /**
+     * the instant it holds at, before every other posting on the balance; now if omitted
+     */
+    at?: string;
+};
+
 export type OpeningCurrency = {
     /**
      * ISO 4217 code, such as EUR
@@ -875,6 +913,13 @@ export type SellForm = {
      * the units sold, greater than zero
      */
     units: string;
+};
+
+export type SetOpeningBalance = {
+    /**
+     * none once the opening balance is removed
+     */
+    journalEntryId?: number;
 };
 
 export type SplitForm = {
@@ -1144,6 +1189,10 @@ export type CreateAssetData = {
 
 export type CreateAssetErrors = {
     /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
      * Unprocessable Entity
      */
     422: ErrorModel;
@@ -1163,6 +1212,115 @@ export type CreateAssetResponses = {
 };
 
 export type CreateAssetResponse = CreateAssetResponses[keyof CreateAssetResponses];
+
+export type DeleteAssetData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/assets/{id}';
+};
+
+export type DeleteAssetErrors = {
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type DeleteAssetError = DeleteAssetErrors[keyof DeleteAssetErrors];
+
+export type DeleteAssetResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteAssetResponse = DeleteAssetResponses[keyof DeleteAssetResponses];
+
+export type GetAssetData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/assets/{id}';
+};
+
+export type GetAssetErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetAssetError = GetAssetErrors[keyof GetAssetErrors];
+
+export type GetAssetResponses = {
+    /**
+     * OK
+     */
+    200: Asset;
+};
+
+export type GetAssetResponse = GetAssetResponses[keyof GetAssetResponses];
+
+export type UpdateAssetData = {
+    body: AssetChanges;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/assets/{id}';
+};
+
+export type UpdateAssetErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type UpdateAssetError = UpdateAssetErrors[keyof UpdateAssetErrors];
+
+export type UpdateAssetResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UpdateAssetResponse = UpdateAssetResponses[keyof UpdateAssetResponses];
 
 export type ListAssetValuesData = {
     body?: never;
@@ -2768,6 +2926,45 @@ export type PreviewLedgerAccountDeletionResponses = {
 };
 
 export type PreviewLedgerAccountDeletionResponse = PreviewLedgerAccountDeletionResponses[keyof PreviewLedgerAccountDeletionResponses];
+
+export type SetOpeningBalanceData = {
+    body: OpeningBalanceForm;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/ledger-accounts/{id}/opening-balance';
+};
+
+export type SetOpeningBalanceErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type SetOpeningBalanceError = SetOpeningBalanceErrors[keyof SetOpeningBalanceErrors];
+
+export type SetOpeningBalanceResponses = {
+    /**
+     * OK
+     */
+    200: SetOpeningBalance;
+};
+
+export type SetOpeningBalanceResponse = SetOpeningBalanceResponses[keyof SetOpeningBalanceResponses];
 
 export type RenameLedgerAccountData = {
     body: AccountName;

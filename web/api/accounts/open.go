@@ -19,7 +19,8 @@ func registerOpen(api huma.API, c client.Client) {
 		Summary:     "Open a financial account with its balances",
 		Description: "Finds or creates the account and gives it the balances its type needs in each currency, with their opening balances. " +
 			"A missing institution is created only when createInstitution is set; otherwise the outcome is institution_not_found and nothing is written. " +
-			"Opening an account that exists adds the currencies it does not hold yet.",
+			"Opening an account that exists adds the currencies it does not hold yet; " +
+			"a different opening balance for a balance that has one is a conflict, changed instead from the ledger account.",
 		Tags:   tags,
 		Errors: []int{http.StatusUnprocessableEntity, http.StatusNotFound, http.StatusConflict},
 	}, func(ctx context.Context, in *OpenAccountInput) (*OpenAccountOutput, error) {
