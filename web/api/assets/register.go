@@ -14,6 +14,9 @@ var tags = []string{"assets"}
 func Register(api huma.API, c client.Client) {
 	registerList(api, c)
 	registerCreate(api, c)
+	registerGet(api, c)
+	registerUpdate(api, c)
+	registerDelete(api, c)
 }
 
 // RegisterValues adds the endpoint of the asset's values to api, over

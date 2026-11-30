@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strings"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -59,20 +60,24 @@ type AssetValue struct {
 	Currency *Currency `bun:"rel:belongs-to,join:currency_id=id,on_delete:restrict" json:"currency,omitempty"`
 }
 
-// FindAssetByNameQuery returns the select query to retrieve an asset by Name
-func FindAssetByNameQuery(db *bun.DB, name string) *bun.SelectQuery {
-	return db.NewSelect().Model((*Asset)(nil)).Where("name = ?", name)
+// FindAssetByNameQuery returns the asset whose name matches name, ignoring
+// case and surrounding space, as its unique index compares them.
+func FindAssetByNameQuery(db bun.IDB, name string) *bun.SelectQuery {
+	return db.NewSelect().Model((*Asset)(nil)).Where("lower(name) = lower(?)", strings.TrimSpace(name))
 }
 
-// FindAssetByTickerQuery returns the select query to retrieve an asset by Ticker
-func FindAssetByTickerQuery(db *bun.DB, ticker string) *bun.SelectQuery {
+// FindAssetByTickerQuery returns the assets with ticker. A ticker is not
+// unique: the same symbol can trade on more than one exchange.
+func FindAssetByTickerQuery(db bun.IDB, ticker string) *bun.SelectQuery {
 	return db.NewSelect().Model((*Asset)(nil)).Where("ticker = ?", ticker)
 }
 
-func FindAssetByIDQuery(db *bun.DB, id int64) *bun.SelectQuery {
+// FindAssetByIDQuery returns the asset with id.
+func FindAssetByIDQuery(db bun.IDB, id int64) *bun.SelectQuery {
 	return db.NewSelect().Model((*Asset)(nil)).Where("id = ?", id)
 }
 
-func FindAssetByISINQuery(db *bun.DB, isin string) *bun.SelectQuery {
+// FindAssetByISINQuery returns the asset with isin.
+func FindAssetByISINQuery(db bun.IDB, isin string) *bun.SelectQuery {
 	return db.NewSelect().Model((*Asset)(nil)).Where("isin = ?", isin)
 }

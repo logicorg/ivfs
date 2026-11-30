@@ -37,6 +37,7 @@ var uniqueKeys = []string{
 		ON ledger.category (parent_id, kind, lower(name)) NULLS NOT DISTINCT`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS counterparty_name_lower_key ON ledger.counterparty (lower(name))`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS tag_name_lower_key ON tag.tag (lower(name))`,
+	`CREATE UNIQUE INDEX IF NOT EXISTS asset_name_lower_key ON asset.asset (lower(name))`,
 }
 
 func ensureUniqueKeys(ctx context.Context, db *bun.DB) error {

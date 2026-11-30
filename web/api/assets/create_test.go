@@ -39,6 +39,18 @@ func TestCreate(t *testing.T) {
 			}, nil),
 			WantStatus: http.StatusOK, WantBody: `{"id":7}`,
 		},
+		"with an ISIN": {
+			Method: http.MethodPost, Path: "/api/assets", Body: `{"name":"iShares Core MSCI World","kind":"etf","isin":"IE00B4L5Y983"}`,
+			Call:       insert(at.InsertAssetParams{Name: "iShares Core MSCI World", Kind: model.AssetKindETF, ISIN: ptr.NewPtr("IE00B4L5Y983")}, nil),
+			WantStatus: http.StatusOK, WantBody: `{"id":7}`,
+		},
+		"an ISIN another asset has": {
+			Method: http.MethodPost, Path: "/api/assets", Body: `{"name":"Physical gold","kind":"commodity","isin":"XC0009655157"}`,
+			Call: insert(at.InsertAssetParams{Name: "Physical gold", Kind: model.AssetKindCommodity, ISIN: ptr.NewPtr("XC0009655157")},
+				temporal.NewApplicationError("resource Asset conflict: Key (isin)=(XC0009655157) already exists.", "ErrResourceConflict")),
+			WantStatus: http.StatusConflict,
+			WantBody:   apitest.Problem(http.StatusConflict, "resource Asset conflict: Key (isin)=(XC0009655157) already exists."),
+		},
 		"a blank name": {
 			Method: http.MethodPost, Path: "/api/assets", Body: `{"name":" ","kind":"etf"}`,
 			Call: insert(at.InsertAssetParams{Name: " ", Kind: model.AssetKindETF},
