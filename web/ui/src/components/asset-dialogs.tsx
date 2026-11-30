@@ -53,7 +53,7 @@ const createSchema = z.object({
 const editSchema = createSchema.omit({ kind: true })
 
 // CreateAssetDialog adds an asset outside a trade. Adding one whose name
-// exists finds that asset instead, unchanged, as every create does (ADR 0005).
+// exists finds that asset instead, unchanged, as every create does.
 export function CreateAssetDialog({ open, onOpenChange }: DialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

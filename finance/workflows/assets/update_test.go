@@ -7,7 +7,6 @@ import (
 	at "github.com/logicorg/ivfs/finance/common/types/assettypes"
 	"github.com/logicorg/ivfs/internal/pkg/errors"
 	"github.com/logicorg/ivfs/pkg/ptr"
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
@@ -23,90 +22,57 @@ func TestUpdateWorkflowUnitTestSuite(t *testing.T) {
 	suite.Run(t, new(UpdateWorkflowUnitTestSuite))
 }
 
-func (s *UpdateWorkflowUnitTestSuite) TestUpdate() {
-	tt := []struct {
-		name     string
-		params   at.UpdateAssetParams
-		setupEnv func(env *testsuite.TestWorkflowEnvironment)
-		result   *at.UpdateAssetResult
-		wantErr  bool
+// TestUpdateAsset checks that the params reach UpdateAsset as they are, ISIN
+// included, and that its failures fail the workflow.
+func (s *UpdateWorkflowUnitTestSuite) TestUpdateAsset() {
+	tests := map[string]struct {
+		params    at.UpdateAssetParams
+		err       error
+		wantError string
 	}{
-		{
-			name:   "should fail with invalid findby parameters",
-			params: at.UpdateAssetParams{},
-			setupEnv: func(env *testsuite.TestWorkflowEnvironment) {
-				aa := asset.AssetActivity{}
-				env.OnActivity(aa.UpdateAsset, mock.Anything, at.UpdateAssetParams{}).
-					Return(nil, errors.ErrInvalidParameter{Description: "at least one of ID, Name or Ticker must be provided to find the asset"})
-			},
-			result:  nil,
-			wantErr: true,
+		"rename": {
+			params: at.UpdateAssetParams{FindBy: at.RetrieveAssetParams{ID: 1}, Name: ptr.NewPtr("All-World")},
 		},
-		{
-			name: "should succeed when asset exists",
+		"set and clear optional fields": {
 			params: at.UpdateAssetParams{
-				FindBy: at.RetrieveAssetParams{
-					ID: 1,
-				},
-				Name: ptr.NewPtr("new name"),
+				FindBy: at.RetrieveAssetParams{ID: 1},
+				ISIN:   ptr.NewPtr("IE00BK5BQT80"), UpdateISIN: true,
+				UpdateTicker: true,
 			},
-			setupEnv: func(env *testsuite.TestWorkflowEnvironment) {
-				aa := asset.AssetActivity{}
-				params := at.UpdateAssetParams{
-					FindBy: at.RetrieveAssetParams{
-						ID: 1,
-					},
-					Name: ptr.NewPtr("new name"),
-				}
-				env.OnActivity(aa.UpdateAsset, mock.Anything, params).
-					Return(&at.UpdateAssetResult{ID: 1}, nil)
-			},
-			result:  &at.UpdateAssetResult{ID: 1},
-			wantErr: false,
 		},
-		{
-			name: "should fail when asset does not exist",
-			params: at.UpdateAssetParams{
-				FindBy: at.RetrieveAssetParams{
-					ID: 99,
-				},
-				Name: ptr.NewPtr("new name"),
-			},
-			setupEnv: func(env *testsuite.TestWorkflowEnvironment) {
-				aa := asset.AssetActivity{}
-				params := at.UpdateAssetParams{
-					FindBy: at.RetrieveAssetParams{
-						ID: 99,
-					},
-					Name: ptr.NewPtr("new name"),
-				}
-				env.OnActivity(aa.UpdateAsset, mock.Anything, params).
-					Return(nil, errors.ErrNotFound{ResourceType: "Asset"})
-			},
-			result:  nil,
-			wantErr: true,
+		"an asset that does not exist": {
+			params:    at.UpdateAssetParams{FindBy: at.RetrieveAssetParams{ID: 99}, Name: ptr.NewPtr("All-World")},
+			err:       errors.ErrNotFound{ResourceType: "Asset"},
+			wantError: "resource Asset not found",
+		},
+		"an ISIN another asset has": {
+			params:    at.UpdateAssetParams{FindBy: at.RetrieveAssetParams{ID: 1}, ISIN: ptr.NewPtr("XC0009655157"), UpdateISIN: true},
+			err:       errors.ErrResourceConflict{ResourceType: "Asset", Reason: "Key (isin)=(XC0009655157) already exists."},
+			wantError: "resource Asset conflict",
 		},
 	}
 
-	for _, tc := range tt {
-		s.T().Run(tc.name, func(t *testing.T) {
+	for name, tc := range tests {
+		s.Run(name, func() {
 			env := s.NewTestWorkflowEnvironment()
-			tc.setupEnv(env)
+			aa := asset.AssetActivity{}
+			var result *at.UpdateAssetResult
+			if tc.err == nil {
+				result = &at.UpdateAssetResult{ID: tc.params.FindBy.ID}
+			}
+			env.OnActivity(aa.UpdateAsset, mock.Anything, tc.params).Return(result, tc.err).Once()
 
 			env.ExecuteWorkflow(UpdateAsset, tc.params)
 
-			err := env.GetWorkflowError()
-
-			if tc.wantErr {
-				require.Error(t, err)
-			} else {
-				require.NoError(t, err)
-
-				var result *at.UpdateAssetResult
-				err := env.GetWorkflowResult(&result)
-				require.NoError(t, err)
-				assert.Equal(t, tc.result, result)
+			env.AssertExpectations(s.T())
+			if tc.wantError != "" {
+				require.ErrorContains(s.T(), env.GetWorkflowError(), tc.wantError)
+				return
 			}
+			require.NoError(s.T(), env.GetWorkflowError())
+			var got *at.UpdateAssetResult
+			require.NoError(s.T(), env.GetWorkflowResult(&got))
+			require.Equal(s.T(), result, got)
 		})
 	}
 }

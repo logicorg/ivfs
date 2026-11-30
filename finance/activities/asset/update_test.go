@@ -9,9 +9,9 @@ import (
 )
 
 // Test_UpdateAsset checks that only the flagged fields change, that the
-// optional ones can be cleared, that a blank name, a taken name, and a taken
-// ISIN are refused without writing, and that running an update twice leaves
-// the asset as one run does.
+// optional ones can be cleared, with none or a blank value, that a blank name,
+// a taken name in any case, and a taken ISIN are refused without writing, and
+// that running an update twice leaves the asset as one run does.
 func (s *UnitTestSuite) Test_UpdateAsset() {
 	tests := map[string]struct {
 		// params is completed with the asset's id when FindBy is empty.
@@ -35,6 +35,14 @@ func (s *UnitTestSuite) Test_UpdateAsset() {
 			params: assettypes.UpdateAssetParams{UpdateTicker: true, UpdateISIN: true, UpdateDescription: true},
 			want:   model.Asset{Name: "VWCE"},
 		},
+		"clear an ISIN with a blank one": {
+			params: assettypes.UpdateAssetParams{ISIN: ptr.NewPtr(" "), UpdateISIN: true},
+			want:   model.Asset{Name: "VWCE", Ticker: ptr.NewPtr("VWCE"), Description: ptr.NewPtr("acc")},
+		},
+		"a name with surrounding space": {
+			params: assettypes.UpdateAssetParams{Name: ptr.NewPtr("  All-World ")},
+			want:   model.Asset{Name: "All-World", Ticker: ptr.NewPtr("VWCE"), ISIN: ptr.NewPtr("IE00BK5BQT80"), Description: ptr.NewPtr("acc")},
+		},
 		"an unflagged field is kept": {
 			params: assettypes.UpdateAssetParams{ISIN: ptr.NewPtr("IE00BK5BQT81")},
 			want:   model.Asset{Name: "VWCE", Ticker: ptr.NewPtr("VWCE"), ISIN: ptr.NewPtr("IE00BK5BQT80"), Description: ptr.NewPtr("acc")},
@@ -43,9 +51,9 @@ func (s *UnitTestSuite) Test_UpdateAsset() {
 			params: assettypes.UpdateAssetParams{FindBy: assettypes.RetrieveAssetParams{ISIN: "IE00BK5BQT80"}, Name: ptr.NewPtr("All-World")},
 			want:   model.Asset{Name: "All-World", Ticker: ptr.NewPtr("VWCE"), ISIN: ptr.NewPtr("IE00BK5BQT80"), Description: ptr.NewPtr("acc")},
 		},
-		"keep its own name": {
-			params: assettypes.UpdateAssetParams{Name: ptr.NewPtr("VWCE")},
-			want:   model.Asset{Name: "VWCE", Ticker: ptr.NewPtr("VWCE"), ISIN: ptr.NewPtr("IE00BK5BQT80"), Description: ptr.NewPtr("acc")},
+		"its own name in another case": {
+			params: assettypes.UpdateAssetParams{Name: ptr.NewPtr("vwce")},
+			want:   model.Asset{Name: "vwce", Ticker: ptr.NewPtr("VWCE"), ISIN: ptr.NewPtr("IE00BK5BQT80"), Description: ptr.NewPtr("acc")},
 		},
 		"a blank name": {
 			params:    assettypes.UpdateAssetParams{Name: ptr.NewPtr("  ")},
@@ -53,19 +61,23 @@ func (s *UnitTestSuite) Test_UpdateAsset() {
 		},
 		"a name another asset has": {
 			params:    assettypes.UpdateAssetParams{Name: ptr.NewPtr("Gold")},
-			wantError: `another asset is already named "Gold"`,
+			wantError: "resource Asset conflict",
+		},
+		"a name another asset has, in another case": {
+			params:    assettypes.UpdateAssetParams{Name: ptr.NewPtr("gold")},
+			wantError: "resource Asset conflict",
 		},
 		"an ISIN another asset has": {
 			params:    assettypes.UpdateAssetParams{ISIN: ptr.NewPtr("XC0009655157"), UpdateISIN: true},
-			wantError: "Asset",
+			wantError: "resource Asset conflict",
 		},
 		"an asset that does not exist": {
 			params:    assettypes.UpdateAssetParams{FindBy: assettypes.RetrieveAssetParams{ID: 999999}, Name: ptr.NewPtr("x")},
 			wantError: "not found",
 		},
-		"no way to find the asset": {
+		"a negative id": {
 			params:    assettypes.UpdateAssetParams{FindBy: assettypes.RetrieveAssetParams{ID: -1}, Name: ptr.NewPtr("x")},
-			wantError: "must be provided to find the asset",
+			wantError: "ID must be greater than or equal to 0",
 		},
 	}
 

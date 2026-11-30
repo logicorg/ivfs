@@ -9,8 +9,9 @@ import (
 )
 
 // Test_InsertAsset checks that an asset is stored with its kind, other when
-// none is given, that a blank name is refused, and that inserting a name
-// again returns the asset already stored, unchanged.
+// none is given, its name trimmed and blank optional fields as none, that a
+// blank name or a taken ISIN is refused, and that inserting a name again, in
+// any case, returns the asset already stored, unchanged.
 func (s *UnitTestSuite) Test_InsertAsset() {
 	tests := map[string]struct {
 		existing  *model.Asset
@@ -30,6 +31,15 @@ func (s *UnitTestSuite) Test_InsertAsset() {
 			existing: &model.Asset{Name: "Apple Inc.", Kind: model.AssetKindStock, Ticker: ptr.NewPtr("AAPL")},
 			params:   at.InsertAssetParams{Name: "Apple Inc.", Kind: model.AssetKindETF},
 			want:     model.Asset{Name: "Apple Inc.", Kind: model.AssetKindStock, Ticker: ptr.NewPtr("AAPL")},
+		},
+		"a name already stored, in another case": {
+			existing: &model.Asset{Name: "Apple Inc.", Kind: model.AssetKindStock, Ticker: ptr.NewPtr("AAPL")},
+			params:   at.InsertAssetParams{Name: " apple inc. ", Kind: model.AssetKindETF},
+			want:     model.Asset{Name: "Apple Inc.", Kind: model.AssetKindStock, Ticker: ptr.NewPtr("AAPL")},
+		},
+		"a name with surrounding space and blank optional fields": {
+			params: at.InsertAssetParams{Name: "  Silver ", Kind: model.AssetKindCommodity, Ticker: ptr.NewPtr(""), ISIN: ptr.NewPtr(""), Description: ptr.NewPtr(" ")},
+			want:   model.Asset{Name: "Silver", Kind: model.AssetKindCommodity},
 		},
 		"an asset with an ISIN": {
 			params: at.InsertAssetParams{Name: "iShares Core MSCI World", Kind: model.AssetKindETF, ISIN: ptr.NewPtr("IE00B4L5Y983")},
@@ -73,7 +83,7 @@ func (s *UnitTestSuite) Test_InsertAsset() {
 			}
 
 			var stored []model.Asset
-			require.NoError(s.T(), s.DB.NewSelect().Model(&stored).Where("name = ?", tc.params.Name).Scan(s.T().Context()))
+			require.NoError(s.T(), model.FindAssetByNameQuery(s.DB, tc.params.Name).Scan(s.T().Context(), &stored))
 			require.Len(s.T(), stored, 1)
 			require.Equal(s.T(), tc.want.Name, stored[0].Name)
 			require.Equal(s.T(), tc.want.Kind, stored[0].Kind)
