@@ -15,6 +15,8 @@ type InsertAssetParams struct {
 	Description *string `json:"description" jsonschema:"optional description of the asset"`
 	// Ticker is an optional ticker symbol of the asset.
 	Ticker *string `json:"ticker" jsonschema:"optional ticker symbol of the asset"`
+	// ISIN is an optional ISO 6166 identifier, unique among assets.
+	ISIN *string `json:"isin,omitempty" jsonschema:"optional ISIN of the asset, unique among assets"`
 }
 
 type InsertAssetResult struct {

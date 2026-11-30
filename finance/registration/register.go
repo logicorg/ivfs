@@ -80,6 +80,7 @@ func Register(r worker.Registry, pools tenancy.Pools) {
 	r.RegisterWorkflow(assets.RetrieveAllAssets)
 	r.RegisterWorkflow(assets.RetrieveAsset)
 	r.RegisterWorkflow(assets.ListAssets)
+	r.RegisterWorkflow(assets.UpdateAsset)
 
 	r.RegisterWorkflow(assetvalues.RetrieveAssetValueHistory)
 

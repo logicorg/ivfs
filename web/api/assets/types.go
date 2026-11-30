@@ -38,6 +38,7 @@ type AssetForm struct {
 	Name        string `json:"name" minLength:"1" doc:"the asset's name; an asset with this name already is returned as it is"`
 	Kind        string `json:"kind" enum:"equity,stock,etf,fund,bond,crypto,commodity,real_estate,vehicle,other"`
 	Ticker      string `json:"ticker" required:"false" doc:"the symbol it trades under, such as VWCE"`
+	ISIN        string `json:"isin" required:"false" doc:"ISO 6166 identifier, unique among assets"`
 	Description string `json:"description" required:"false"`
 }
 
@@ -55,6 +56,37 @@ type CreateAssetInput struct {
 // CreateAssetOutput is the response of POST /api/assets.
 type CreateAssetOutput struct {
 	Body CreatedAsset
+}
+
+// GetAssetInput is the request of GET /api/assets/{id}.
+type GetAssetInput struct {
+	ID int64 `path:"id" minimum:"1"`
+}
+
+// GetAssetOutput is the response of GET /api/assets/{id}.
+type GetAssetOutput struct {
+	Body Asset
+}
+
+// AssetChanges are the fields of an asset to change; an omitted field stays as
+// it is, and an empty ticker, ISIN, or description clears it. The kind and the
+// exchange cannot change, since value providers identify the asset by them.
+type AssetChanges struct {
+	Name        *string `json:"name,omitempty" minLength:"1"`
+	Ticker      *string `json:"ticker,omitempty"`
+	ISIN        *string `json:"isin,omitempty" doc:"ISO 6166 identifier, unique among assets"`
+	Description *string `json:"description,omitempty"`
+}
+
+// UpdateAssetInput is the request of PATCH /api/assets/{id}.
+type UpdateAssetInput struct {
+	ID   int64 `path:"id" minimum:"1"`
+	Body AssetChanges
+}
+
+// DeleteAssetInput is the request of DELETE /api/assets/{id}.
+type DeleteAssetInput struct {
+	ID int64 `path:"id" minimum:"1"`
 }
 
 // ListAssetValuesInput is the request of GET /api/assets/{id}/values.

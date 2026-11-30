@@ -1,8 +1,8 @@
 import { useState } from "react"
-import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query"
+import { useQueries, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 
-import type { AssetValues, Currency, ErrorModel } from "@/api"
+import type { Currency } from "@/api"
 import {
   listAssetsOptions,
   listAssetValuesOptions,
@@ -12,21 +12,18 @@ import {
 } from "@/api/@tanstack/react-query.gen"
 import { BuyDialog } from "@/components/buy-dialog"
 import { ProblemMessages } from "@/components/form-fields"
+import { MarketValueCell } from "@/components/market-value-cell"
 import { SellDialog } from "@/components/sell-dialog"
 import { VestDialog } from "@/components/vest-dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useProviderChoices, type Choices } from "@/hooks/use-provider-choices"
-import { marketValue } from "@/lib/asset-values"
-import { formatDate, localDate } from "@/lib/dates"
+import { localDate } from "@/lib/dates"
 import { formatUnits, holdingRows, type HoldingRow, type Money } from "@/lib/holdings"
 import { formatAmount } from "@/lib/money"
-import { problemMessages } from "@/lib/problem"
 
 // InvestmentsSearch is the screen's filter, kept in the URL.
 type InvestmentsSearch = { includeSold?: boolean }
@@ -177,78 +174,4 @@ function HoldingTable({
 // rounded for reading; the exact one stays in the ledger.
 function format({ amount, currencyCode, precision }: Money): string {
   return formatAmount(amount, currencyCode, precision)
-}
-
-// MarketValueCell shows what the holding is worth today by the chosen
-// provider, with a pick of the providers that have a value and why the
-// others do not.
-function MarketValueCell({
-  units,
-  values,
-  chosen,
-  onChoose,
-  currencies,
-}: {
-  units: string
-  values?: UseQueryResult<AssetValues, ErrorModel>
-  chosen?: string
-  onChoose: (provider: string) => void
-  currencies: Currency[]
-}) {
-  if (!values || values.isPending) {
-    return <span className="text-muted-foreground">…</span>
-  }
-  if (values.isError) {
-    return (
-      <Tooltip>
-        <TooltipTrigger className="text-muted-foreground">unavailable</TooltipTrigger>
-        <TooltipContent>{problemMessages(values.error).join(" ")}</TooltipContent>
-      </Tooltip>
-    )
-  }
-  const worth = marketValue(units, values.data, chosen, currencies)
-  const errors = values.data.errors
-  return (
-    <span className="flex flex-col items-end gap-1">
-      {worth ? (
-        <span title={`${format(worth.price)} a unit, observed ${formatDate(worth.observedAt, true)}`}>
-          {format(worth.value)}
-        </span>
-      ) : (
-        <span className="text-muted-foreground">—</span>
-      )}
-      <span className="flex items-center gap-1">
-        {errors.length > 0 && (
-          <Tooltip>
-            <TooltipTrigger>
-              <Badge variant="outline">{errors.length} unavailable</Badge>
-            </TooltipTrigger>
-            <TooltipContent>
-              {errors.map((error) => (
-                <p key={error.provider}>
-                  {error.provider}: {error.detail}
-                </p>
-              ))}
-            </TooltipContent>
-          </Tooltip>
-        )}
-        {worth && worth.providers.length > 1 ? (
-          <Select value={worth.provider} onValueChange={onChoose}>
-            <SelectTrigger size="sm" aria-label="Value provider">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {worth.providers.map((provider) => (
-                <SelectItem key={provider} value={provider}>
-                  {provider}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : (
-          worth && <span className="text-xs text-muted-foreground">{worth.provider}</span>
-        )}
-      </span>
-    </span>
-  )
 }
