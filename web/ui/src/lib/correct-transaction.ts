@@ -69,10 +69,22 @@ export type TransactionCorrection =
 // correctionOf is values as the endpoints that correct an entry take them.
 // The entry keeps the instant it occurred at unless its day is changed, which
 // moves it to the start of the new day, as recording on a day does.
-export function correctionOf(values: RecordTransactionFormValues, crossing: boolean, occurredAt: string): TransactionCorrection {
+//
+// An expense or an income is sent with counterparty, the entry's own, since
+// their corrections replace it and the form has no field for it yet. A
+// transfer carries none and keeps the entry's.
+export function correctionOf(
+  values: RecordTransactionFormValues,
+  crossing: boolean,
+  occurredAt: string,
+  counterparty?: string,
+): TransactionCorrection {
   const sameDay = values.occurredOn === "" || values.occurredOn === localDay(occurredAt)
   const kept = new Date(occurredAt)
   const request = newTransaction({ ...values, occurredOn: sameDay ? "" : values.occurredOn }, "", crossing, kept)
   const { idempotencyKey: _key, ...body } = request.body
+  if (counterparty && request.type !== "transfer") {
+    return { type: request.type, body: { ...body, counterparty } } as TransactionCorrection
+  }
   return { type: request.type, body } as TransactionCorrection
 }

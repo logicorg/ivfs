@@ -27,6 +27,8 @@ func TestRecordIncome(t *testing.T) {
 	withNote.Description = "September salary"
 	withTags := salary
 	withTags.TagIDs = []int64{3, 4}
+	withCounterparty := salary
+	withCounterparty.Counterparty = "ACME"
 	record := func(params tt.RecordIncomeInput, err error) *apitest.WorkflowCall {
 		call := &apitest.WorkflowCall{Workflow: transactionswf.RecordIncome, Params: params, Err: err}
 		if err == nil {
@@ -44,6 +46,11 @@ func TestRecordIncome(t *testing.T) {
 		"with a note": {
 			Method: http.MethodPost, Path: "/api/transactions/incomes", Body: form + `,"description":"September salary"}`,
 			Call:       record(withNote, nil),
+			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":43}`,
+		},
+		"with a counterparty": {
+			Method: http.MethodPost, Path: "/api/transactions/incomes", Body: form + `,"counterparty":"ACME"}`,
+			Call:       record(withCounterparty, nil),
 			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":43}`,
 		},
 		"with tags": {

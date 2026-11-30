@@ -13,13 +13,15 @@ import (
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
 	internalerrors "github.com/logicorg/ivfs/internal/pkg/errors"
 	"github.com/logicorg/ivfs/pkg/model"
+	"github.com/logicorg/ivfs/pkg/sqllib"
 	"github.com/uptrace/bun"
 )
 
 // ReplaceJournalEntry corrects a posted entry in one transaction: it updates
 // the entry's date, description, and metadata, and replaces its postings and
-// its position movements with those of the input. The entry keeps its id, its
-// keys, its counterparty, and its times.
+// its position movements with those of the input. With UpdateCounterparty set
+// its counterparty becomes the input's, none clearing it; otherwise it is kept.
+// The entry keeps its id, its keys, and its times.
 //
 // The entry may stay on a closed account it already touches, since closing is
 // final and a mistake still needs correcting, but it may not move onto one.
@@ -108,6 +110,15 @@ func (a *Activities) ReplaceJournalEntry(ctx context.Context, input jt.ReplaceJo
 
 		if err := posting.RewriteEntryTx(ctx, tx, &entry, entryInput, movements, touchedLedgerIDs); err != nil {
 			return err
+		}
+		if input.UpdateCounterparty {
+			entry.CounterpartyID = input.CounterpartyID
+			if _, err := tx.NewUpdate().Model(&entry).Column("counterparty_id").WherePK().Exec(ctx); err != nil {
+				if notFound := sqllib.ParentNotFound(err); notFound != nil {
+					return notFound
+				}
+				return fmt.Errorf("update journal entry counterparty: %w", err)
+			}
 		}
 
 		result.PositionMovementIDs = positions.IDs(movements)
