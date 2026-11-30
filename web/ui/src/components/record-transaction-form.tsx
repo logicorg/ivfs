@@ -44,9 +44,9 @@ type RecordTransactionFormProps = {
   // chooses it when it is omitted.
   type?: TransactionType
   // correcting is the entry the form corrects, with the instant it occurred
-  // at and its values as the form shows them; the form records a new
-  // transaction without it.
-  correcting?: { entryId: number; occurredAt: string; values: RecordTransactionFormValues }
+  // at, its counterparty's name, and its values as the form shows them; the
+  // form records a new transaction without it.
+  correcting?: { entryId: number; occurredAt: string; counterparty?: string; values: RecordTransactionFormValues }
   // onRecorded is given the holdings a correction left negative, none when
   // recording.
   onRecorded: (warnings: NegativeHolding[]) => void
@@ -129,7 +129,7 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
     }
     if (correcting) {
       const path = { id: correcting.entryId }
-      const correction = correctionOf(submitted, crossing, correcting.occurredAt)
+      const correction = correctionOf(submitted, crossing, correcting.occurredAt, correcting.counterparty)
       switch (correction.type) {
         case "expense":
           return updateExpense.mutate({ path, body: correction.body })

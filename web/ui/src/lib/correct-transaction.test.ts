@@ -100,7 +100,13 @@ describe("correctionOf", () => {
     type: "expense",
     body: { balanceLedgerAccountId: 100, categoryId: 200, amount: "12.50", occurredAt, ...extra },
   })
-  const cases: { name: string; values: RecordTransactionFormValues; crossing: boolean; want: TransactionCorrection }[] = [
+  const cases: {
+    name: string
+    values: RecordTransactionFormValues
+    crossing: boolean
+    counterparty?: string
+    want: TransactionCorrection
+  }[] = [
     { name: "the same day keeps the instant", values: groceries, crossing: false, want: expense(morning) },
     { name: "no day keeps the instant", values: { ...groceries, occurredOn: "" }, crossing: false, want: expense(morning) },
     {
@@ -127,6 +133,33 @@ describe("correctionOf", () => {
       },
     },
     {
+      name: "an expense keeps the entry's counterparty",
+      values: groceries,
+      crossing: false,
+      counterparty: "Esselunga",
+      want: expense(morning, { counterparty: "Esselunga" }),
+    },
+    {
+      name: "an income keeps the entry's counterparty",
+      values: { ...groceries, type: "income", fromId: "210", toId: "100" },
+      crossing: false,
+      counterparty: "ACME",
+      want: {
+        type: "income",
+        body: { balanceLedgerAccountId: 100, categoryId: 210, amount: "12.50", occurredAt: morning, counterparty: "ACME" },
+      },
+    },
+    {
+      name: "a transfer sends no counterparty",
+      values: { ...groceries, type: "transfer", toId: "102" },
+      crossing: false,
+      counterparty: "Esselunga",
+      want: {
+        type: "transfer",
+        body: { fromLedgerAccountId: 100, toLedgerAccountId: 102, amount: "12.50", occurredAt: morning },
+      },
+    },
+    {
       name: "an exchange",
       values: { ...groceries, type: "transfer", toId: "103", amount: "300.50", toAmount: "324.15" },
       crossing: true,
@@ -137,9 +170,9 @@ describe("correctionOf", () => {
     },
   ]
 
-  for (const { name, values, crossing, want } of cases) {
+  for (const { name, values, crossing, counterparty, want } of cases) {
     it(name, () => {
-      expect(correctionOf(values, crossing, morning)).toEqual(want)
+      expect(correctionOf(values, crossing, morning, counterparty)).toEqual(want)
     })
   }
 })

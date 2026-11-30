@@ -34,11 +34,15 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense() {
 		account     *model.LedgerAccount
 		description string
 		tags        []int64
+		// counterparty is the one the transaction names, nil for none; every
+		// case without one clears it on an update.
+		counterparty *model.Counterparty
 	}{
 		{name: "paid by card, with a note and a tag", balance: cardBalance, category: groceries, account: expenses, description: "Esselunga", tags: []int64{5}},
 		{name: "paid from cash, without a note", balance: cash, category: groceries, account: expenses},
 		{name: "paid in dollars", balance: cashUSD, category: groceries, account: expensesUSD},
 		{name: "for a closed category", balance: cash, category: oldHobby, account: expenses},
+		{name: "paid to a shop", balance: cardBalance, category: groceries, account: expenses, counterparty: shop},
 	}
 
 	for _, tc := range tests {
@@ -46,6 +50,7 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense() {
 			env := s.NewTestWorkflowEnvironment()
 			mockLedgerAccounts(env)
 			mockCategories(env)
+			mockCounterparties(env)
 			want := jt.PostJournalEntryInput{
 				IdempotencyKey: "expense:3f2a",
 				OccurredAt:     occurredAt,
@@ -58,13 +63,14 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense() {
 				want.Description = ptr.NewPtr(tc.description)
 			}
 			want.TagIDs = tc.tags
+			want.CounterpartyID = idOf(tc.counterparty)
 			env.OnWorkflow(journalwf.PostJournalEntry, mock.Anything, entry(want)).
 				Return(&jt.PostJournalEntryResult{JournalEntryID: 41}, nil).Once()
 
 			env.ExecuteWorkflow(RecordExpense, tt.RecordExpenseInput{
 				IdempotencyKey: "3f2a", BalanceLedgerAccountID: tc.balance.ID, CategoryID: tc.category.ID,
 				Amount: amount, OccurredAt: occurredAt, Description: tc.description,
-				TagIDs: tc.tags,
+				TagIDs: tc.tags, Counterparty: nameOf(tc.counterparty),
 			})
 
 			require.NoError(s.T(), env.GetWorkflowError())
@@ -148,7 +154,9 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense_Errors() {
 		// accountErr and postErr are what CreateLedgerAccount and
 		// PostJournalEntry fail with, when reached.
 		accountErr, postErr string
-		wantError           string
+		// counterpartyErr is what CreateCounterparty fails with, when reached.
+		counterpartyErr string
+		wantError       string
 	}{
 		{name: "an invalid request", balance: cash.ID, category: groceries.ID, wantError: "validation error"},
 		{name: "a balance that is a shared account", key: "3f2a", balance: income.ID, category: groceries.ID, wantError: `invalid parameter: "Income" is not a balance`},
@@ -167,6 +175,7 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense_Errors() {
 		{name: "an unknown account", key: "3f2a", balance: 999, category: groceries.ID, unknownAccount: 999, wantError: "retrieve ledger account 999"},
 		{name: "an unknown category", key: "3f2a", balance: cash.ID, category: 999, unknownCategory: 999, wantError: "retrieve category 999"},
 		{name: "a shared account that cannot be found", key: "3f2a", balance: cash.ID, category: groceries.ID, accountErr: "resource Currency with ID: 1 is closed", wantError: "find the Expenses account of currency 1"},
+		{name: "a counterparty that cannot be created", key: "3f2a", balance: cash.ID, category: groceries.ID, counterpartyErr: "insert counterparty: connection reset", wantError: `create counterparty "Esselunga"`},
 		{name: "a failed posting", key: "3f2a", balance: cash.ID, category: groceries.ID, postErr: "resource LedgerAccount with ID: 100 is closed", wantError: "resource LedgerAccount with ID: 100 is closed"},
 	}
 
@@ -187,13 +196,17 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense_Errors() {
 			if tc.postErr != "" {
 				env.OnWorkflow(journalwf.PostJournalEntry, mock.Anything, mock.Anything).Return(nil, errors.New(tc.postErr))
 			}
+			// The shop is named in every case, so one refused by the checks shows
+			// it creates no counterparty.
+			mockCreateCounterparty(env, tc.postErr != "", tc.counterpartyErr)
 			mockLedgerAccounts(env)
 			mockCategories(env)
 
 			env.ExecuteWorkflow(RecordExpense, tt.RecordExpenseInput{
 				IdempotencyKey: tc.key, BalanceLedgerAccountID: tc.balance, CategoryID: tc.category,
 				Amount: decimal.RequireFromString("12.50"), OccurredAt: time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC),
-				Lines: tc.lines,
+				Lines:        tc.lines,
+				Counterparty: shop.Name,
 			})
 
 			require.ErrorContains(s.T(), env.GetWorkflowError(), tc.wantError)

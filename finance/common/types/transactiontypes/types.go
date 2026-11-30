@@ -3,6 +3,7 @@
 package transactiontypes
 
 import (
+	"strings"
 	"time"
 
 	lt "github.com/logicorg/ivfs/finance/common/types/ledgertypes"
@@ -28,6 +29,17 @@ type UpdateResult struct {
 func validateOccurredAt(occurredAt time.Time) error {
 	if occurredAt.IsZero() {
 		return errs.ErrMissingRequiredParameter{Parameters: []string{"OccurredAt"}}
+	}
+	return nil
+}
+
+// validateCounterparty checks the name of an expense's or an income's
+// counterparty. An empty name is none, but one of only spaces is more likely a
+// slip than a choice, and CreateCounterparty would refuse it after the checks
+// that write nothing.
+func validateCounterparty(name string) error {
+	if name != "" && strings.TrimSpace(name) == "" {
+		return errs.ErrInvalidParameter{Description: "the counterparty is blank: give its name, or omit it for none"}
 	}
 	return nil
 }

@@ -1179,6 +1179,10 @@
             "minimum": 1,
             "type": "integer"
           },
+          "counterparty": {
+            "description": "who was paid, such as the shop, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's",
+            "type": "string"
+          },
           "description": {
             "description": "a note on the entry",
             "type": "string"
@@ -1230,6 +1234,10 @@
             "description": "the expense category it is spent on; omitted when lines are given",
             "minimum": 1,
             "type": "integer"
+          },
+          "counterparty": {
+            "description": "who was paid, such as the shop, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's",
+            "type": "string"
           },
           "description": {
             "description": "a note on the entry",
@@ -1409,6 +1417,10 @@
             "minimum": 1,
             "type": "integer"
           },
+          "counterparty": {
+            "description": "who paid, such as the employer, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's",
+            "type": "string"
+          },
           "description": {
             "description": "a note on the entry",
             "type": "string"
@@ -1454,6 +1466,10 @@
             "description": "the income category it is earned on",
             "minimum": 1,
             "type": "integer"
+          },
+          "counterparty": {
+            "description": "who paid, such as the employer, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's",
+            "type": "string"
           },
           "description": {
             "description": "a note on the entry",

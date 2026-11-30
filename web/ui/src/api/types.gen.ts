@@ -470,6 +470,10 @@ export type Expense = {
      */
     categoryId?: number;
     /**
+     * who was paid, such as the shop, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's
+     */
+    counterparty?: string;
+    /**
      * a note on the entry
      */
     description?: string;
@@ -500,6 +504,10 @@ export type ExpenseForm = {
      * the expense category it is spent on; omitted when lines are given
      */
     categoryId?: number;
+    /**
+     * who was paid, such as the shop, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's
+     */
+    counterparty?: string;
     /**
      * a note on the entry
      */
@@ -581,6 +589,10 @@ export type Income = {
      */
     categoryId: number;
     /**
+     * who paid, such as the employer, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's
+     */
+    counterparty?: string;
+    /**
      * a note on the entry
      */
     description?: string;
@@ -607,6 +619,10 @@ export type IncomeForm = {
      * the income category it is earned on
      */
     categoryId: number;
+    /**
+     * who paid, such as the employer, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's
+     */
+    counterparty?: string;
     /**
      * a note on the entry
      */

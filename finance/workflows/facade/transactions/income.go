@@ -9,7 +9,8 @@ import (
 // RecordIncome records money from an income category arriving in a balance:
 // "Income" in the balance's currency is credited, with the category on that
 // posting, and the balance debited (ADR 0008). A cashback paid onto a card
-// debits a liability, so the amount owed shrinks. It fails with
+// debits a liability, so the amount owed shrinks. A named counterparty is
+// retrieved, or created, and set on the entry. It fails with
 // ErrInvalidParameter, writing nothing, when the balance is not a balance or
 // the category is not an income one. A repeated idempotency key returns the
 // entry first posted with it.
@@ -33,6 +34,10 @@ func incomeMovement(ctx workflow.Context, input tt.RecordIncomeInput) (movement,
 	if err != nil {
 		return movement{}, err
 	}
+	counterpartyID, err := counterpartyOf(ctx, input.Counterparty)
+	if err != nil {
+		return movement{}, err
+	}
 
 	return movement{
 		kind:           "income",
@@ -44,5 +49,6 @@ func incomeMovement(ctx workflow.Context, input tt.RecordIncomeInput) (movement,
 		occurredAt:     input.OccurredAt,
 		description:    input.Description,
 		tagIDs:         input.TagIDs,
+		counterpartyID: counterpartyID,
 	}, nil
 }

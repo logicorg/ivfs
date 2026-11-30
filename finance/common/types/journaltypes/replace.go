@@ -2,6 +2,7 @@ package journaltypes
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	lt "github.com/logicorg/ivfs/finance/common/types/ledgertypes"
@@ -11,8 +12,9 @@ import (
 )
 
 // ReplaceJournalEntryInput states what a posted entry is after a correction:
-// its date, description, metadata, postings, and position movements. The entry
-// keeps its id, its keys, its counterparty, and its times.
+// its date, description, metadata, postings, position movements, and, when
+// UpdateCounterparty is set, its counterparty. The entry keeps its id, its
+// keys, and its times.
 type ReplaceJournalEntryInput struct {
 	JournalEntryID int64             `json:"journalEntryId"`
 	OccurredAt     time.Time         `json:"occurredAt"`
@@ -24,6 +26,12 @@ type ReplaceJournalEntryInput struct {
 	Movements []ReplaceMovementInput `json:"movements,omitempty"`
 	// TagIDs replace the tags of the entry, and none clears them.
 	TagIDs []int64 `json:"tagIds,omitempty"`
+	// CounterpartyID replaces the entry's counterparty when
+	// UpdateCounterparty is set, and none clears it. Unset, the entry keeps
+	// the one it has: a transfer or a trade carries none, and replacing from
+	// it would clear it (ADR 0017).
+	CounterpartyID     *int64 `json:"counterpartyId,omitempty"`
+	UpdateCounterparty bool   `json:"updateCounterparty,omitempty"`
 }
 
 // ReplaceMovementInput is one position movement of a replaced entry. It takes
@@ -60,6 +68,12 @@ func (i *ReplaceJournalEntryInput) Validate() error {
 	if i.JournalEntryID <= 0 {
 		err := errors.New("ID must be greater than 0")
 		return internalerrors.ValidationError{Err: err}
+	}
+	if i.CounterpartyID != nil && !i.UpdateCounterparty {
+		return internalerrors.ErrInvalidParameter{Description: "a counterparty is replaced only with UpdateCounterparty set"}
+	}
+	if i.CounterpartyID != nil && *i.CounterpartyID <= 0 {
+		return internalerrors.ErrInvalidParameter{Description: fmt.Sprintf("invalid counterparty id %d", *i.CounterpartyID)}
 	}
 
 	entry := i.Entry()
