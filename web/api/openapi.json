@@ -415,6 +415,10 @@
           },
           "ledgerAccountName": {
             "type": "string"
+          },
+          "openingBalance": {
+            "$ref": "#/components/schemas/OpeningBalance",
+            "description": "the balance's opening entry; only GET /api/ledger-accounts/{id}/balance returns it, and not when there is none"
           }
         },
         "required": [
@@ -1203,6 +1207,10 @@
             "minimum": 1,
             "type": "integer"
           },
+          "counterparty": {
+            "description": "who was paid, such as the shop, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's",
+            "type": "string"
+          },
           "description": {
             "description": "a note on the entry",
             "type": "string"
@@ -1254,6 +1262,10 @@
             "description": "the expense category it is spent on; omitted when lines are given",
             "minimum": 1,
             "type": "integer"
+          },
+          "counterparty": {
+            "description": "who was paid, such as the shop, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's",
+            "type": "string"
           },
           "description": {
             "description": "a note on the entry",
@@ -1433,6 +1445,10 @@
             "minimum": 1,
             "type": "integer"
           },
+          "counterparty": {
+            "description": "who paid, such as the employer, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's",
+            "type": "string"
+          },
           "description": {
             "description": "a note on the entry",
             "type": "string"
@@ -1478,6 +1494,10 @@
             "description": "the income category it is earned on",
             "minimum": 1,
             "type": "integer"
+          },
+          "counterparty": {
+            "description": "who paid, such as the employer, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's",
+            "type": "string"
           },
           "description": {
             "description": "a note on the entry",
@@ -1832,6 +1852,54 @@
         ],
         "type": "object"
       },
+      "OpeningBalance": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "the money held, or owed for a liability; negative for the other way round",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "journalEntryId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount",
+          "at",
+          "journalEntryId"
+        ],
+        "type": "object"
+      },
+      "OpeningBalanceForm": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "the money held, or owed for a liability; zero removes the opening balance",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "at": {
+            "description": "the instant it holds at, before every other posting on the balance; now if omitted",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "type": "object"
+      },
       "OpeningCurrency": {
         "additionalProperties": false,
         "properties": {
@@ -2151,6 +2219,16 @@
           "currencyCode",
           "occurredAt"
         ],
+        "type": "object"
+      },
+      "SetOpeningBalance": {
+        "additionalProperties": false,
+        "properties": {
+          "journalEntryId": {
+            "description": "none once the opening balance is removed",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "SplitForm": {
@@ -2534,7 +2612,7 @@
   "paths": {
     "/api/accounts/open": {
       "post": {
-        "description": "Finds or creates the account and gives it the balances its type needs in each currency, with their opening balances. A missing institution is created only when createInstitution is set; otherwise the outcome is institution_not_found and nothing is written. Opening an account that exists adds the currencies it does not hold yet.",
+        "description": "Finds or creates the account and gives it the balances its type needs in each currency, with their opening balances. A missing institution is created only when createInstitution is set; otherwise the outcome is institution_not_found and nothing is written. Opening an account that exists adds the currencies it does not hold yet; a different opening balance for a balance that has one is a conflict, changed instead from the ledger account.",
         "operationId": "open-account",
         "requestBody": {
           "content": {
@@ -4305,7 +4383,7 @@
         ]
       },
       "post": {
-        "description": "Adds an asset balance, such as a savings vault, in a currency, and books its opening balance. A balance with the same name and currency in the account is returned unchanged, with no second opening entry.",
+        "description": "Adds an asset balance, such as a savings vault, in a currency, and books its opening balance. A balance with the same name and currency in the account is returned unchanged, with no second opening entry; a different opening balance for it is a conflict, changed instead from the ledger account.",
         "operationId": "add-balance",
         "parameters": [
           {
@@ -5863,6 +5941,89 @@
           }
         },
         "summary": "Preview deleting a ledger account",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/ledger-accounts/{id}/opening-balance": {
+      "post": {
+        "description": "Posts the opening entry, or changes the one there in place; zero removes it. The date must come before every other posting on the balance. Only an asset or liability of a financial account, other than a brokerage's Investments, has one, and a closed balance, account, or institution cannot change it.",
+        "operationId": "set-opening-balance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpeningBalanceForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetOpeningBalance"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Set or change a balance's opening balance",
         "tags": [
           "accounts"
         ]

@@ -30,11 +30,15 @@ func (s *WorkflowUnitTestSuite) TestUpdateIncome() {
 		balance     *model.LedgerAccount
 		description string
 		tags        []int64
-		warnings    []lt.NegativeHolding
+		// counterparty is the one the transaction names, nil for none; every
+		// case without one clears it on an update.
+		counterparty *model.Counterparty
+		warnings     []lt.NegativeHolding
 	}{
 		{name: "a cashback onto the card, with a note and a tag", balance: cardBalance, description: "October salary", tags: []int64{5}},
 		{name: "a salary into cash, without a note", balance: cash},
 		{name: "an entry that was a trade", balance: cash, warnings: soldSince},
+		{name: "paid by an employer, set or changed", balance: cash, counterparty: employer},
 	}
 
 	for _, tc := range tests {
@@ -42,9 +46,10 @@ func (s *WorkflowUnitTestSuite) TestUpdateIncome() {
 			env := s.NewTestWorkflowEnvironment()
 			mockLedgerAccounts(env)
 			mockCategories(env)
+			mockCounterparties(env)
 			want := jt.ReplaceJournalEntryInput{
-				JournalEntryID: 41,
-				OccurredAt:     occurredAt,
+				JournalEntryID: 41, UpdateCounterparty: true,
+				OccurredAt: occurredAt,
 				Postings: []jt.PostingInput{
 					{LedgerAccountID: tc.balance.ID, Amount: decimal.RequireFromString("12.50"), Side: model.PostingDebit},
 					{LedgerAccountID: income.ID, Amount: decimal.RequireFromString("12.50"), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
@@ -54,13 +59,14 @@ func (s *WorkflowUnitTestSuite) TestUpdateIncome() {
 				want.Description = ptr.NewPtr(tc.description)
 			}
 			want.TagIDs = tc.tags
+			want.CounterpartyID = idOf(tc.counterparty)
 			env.OnWorkflow(journalwf.ReplaceJournalEntry, mock.Anything, replacement(want)).
 				Return(&jt.ReplaceJournalEntryResult{JournalEntryID: 41, Warnings: tc.warnings}, nil).Once()
 
 			env.ExecuteWorkflow(UpdateIncome, tt.UpdateIncomeInput{
 				JournalEntryID: 41, BalanceLedgerAccountID: tc.balance.ID, CategoryID: salary.ID,
 				Amount: decimal.RequireFromString("12.50"), OccurredAt: occurredAt, Description: tc.description,
-				TagIDs: tc.tags,
+				TagIDs: tc.tags, Counterparty: nameOf(tc.counterparty),
 			})
 
 			require.NoError(s.T(), env.GetWorkflowError())
@@ -85,7 +91,9 @@ func (s *WorkflowUnitTestSuite) TestUpdateIncome_Errors() {
 		unknownAccount, unknownCategory int64
 		// replaceErr is what ReplaceJournalEntry fails with, when reached.
 		replaceErr string
-		wantError  string
+		// counterpartyErr is what CreateCounterparty fails with, when reached.
+		counterpartyErr string
+		wantError       string
 	}{
 		{name: "an invalid request", balance: cash.ID, category: salary.ID, wantError: "validation error"},
 		{name: "a balance that is a shared account", entry: 41, balance: expenses.ID, category: salary.ID, wantError: `invalid parameter: "Expenses" is not a balance`},
@@ -93,6 +101,7 @@ func (s *WorkflowUnitTestSuite) TestUpdateIncome_Errors() {
 		{name: "a category of the other kind", entry: 41, balance: cash.ID, category: groceries.ID, wantError: `invalid parameter: "Groceries" is an expense category, not an income one`},
 		{name: "an unknown category", entry: 41, balance: cash.ID, category: 999, unknownCategory: 999, wantError: "retrieve category 999"},
 		{name: "an unknown account", entry: 41, balance: 999, category: salary.ID, unknownAccount: 999, wantError: "retrieve ledger account 999"},
+		{name: "a counterparty that cannot be created", entry: 41, balance: cash.ID, category: salary.ID, counterpartyErr: "insert counterparty: connection reset", wantError: `counterparty "Esselunga"`},
 		{name: "an unknown entry", entry: 41, balance: cash.ID, category: salary.ID, replaceErr: "resource JournalEntry not found with ID: 41", wantError: "update income: "},
 		{name: "a closed account the entry never touched", entry: 41, balance: cash.ID, category: salary.ID, replaceErr: "resource LedgerAccount with ID: 100 is closed", wantError: "resource LedgerAccount with ID: 100 is closed"},
 	}
@@ -111,12 +120,16 @@ func (s *WorkflowUnitTestSuite) TestUpdateIncome_Errors() {
 			if tc.replaceErr != "" {
 				env.OnWorkflow(journalwf.ReplaceJournalEntry, mock.Anything, mock.Anything).Return(nil, errors.New(tc.replaceErr))
 			}
+			// The shop is named in every case, so one refused by the checks shows
+			// it creates no counterparty.
+			mockCreateCounterparty(env, tc.replaceErr != "", tc.counterpartyErr)
 			mockLedgerAccounts(env)
 			mockCategories(env)
 
 			env.ExecuteWorkflow(UpdateIncome, tt.UpdateIncomeInput{
 				JournalEntryID: tc.entry, BalanceLedgerAccountID: tc.balance, CategoryID: tc.category,
 				Amount: decimal.RequireFromString("12.50"), OccurredAt: time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC),
+				Counterparty: shop.Name,
 			})
 
 			require.ErrorContains(s.T(), env.GetWorkflowError(), tc.wantError)

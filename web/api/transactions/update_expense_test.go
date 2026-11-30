@@ -26,6 +26,8 @@ func TestUpdateExpense(t *testing.T) {
 	withLines.CategoryID, withLines.Lines = 0, []tt.Split{
 		{CategoryID: 200, Amount: decimal.NewFromInt(10)}, {CategoryID: 201, Amount: decimal.RequireFromString("2.5")},
 	}
+	withCounterparty := groceries
+	withCounterparty.Counterparty = "Esselunga"
 	update := func(params tt.UpdateExpenseInput, result tt.UpdateResult, err error) *apitest.WorkflowCall {
 		return &apitest.WorkflowCall{Workflow: transactionswf.UpdateExpense, Params: params, Result: result, Err: err}
 	}
@@ -34,6 +36,11 @@ func TestUpdateExpense(t *testing.T) {
 		"correct an entry to an expense": {
 			Method: http.MethodPut, Path: "/api/transactions/expenses/41", Body: body + `,"categoryId":200}`,
 			Call:       update(groceries, tt.UpdateResult{JournalEntryID: 41}, nil),
+			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":41}`,
+		},
+		"with a counterparty": {
+			Method: http.MethodPut, Path: "/api/transactions/expenses/41", Body: body + `,"categoryId":200,"counterparty":"Esselunga"}`,
+			Call:       update(withCounterparty, tt.UpdateResult{JournalEntryID: 41}, nil),
 			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":41}`,
 		},
 		"with lines": {

@@ -35,7 +35,7 @@ export function CorrectTransactionDialog({ entry, onOpenChange, onCorrected }: C
         </DialogHeader>
         {entry && values && (
           <RecordTransactionForm
-            correcting={{ entryId: entry.id, occurredAt: entry.occurredAt, values }}
+            correcting={{ entryId: entry.id, occurredAt: entry.occurredAt, counterparty: entry.counterpartyName, values }}
             onRecorded={onCorrected}
             Footer={Footer}
           />

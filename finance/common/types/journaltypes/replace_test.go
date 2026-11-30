@@ -37,13 +37,17 @@ func TestReplaceJournalEntryInput_Validate(t *testing.T) {
 		"a cost basis with its currency": {mutate: func(i *ReplaceJournalEntryInput) {
 			i.Movements[0].CostBasisAmount, i.Movements[0].CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(30)), ptr.Int64(1)
 		}},
-		"tags":              {mutate: func(i *ReplaceJournalEntryInput) { i.TagIDs = []int64{1, 2, 1} }},
-		"a tag id of zero":  {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.TagIDs = []int64{1, 0} }},
-		"no entry":          {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.JournalEntryID = 0 }},
-		"negative entry":    {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.JournalEntryID = -1 }},
-		"no date":           {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.OccurredAt = time.Time{} }},
-		"one posting":       {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.Postings = i.Postings[:1] }},
-		"a posting of zero": {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.Postings[0].Amount = decimal.Zero }},
+		"tags":                            {mutate: func(i *ReplaceJournalEntryInput) { i.TagIDs = []int64{1, 2, 1} }},
+		"a counterparty":                  {mutate: func(i *ReplaceJournalEntryInput) { i.CounterpartyID, i.UpdateCounterparty = ptr.Int64(3), true }},
+		"a cleared counterparty":          {mutate: func(i *ReplaceJournalEntryInput) { i.UpdateCounterparty = true }},
+		"a counterparty without the flag": {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.CounterpartyID = ptr.Int64(3) }},
+		"a counterparty id of zero":       {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.CounterpartyID, i.UpdateCounterparty = ptr.Int64(0), true }},
+		"a tag id of zero":                {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.TagIDs = []int64{1, 0} }},
+		"no entry":                        {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.JournalEntryID = 0 }},
+		"negative entry":                  {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.JournalEntryID = -1 }},
+		"no date":                         {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.OccurredAt = time.Time{} }},
+		"one posting":                     {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.Postings = i.Postings[:1] }},
+		"a posting of zero":               {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.Postings[0].Amount = decimal.Zero }},
 		"an entry-less kind": {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) {
 			i.Movements[0].Kind = model.PositionMovementTransfer
 		}},

@@ -27,6 +27,10 @@ func TestRecordExpense(t *testing.T) {
 	withNote.Description = "weekly shop"
 	withTags := groceries
 	withTags.TagIDs = []int64{3, 4}
+	withCounterparty := groceries
+	withCounterparty.Counterparty = "Esselunga"
+	blankCounterparty := groceries
+	blankCounterparty.Counterparty = "  "
 	withLines := groceries
 	withLines.CategoryID, withLines.Lines = 0, []tt.Split{
 		{CategoryID: 200, Amount: decimal.NewFromInt(10)}, {CategoryID: 201, Amount: decimal.RequireFromString("2.5")},
@@ -54,6 +58,18 @@ func TestRecordExpense(t *testing.T) {
 			Method: http.MethodPost, Path: "/api/transactions/expenses", Body: form + `,"tagIds":[3,4]}`,
 			Call:       record(withTags, nil),
 			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":42}`,
+		},
+		"with a counterparty": {
+			Method: http.MethodPost, Path: "/api/transactions/expenses", Body: form + `,"counterparty":"Esselunga"}`,
+			Call:       record(withCounterparty, nil),
+			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":42}`,
+		},
+		"a blank counterparty": {
+			Method: http.MethodPost, Path: "/api/transactions/expenses", Body: form + `,"counterparty":"  "}`,
+			Call: record(blankCounterparty, temporal.NewApplicationError(
+				"the counterparty is blank: give its name, or omit it for none", "ErrInvalidParameter")),
+			WantStatus: http.StatusUnprocessableEntity,
+			WantBody:   apitest.Problem(http.StatusUnprocessableEntity, "the counterparty is blank: give its name, or omit it for none"),
 		},
 		"with lines": {
 			Method: http.MethodPost, Path: "/api/transactions/expenses",
