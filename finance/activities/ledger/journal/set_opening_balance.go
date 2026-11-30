@@ -6,22 +6,24 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/logicorg/ivfs/finance/activities/ledger/internal/deletion"
 	"github.com/logicorg/ivfs/finance/activities/ledger/internal/posting"
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
+	lt "github.com/logicorg/ivfs/finance/common/types/ledgertypes"
 	internalerrors "github.com/logicorg/ivfs/internal/pkg/errors"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/logicorg/ivfs/pkg/ptr"
-	"github.com/shopspring/decimal"
 	"github.com/uptrace/bun"
 )
 
 // SetOpeningBalance sets or changes the opening balance of a balance in one
-// transaction (ADR 0006): it posts the opening entry when there is none,
-// replaces it in place when there is one (same id and key, ADR 0017), and
-// deletes it for zero, which frees the key (ADR 0011). With IfAbsent it only
-// posts a missing one, as opening a balance does.
+// transaction: it posts the opening entry when there is none, replaces it in
+// place when there is one (same id and key), and deletes it for zero, which
+// frees the key. With IfAbsent it only posts a missing one, as opening a
+// balance does. The other side books on the shared "Opening balances"
+// account of the balance's currency.
 //
 // The date must come before every other posting on the balance, or the
 // running balance before it would be wrong. The balance is locked first, so a
@@ -39,11 +41,18 @@ func (a *Activities) SetOpeningBalance(ctx context.Context, input jt.SetOpeningB
 	result := &jt.SetOpeningBalanceResult{}
 	key := jt.OpeningBalanceKey(input.LedgerAccountID)
 	err = db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		openingID, err := openingBalancesAccountIDTx(ctx, tx, input.LedgerAccountID)
+		if err != nil {
+			return err
+		}
 		existing, err := posting.FindEntryByIdempotencyKeyTx(ctx, tx, key)
 		if err != nil {
 			return err
 		}
-		lockedLedgerIDs := []int64{input.LedgerAccountID, input.OpeningAccountID}
+		lockedLedgerIDs := []int64{input.LedgerAccountID}
+		if openingID != 0 {
+			lockedLedgerIDs = append(lockedLedgerIDs, openingID)
+		}
 		if existing != nil {
 			_, entryLedgerIDs, err := deletion.AccountsOfTx(ctx, tx, []int64{existing.ID})
 			if err != nil {
@@ -55,9 +64,15 @@ func (a *Activities) SetOpeningBalance(ctx context.Context, input jt.SetOpeningB
 			return err
 		}
 
-		balance, err := openingBalanceAccountsTx(ctx, tx, input.LedgerAccountID, input.OpeningAccountID)
+		balance, err := openingBalanceAccountTx(ctx, tx, input.LedgerAccountID)
 		if err != nil {
 			return err
+		}
+		if openingID == 0 {
+			return internalerrors.ErrInvalidParameter{
+				Description: fmt.Sprintf("%q has no shared %q account in its currency to book against; add a balance in that currency to create it",
+					balance.Name, lt.OpeningBalancesAccountName),
+			}
 		}
 
 		entry, postings, err := lockOpeningEntryTx(ctx, tx, key, lockedLedgerIDs)
@@ -68,7 +83,7 @@ func (a *Activities) SetOpeningBalance(ctx context.Context, input jt.SetOpeningB
 		if input.IfAbsent && entry != nil {
 			// Zero is no opening balance given, so it leaves the one there.
 			if !input.Amount.IsZero() {
-				current := openingAmount(balance, postings)
+				current := jt.OpeningEntryAmount(balance, postings)
 				if !current.Equal(input.Amount) {
 					return internalerrors.ErrResourceConflict{
 						ResourceType: "LedgerAccount",
@@ -103,7 +118,7 @@ func (a *Activities) SetOpeningBalance(ctx context.Context, input jt.SetOpeningB
 			IdempotencyKey: key,
 			OccurredAt:     input.At,
 			Description:    ptr.NewPtr(jt.OpeningBalanceDescription),
-			Postings:       jt.OpeningBalancePostings(balance.ID, balance.Kind, input.OpeningAccountID, input.Amount),
+			Postings:       jt.OpeningBalancePostings(balance.ID, balance.Kind, openingID, input.Amount),
 		}
 		if entry == nil {
 			id, err := posting.PostJournalEntryTx(ctx, tx, post)
@@ -114,16 +129,17 @@ func (a *Activities) SetOpeningBalance(ctx context.Context, input jt.SetOpeningB
 			return nil
 		}
 
-		// A replace keeps what the person added to the entry since, its tags
-		// and metadata, and changes only what an opening balance is.
-		post.Metadata = entry.Metadata
+		// A replace keeps what the person added to the entry since, its
+		// description, tags and metadata, and changes only what an opening
+		// balance is.
+		post.Description, post.Metadata = entry.Description, entry.Metadata
 		if err := tx.NewSelect().Model((*model.JournalEntryTag)(nil)).Column("tag_id").
 			Where("journal_entry_id = ?", entry.ID).Scan(ctx, &post.TagIDs); err != nil {
 			return fmt.Errorf("load journal entry tags: %w", err)
 		}
-		_, touchedLedgerIDs, err := deletion.AccountsOfTx(ctx, tx, []int64{entry.ID})
-		if err != nil {
-			return err
+		touchedLedgerIDs := make([]int64, 0, len(postings))
+		for _, p := range postings {
+			touchedLedgerIDs = append(touchedLedgerIDs, p.LedgerAccountID)
 		}
 		if err := posting.RewriteEntryTx(ctx, tx, entry, post, nil, touchedLedgerIDs); err != nil {
 			return err
@@ -137,21 +153,37 @@ func (a *Activities) SetOpeningBalance(ctx context.Context, input jt.SetOpeningB
 	return result, nil
 }
 
-// openingBalanceAccountsTx loads the balance and the account the opening
-// entry books against, refusing an account that cannot have an opening
-// balance: one that is not a balance, a brokerage's "Investments", whose
-// holdings open through trades (ADR 0009), or an opening account that is not
-// the shared equity account of the balance's currency.
-func openingBalanceAccountsTx(ctx context.Context, tx bun.Tx, balanceID, openingID int64) (*model.LedgerAccount, error) {
-	var accounts []*model.LedgerAccount
-	if err := tx.NewSelect().Model(&accounts).Where("la.id IN (?)", bun.List([]int64{balanceID, openingID})).Scan(ctx); err != nil {
-		return nil, fmt.Errorf("load ledger accounts: %w", err)
+// openingBalancesAccountIDTx finds the shared "Opening balances" account in
+// the currency of the balance, before anything is locked, so it can be locked
+// with the balance. Zero is none, or no such balance.
+func openingBalancesAccountIDTx(ctx context.Context, tx bun.Tx, balanceID int64) (int64, error) {
+	var id int64
+	err := tx.NewSelect().Model((*model.LedgerAccount)(nil)).Column("la.id").
+		Where("la.kind = ?", model.LedgerAccountEquity).
+		Where("la.financial_account_id IS NULL").
+		Where("lower(la.name) = lower(?)", lt.OpeningBalancesAccountName).
+		Where("la.currency_id = (SELECT currency_id FROM ledger.ledger_account WHERE id = ?)", balanceID).
+		Scan(ctx, &id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
 	}
-	balanceIdx := slices.IndexFunc(accounts, func(a *model.LedgerAccount) bool { return a.ID == balanceID })
-	if balanceIdx < 0 {
-		return nil, internalerrors.ErrNotFound{ResourceType: "LedgerAccount", ID: balanceID}
+	if err != nil {
+		return 0, fmt.Errorf("find the opening balances account: %w", err)
 	}
-	balance := accounts[balanceIdx]
+	return id, nil
+}
+
+// openingBalanceAccountTx loads the balance, refusing an account that cannot
+// have an opening balance: one that is not a balance, or a brokerage's
+// "Investments", whose holdings open through trades.
+func openingBalanceAccountTx(ctx context.Context, tx bun.Tx, balanceID int64) (*model.LedgerAccount, error) {
+	var balance model.LedgerAccount
+	if err := tx.NewSelect().Model(&balance).Where("la.id = ?", balanceID).Scan(ctx); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, internalerrors.ErrNotFound{ResourceType: "LedgerAccount", ID: balanceID}
+		}
+		return nil, fmt.Errorf("load ledger account %d: %w", balanceID, err)
+	}
 	isBalanceKind := balance.Kind == model.LedgerAccountAsset || balance.Kind == model.LedgerAccountLiability
 	if !isBalanceKind || balance.FinancialAccountID == nil {
 		return nil, internalerrors.ErrInvalidParameter{
@@ -163,18 +195,7 @@ func openingBalanceAccountsTx(ctx context.Context, tx bun.Tx, balanceID, opening
 			Description: fmt.Sprintf("%q cannot have an opening balance: holdings open through trades", balance.Name),
 		}
 	}
-
-	openingIdx := slices.IndexFunc(accounts, func(a *model.LedgerAccount) bool { return a.ID == openingID })
-	if openingIdx < 0 {
-		return nil, internalerrors.ErrNotFound{ResourceType: "LedgerAccount", ID: openingID}
-	}
-	opening := accounts[openingIdx]
-	if opening.Kind != model.LedgerAccountEquity || opening.FinancialAccountID != nil || opening.CurrencyID != balance.CurrencyID {
-		return nil, internalerrors.ErrInvalidParameter{
-			Description: fmt.Sprintf("%q is not the shared equity account of the currency of %q", opening.Name, balance.Name),
-		}
-	}
-	return balance, nil
+	return &balance, nil
 }
 
 // lockOpeningEntryTx locks the opening entry, if there is one, and returns it
@@ -203,17 +224,6 @@ func lockOpeningEntryTx(ctx context.Context, tx bun.Tx, key string, lockedLedger
 	return &entry, postings, nil
 }
 
-// openingAmount is what the entry's postings book on the balance, in its
-// natural direction.
-func openingAmount(balance *model.LedgerAccount, postings []model.Posting) (amount decimal.Decimal) {
-	for _, p := range postings {
-		if p.LedgerAccountID == balance.ID {
-			amount = amount.Add(jt.OpeningBalanceAmount(balance.Kind, p.Amount, p.Side))
-		}
-	}
-	return amount
-}
-
 // checkOpenTx refuses a balance that is closed, or whose financial account or
 // institution is: the opening balance of something closed is history.
 func checkOpenTx(ctx context.Context, tx bun.Tx, balance *model.LedgerAccount) error {
@@ -237,10 +247,10 @@ func checkOpenTx(ctx context.Context, tx bun.Tx, balance *model.LedgerAccount) e
 // on the balance other than the opening entry's own, which a change of amount
 // alone always passes.
 func checkBeforeOtherPostingsTx(ctx context.Context, tx bun.Tx, balance *model.LedgerAccount, entry *model.JournalEntry, input jt.SetOpeningBalanceInput) error {
-	var earliest struct {
-		ID         int64
-		OccurredAt sql.NullTime
-	}
+	var (
+		earliestID int64
+		earliestAt time.Time
+	)
 	query := tx.NewSelect().
 		TableExpr("ledger.posting AS p").
 		Join("JOIN ledger.journal_entry AS je ON je.id = p.journal_entry_id").
@@ -251,18 +261,18 @@ func checkBeforeOtherPostingsTx(ctx context.Context, tx bun.Tx, balance *model.L
 	if entry != nil {
 		query = query.Where("je.id <> ?", entry.ID)
 	}
-	err := query.Scan(ctx, &earliest.ID, &earliest.OccurredAt)
+	err := query.Scan(ctx, &earliestID, &earliestAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("find the earliest posting on %q: %w", balance.Name, err)
 	}
-	if input.At.Before(earliest.OccurredAt.Time) {
+	if input.At.Before(earliestAt) {
 		return nil
 	}
 	return internalerrors.ErrInvalidParameter{
 		Description: fmt.Sprintf("the opening balance of %q must be dated before %s, when journal entry %d, its earliest posting, occurred",
-			balance.Name, earliest.OccurredAt.Time.UTC().Format("2006-01-02 15:04:05 MST"), earliest.ID),
+			balance.Name, earliestAt.UTC().Format("2006-01-02 15:04:05 MST"), earliestID),
 	}
 }

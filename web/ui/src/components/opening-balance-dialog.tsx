@@ -26,7 +26,7 @@ type OpeningBalanceDialogProps = {
 }
 
 // OpeningBalanceDialog sets a balance's opening balance, or changes the one it
-// has in place (ADR 0006). Its date must come before every other entry on the
+// has in place. Its date must come before every other entry on the
 // balance, which the gateway checks.
 export function OpeningBalanceDialog({ open, onOpenChange, balance, current }: OpeningBalanceDialogProps) {
   return (
@@ -55,9 +55,9 @@ function OpeningBalanceForm({ balance, current, onDone }: Omit<OpeningBalanceDia
   const set = useMutation({
     ...setOpeningBalanceMutation(),
     onSuccess: () => {
-      // The entry, the balance, its statement, and every total that includes
-      // it change.
-      for (const _id of ["getOpeningBalance", "getLedgerAccountBalance", "listJournalEntries", "getAccountBalances", "getNetWorthSeries"]) {
+      // The balance with its opening entry, its statement, and every total
+      // that includes it change.
+      for (const _id of ["getLedgerAccountBalance", "listJournalEntries", "getAccountBalances", "getNetWorthSeries"]) {
         void queryClient.invalidateQueries({ queryKey: [{ _id }] })
       }
       onDone()

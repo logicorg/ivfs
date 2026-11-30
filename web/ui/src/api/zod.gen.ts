@@ -80,27 +80,6 @@ export const zAssetValue = z.object({
     value: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/)
 });
 
-export const zBalance = z.object({
-    balance: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
-    closed: z.boolean(),
-    currencyCode: z.string(),
-    currencyId: z.int(),
-    kind: z.enum([
-        'asset',
-        'liability',
-        'equity',
-        'income',
-        'expense'
-    ]),
-    ledgerAccountId: z.int(),
-    ledgerAccountName: z.string()
-});
-
-export const zAccountBalances = z.object({
-    balances: z.array(zBalance),
-    financialAccountId: z.int()
-});
-
 export const zBalanceForm = z.object({
     currencyCode: z.string().min(1),
     name: z.string().min(1),
@@ -396,6 +375,28 @@ export const zOpeningBalance = z.object({
     amount: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
     at: z.iso.datetime(),
     journalEntryId: z.int()
+});
+
+export const zBalance = z.object({
+    balance: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
+    closed: z.boolean(),
+    currencyCode: z.string(),
+    currencyId: z.int(),
+    kind: z.enum([
+        'asset',
+        'liability',
+        'equity',
+        'income',
+        'expense'
+    ]),
+    ledgerAccountId: z.int(),
+    ledgerAccountName: z.string(),
+    openingBalance: zOpeningBalance.optional()
+});
+
+export const zAccountBalances = z.object({
+    balances: z.array(zBalance),
+    financialAccountId: z.int()
 });
 
 export const zOpeningBalanceForm = z.object({
@@ -1145,15 +1146,6 @@ export const zPreviewLedgerAccountDeletionPath = z.object({
  * OK
  */
 export const zPreviewLedgerAccountDeletionResponse = zAccountDeletionPreview;
-
-export const zGetOpeningBalancePath = z.object({
-    id: z.int().gte(1)
-});
-
-/**
- * OK
- */
-export const zGetOpeningBalanceResponse = zOpeningBalance;
 
 export const zSetOpeningBalanceBody = zOpeningBalanceForm;
 

@@ -64,7 +64,6 @@ func openBalances(
 		result.Balances = append(result.Balances, summarise(balance, &account))
 	}
 
-	shared := make([]*model.LedgerAccount, 0, len(sharedAccounts()))
 	for _, spec := range sharedAccounts() {
 		sharedAccount, err := ensureLedgerAccount(ctx, act.CreateLedgerAccountInput{
 			CurrencyID: currency.ID, Name: spec.name, Kind: spec.kind,
@@ -72,7 +71,6 @@ func openBalances(
 		if err != nil {
 			return nil, err
 		}
-		shared = append(shared, sharedAccount)
 		result.Balances = append(result.Balances, summarise(sharedAccount, nil))
 	}
 
@@ -80,12 +78,11 @@ func openBalances(
 		return result, nil
 	}
 	var set jt.SetOpeningBalanceResult
-	err := workflow.ExecuteChildWorkflow(ctx, journalwf.SetOpeningEntry, jt.SetOpeningBalanceInput{
-		LedgerAccountID:  balances[0].ID,
-		OpeningAccountID: shared[0].ID,
-		Amount:           opening,
-		At:               at,
-		IfAbsent:         true,
+	err := workflow.ExecuteChildWorkflow(ctx, journalwf.SetOpeningBalance, jt.SetOpeningBalanceInput{
+		LedgerAccountID: balances[0].ID,
+		Amount:          opening,
+		At:              at,
+		IfAbsent:        true,
 	}).Get(ctx, &set)
 	if err != nil {
 		return nil, fmt.Errorf("set the opening balance of %s: %w", balances[0].Name, err)

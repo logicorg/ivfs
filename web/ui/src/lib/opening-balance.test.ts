@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { Balance } from "@/api"
 
-import { canHaveOpeningBalance, dayOf, isNoOpeningBalance, newOpeningBalanceForm, openingBalanceForm } from "./opening-balance"
+import { canHaveOpeningBalance, dayOf, newOpeningBalanceForm, openingBalanceForm } from "./opening-balance"
 
 const balance = (extra: Partial<Balance> = {}): Balance => ({
   ledgerAccountId: 12,
@@ -57,16 +57,5 @@ describe("canHaveOpeningBalance", () => {
     expect(canHaveOpeningBalance(balance({ ledgerAccountName: "Investments" }))).toBe(false)
     expect(canHaveOpeningBalance(balance({ closed: true }))).toBe(false)
     expect(canHaveOpeningBalance(balance({ kind: "expense", ledgerAccountName: "Expenses" }))).toBe(false)
-  })
-})
-
-describe("isNoOpeningBalance", () => {
-  it("is a 404", () => {
-    expect(isNoOpeningBalance({ status: 404, title: "Not Found" })).toBe(true)
-  })
-
-  it("is not another failure", () => {
-    expect(isNoOpeningBalance({ status: 500, title: "Internal Server Error" })).toBe(false)
-    expect(isNoOpeningBalance(new TypeError("fetch failed"))).toBe(false)
   })
 })

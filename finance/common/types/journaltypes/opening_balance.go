@@ -1,7 +1,6 @@
 package journaltypes
 
 import (
-	"errors"
 	"fmt"
 	"time"
 
@@ -14,7 +13,7 @@ import (
 const OpeningBalanceDescription = "Opening balance"
 
 // OpeningBalanceKey is the idempotency key of a balance's opening entry. It is
-// derived from the balance, so a balance has at most one (ADR 0006).
+// derived from the balance, so a balance has at most one.
 func OpeningBalanceKey(ledgerAccountID int64) string {
 	return fmt.Sprintf("opening-balance:%d", ledgerAccountID)
 }
@@ -50,6 +49,25 @@ func OpeningBalanceAmount(kind model.LedgerAccountKind, amount decimal.Decimal, 
 	return amount.Neg()
 }
 
+// OpeningEntryAmount is what an opening entry's postings book on the balance,
+// in its natural direction.
+func OpeningEntryAmount(balance *model.LedgerAccount, postings []model.Posting) (amount decimal.Decimal) {
+	for _, p := range postings {
+		if p.LedgerAccountID == balance.ID {
+			amount = amount.Add(OpeningBalanceAmount(balance.Kind, p.Amount, p.Side))
+		}
+	}
+	return amount
+}
+
+// OpeningBalance is a balance's opening entry, its amount in the balance's
+// natural direction.
+type OpeningBalance struct {
+	JournalEntryID int64           `json:"journalEntryId"`
+	Amount         decimal.Decimal `json:"amount"`
+	At             time.Time       `json:"at"`
+}
+
 // naturalSide is the side that grows a balance of kind: a debit for what an
 // asset holds, a credit for what a liability owes.
 func naturalSide(kind model.LedgerAccountKind) model.PostingSide {
@@ -64,9 +82,6 @@ func naturalSide(kind model.LedgerAccountKind) model.PostingSide {
 // brokerage's "Investments".
 type SetOpeningBalanceInput struct {
 	LedgerAccountID int64 `json:"ledgerAccountId"`
-	// OpeningAccountID is the shared "Opening balances" equity account in the
-	// balance's currency, which the entry books the other side on.
-	OpeningAccountID int64 `json:"openingAccountId"`
 	// Amount is in the balance's natural direction. Zero removes the opening
 	// entry, unless IfAbsent is set.
 	Amount decimal.Decimal `json:"amount"`
@@ -86,25 +101,11 @@ type SetOpeningBalanceResult struct {
 
 // Validate checks the input without the database.
 func (i *SetOpeningBalanceInput) Validate() error {
-	if i.LedgerAccountID <= 0 || i.OpeningAccountID <= 0 {
-		return internalerrors.ValidationError{Err: errors.New("ledger account and opening account must be greater than 0")}
+	if i.LedgerAccountID <= 0 {
+		return internalerrors.ErrInvalidParameter{Description: "ledger account id must be greater than 0"}
 	}
 	if i.At.IsZero() {
 		return internalerrors.ErrMissingRequiredParameter{Parameters: []string{"At"}}
 	}
 	return nil
-}
-
-// RetrieveOpeningBalanceParams names the balance whose opening balance to
-// retrieve.
-type RetrieveOpeningBalanceParams struct {
-	LedgerAccountID int64 `json:"ledgerAccountId"`
-}
-
-// RetrieveOpeningBalanceResult is a balance's opening entry, its amount in the
-// balance's natural direction.
-type RetrieveOpeningBalanceResult struct {
-	JournalEntryID int64           `json:"journalEntryId"`
-	Amount         decimal.Decimal `json:"amount"`
-	At             time.Time       `json:"at"`
 }

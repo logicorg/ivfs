@@ -8,7 +8,6 @@ import {
   closeLedgerAccountMutation,
   deleteLedgerAccountMutation,
   getLedgerAccountBalanceOptions,
-  getOpeningBalanceOptions,
   listCurrenciesOptions,
   listJournalEntriesInfiniteOptions,
   previewLedgerAccountDeletionOptions,
@@ -25,7 +24,7 @@ import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDate } from "@/lib/dates"
 import { formatAmount } from "@/lib/money"
-import { canHaveOpeningBalance, isNoOpeningBalance } from "@/lib/opening-balance"
+import { canHaveOpeningBalance } from "@/lib/opening-balance"
 import { statementLines } from "@/lib/statement"
 
 // pageSize is how many entries each "Show older entries" loads.
@@ -153,24 +152,12 @@ function StatementHeader({ balance }: { balance: Balance }) {
 function OpeningBalanceLine({ balance }: { balance: Balance }) {
   const currencies = useQuery(listCurrenciesOptions())
   const precision = currencies.data?.currencies.find((currency) => currency.id === balance.currencyId)?.precision
-  const offered = canHaveOpeningBalance(balance)
-  const opening = useQuery({
-    ...getOpeningBalanceOptions({ path: { id: balance.ledgerAccountId } }),
-    enabled: offered,
-    retry: (count, error) => !isNoOpeningBalance(error) && count < 3,
-  })
   const [setting, setSetting] = useState(false)
 
-  if (!offered) {
+  if (!canHaveOpeningBalance(balance)) {
     return null
   }
-  if (opening.isPending) {
-    return <p className="text-sm text-muted-foreground">Loading the opening balance…</p>
-  }
-  if (opening.isError && !isNoOpeningBalance(opening.error)) {
-    return <ProblemMessages error={opening.error} />
-  }
-  const current = opening.data
+  const current = balance.openingBalance
 
   return (
     <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -87,7 +87,7 @@ func (f addBalanceFixtures) wantBalances() []act.AccountSummary {
 // but not in its fields.
 func openingEntry(want jt.SetOpeningBalanceInput) any {
 	return mock.MatchedBy(func(got jt.SetOpeningBalanceInput) bool {
-		return got.LedgerAccountID == want.LedgerAccountID && got.OpeningAccountID == want.OpeningAccountID &&
+		return got.LedgerAccountID == want.LedgerAccountID &&
 			got.Amount.Equal(want.Amount) && got.At.Equal(want.At) && got.IfAbsent == want.IfAbsent
 	})
 }
@@ -128,8 +128,8 @@ func (s *WorkflowUnitTestSuite) TestAddBalance() {
 			f.mockLedgerAccounts(env)
 			want := &ast.AddBalanceResult{Outcome: ast.OutcomeOpened, LedgerAccountID: 100, Balances: ast.Balances{Balances: f.wantBalances()}}
 			if !tc.postedAt.IsZero() {
-				env.OnWorkflow(journalwf.SetOpeningEntry, mock.Anything, openingEntry(jt.SetOpeningBalanceInput{
-					LedgerAccountID: 100, OpeningAccountID: 200, Amount: decimal.RequireFromString("500.50"), At: tc.postedAt, IfAbsent: true,
+				env.OnWorkflow(journalwf.SetOpeningBalance, mock.Anything, openingEntry(jt.SetOpeningBalanceInput{
+					LedgerAccountID: 100, Amount: decimal.RequireFromString("500.50"), At: tc.postedAt, IfAbsent: true,
 				})).Return(&jt.SetOpeningBalanceResult{JournalEntryID: ptr.Int64(500)}, nil).Once()
 				want.OpeningEntries = []ast.OpeningEntry{{LedgerAccountID: 100, JournalEntryID: 500}}
 			}
@@ -208,7 +208,7 @@ func (s *WorkflowUnitTestSuite) TestAddBalance_Errors() {
 			mock: func(env *testsuite.TestWorkflowEnvironment) {
 				f.mockLookups(env)
 				f.mockLedgerAccounts(env)
-				env.OnWorkflow(journalwf.SetOpeningEntry, mock.Anything, mock.Anything).
+				env.OnWorkflow(journalwf.SetOpeningBalance, mock.Anything, mock.Anything).
 					Return(nil, errors.New(`resource LedgerAccount conflict: balance "Savings vault" already has an opening balance of 40`))
 			},
 			wantError: "already has an opening balance of 40",

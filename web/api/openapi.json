@@ -415,6 +415,10 @@
           },
           "ledgerAccountName": {
             "type": "string"
+          },
+          "openingBalance": {
+            "$ref": "#/components/schemas/OpeningBalance",
+            "description": "the balance's opening entry; only GET /api/ledger-accounts/{id}/balance returns it, and not when there is none"
           }
         },
         "required": [
@@ -5927,67 +5931,6 @@
       }
     },
     "/api/ledger-accounts/{id}/opening-balance": {
-      "get": {
-        "description": "A ledger account without an opening balance, or that does not exist, is a 404.",
-        "operationId": "get-opening-balance",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpeningBalance"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Get a balance's opening balance",
-        "tags": [
-          "accounts"
-        ]
-      },
       "post": {
         "description": "Posts the opening entry, or changes the one there in place; zero removes it. The date must come before every other posting on the balance. Only an asset or liability of a financial account, other than a brokerage's Investments, has one, and a closed balance, account, or institution cannot change it.",
         "operationId": "set-opening-balance",

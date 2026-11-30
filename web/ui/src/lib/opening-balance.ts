@@ -1,6 +1,6 @@
 import * as z from "zod"
 
-import type { Balance, ErrorModel, OpeningBalanceForm } from "@/api"
+import type { Balance, OpeningBalanceForm } from "@/api"
 
 import { amountText, startOfDay } from "./open-account"
 
@@ -36,10 +36,4 @@ export function canHaveOpeningBalance(balance: Balance): boolean {
   const isBalanceKind = balance.kind === "asset" || balance.kind === "liability"
   const isInvestments = balance.kind === "asset" && balance.ledgerAccountName.toLowerCase() === "investments"
   return isBalanceKind && !isInvestments && !balance.closed
-}
-
-// isNoOpeningBalance is whether an error fetching the opening balance only
-// says there is none, which the page shows as such rather than as a failure.
-export function isNoOpeningBalance(error: unknown): boolean {
-  return typeof error === "object" && error !== null && (error as ErrorModel).status === 404
 }

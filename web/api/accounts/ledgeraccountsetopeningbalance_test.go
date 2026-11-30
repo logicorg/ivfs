@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	ast "github.com/logicorg/ivfs/finance/common/types/accountsetuptypes"
-	"github.com/logicorg/ivfs/finance/workflows/facade/accountsetup"
+	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
+	journalwf "github.com/logicorg/ivfs/finance/workflows/ledger/journal"
 	"github.com/logicorg/ivfs/pkg/ptr"
 	"github.com/logicorg/ivfs/web/api/apitest"
 	"github.com/shopspring/decimal"
@@ -19,13 +19,13 @@ import (
 // Huma rejects runs no workflow.
 func TestSetOpeningBalance(t *testing.T) {
 	given := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	set := ast.SetOpeningBalanceInput{LedgerAccountID: 12, Amount: decimal.RequireFromString("300.5"), At: given}
+	set := jt.SetOpeningBalanceInput{LedgerAccountID: 12, Amount: decimal.RequireFromString("300.5"), At: given}
 
 	apitest.RunCases(t, Register, map[string]apitest.Case{
 		"set an opening balance": {
 			Method: http.MethodPost, Path: "/api/ledger-accounts/12/opening-balance",
 			Body:       `{"amount":"300.50","at":"2026-01-01T00:00:00Z"}`,
-			Call:       &apitest.WorkflowCall{Workflow: accountsetup.SetOpeningBalance, Params: set, Result: ast.SetOpeningBalanceResult{JournalEntryID: ptr.Int64(500)}},
+			Call:       &apitest.WorkflowCall{Workflow: journalwf.SetOpeningBalance, Params: set, Result: jt.SetOpeningBalanceResult{JournalEntryID: ptr.Int64(500)}},
 			WantStatus: http.StatusOK,
 			WantBody:   `{"journalEntryId":500}`,
 		},
@@ -33,9 +33,9 @@ func TestSetOpeningBalance(t *testing.T) {
 			Method: http.MethodPost, Path: "/api/ledger-accounts/12/opening-balance",
 			Body: `{"amount":"10"}`,
 			Call: &apitest.WorkflowCall{
-				Workflow: accountsetup.SetOpeningBalance,
-				Params:   ast.SetOpeningBalanceInput{LedgerAccountID: 12, Amount: decimal.NewFromInt(10)},
-				Result:   ast.SetOpeningBalanceResult{JournalEntryID: ptr.Int64(500)},
+				Workflow: journalwf.SetOpeningBalance,
+				Params:   jt.SetOpeningBalanceInput{LedgerAccountID: 12, Amount: decimal.NewFromInt(10)},
+				Result:   jt.SetOpeningBalanceResult{JournalEntryID: ptr.Int64(500)},
 			},
 			WantStatus: http.StatusOK,
 			WantBody:   `{"journalEntryId":500}`,
@@ -44,9 +44,9 @@ func TestSetOpeningBalance(t *testing.T) {
 			Method: http.MethodPost, Path: "/api/ledger-accounts/12/opening-balance",
 			Body: `{"amount":"0","at":"2026-01-01T00:00:00Z"}`,
 			Call: &apitest.WorkflowCall{
-				Workflow: accountsetup.SetOpeningBalance,
-				Params:   ast.SetOpeningBalanceInput{LedgerAccountID: 12, Amount: decimal.New(0, 0), At: given},
-				Result:   ast.SetOpeningBalanceResult{},
+				Workflow: journalwf.SetOpeningBalance,
+				Params:   jt.SetOpeningBalanceInput{LedgerAccountID: 12, Amount: decimal.New(0, 0), At: given},
+				Result:   jt.SetOpeningBalanceResult{},
 			},
 			WantStatus: http.StatusOK,
 			WantBody:   `{}`,
@@ -55,7 +55,7 @@ func TestSetOpeningBalance(t *testing.T) {
 			Method: http.MethodPost, Path: "/api/ledger-accounts/12/opening-balance",
 			Body: `{"amount":"300.50","at":"2026-01-01T00:00:00Z"}`,
 			Call: &apitest.WorkflowCall{
-				Workflow: accountsetup.SetOpeningBalance, Params: set,
+				Workflow: journalwf.SetOpeningBalance, Params: set,
 				Err: temporal.NewApplicationError(`the opening balance of "Cash" must be dated before 2025-12-01 09:00:00 UTC`, "ErrInvalidParameter"),
 			},
 			WantStatus: http.StatusUnprocessableEntity,
@@ -65,7 +65,7 @@ func TestSetOpeningBalance(t *testing.T) {
 			Method: http.MethodPost, Path: "/api/ledger-accounts/12/opening-balance",
 			Body: `{"amount":"300.50","at":"2026-01-01T00:00:00Z"}`,
 			Call: &apitest.WorkflowCall{
-				Workflow: accountsetup.SetOpeningBalance, Params: set,
+				Workflow: journalwf.SetOpeningBalance, Params: set,
 				Err: temporal.NewApplicationError("resource LedgerAccount with ID: 12 is closed", "ErrResourceClosed"),
 			},
 			WantStatus: http.StatusConflict,
@@ -75,7 +75,7 @@ func TestSetOpeningBalance(t *testing.T) {
 			Method: http.MethodPost, Path: "/api/ledger-accounts/12/opening-balance",
 			Body: `{"amount":"300.50","at":"2026-01-01T00:00:00Z"}`,
 			Call: &apitest.WorkflowCall{
-				Workflow: accountsetup.SetOpeningBalance, Params: set,
+				Workflow: journalwf.SetOpeningBalance, Params: set,
 				Err: temporal.NewApplicationError("resource LedgerAccount 12 not found", "ErrNotFound"),
 			},
 			WantStatus: http.StatusNotFound,

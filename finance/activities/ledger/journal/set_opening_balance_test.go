@@ -30,7 +30,9 @@ type openingFixture struct {
 	other       *model.LedgerAccount
 	opening     *model.LedgerAccount
 	expenses    *model.LedgerAccount
-	entries     []int64
+	// extra are balances a case adds, deleted with the rest.
+	extra   []*model.LedgerAccount
+	entries []int64
 }
 
 func (s *UnitTestSuite) newOpeningFixture(t *testing.T, currencyID int64) *openingFixture {
@@ -91,7 +93,7 @@ func (f *openingFixture) delete(s *UnitTestSuite, t *testing.T) {
 	for _, id := range append(f.entries, keyed...) {
 		temporaltesting.DeleteJournalEntry(t, s.DB, id)
 	}
-	for _, account := range []*model.LedgerAccount{f.cash, f.card, f.investments, f.other, f.opening, f.expenses} {
+	for _, account := range append(f.extra, f.cash, f.card, f.investments, f.other, f.opening, f.expenses) {
 		temporaltesting.Delete(t, s.DB, (*model.LedgerAccount)(nil), account.ID)
 	}
 	temporaltesting.Delete(t, s.DB, (*model.FinancialAccount)(nil), f.account.ID)
@@ -189,14 +191,14 @@ func (s *UnitTestSuite) Test_SetOpeningBalance() {
 				return f.cash, f.postOpening(s, t, f.cash, 40, openingDay)
 			},
 			input: func(f *openingFixture, balance *model.LedgerAccount) jt.SetOpeningBalanceInput {
-				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, OpeningAccountID: f.opening.ID, At: openingDay}
+				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, At: openingDay}
 			},
 			want: want{none: true},
 		},
 		"zero with none changes nothing": {
 			setup: func(t *testing.T, f *openingFixture) (*model.LedgerAccount, int64) { return f.cash, 0 },
 			input: func(f *openingFixture, balance *model.LedgerAccount) jt.SetOpeningBalanceInput {
-				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, OpeningAccountID: f.opening.ID, At: openingDay}
+				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, At: openingDay}
 			},
 			want: want{none: true},
 		},
@@ -207,14 +209,14 @@ func (s *UnitTestSuite) Test_SetOpeningBalance() {
 		"a negative amount swaps the sides": {
 			setup: func(t *testing.T, f *openingFixture) (*model.LedgerAccount, int64) { return f.cash, 0 },
 			input: func(f *openingFixture, balance *model.LedgerAccount) jt.SetOpeningBalanceInput {
-				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, OpeningAccountID: f.opening.ID, Amount: decimal.NewFromInt(-100), At: openingDay}
+				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, Amount: decimal.NewFromInt(-100), At: openingDay}
 			},
 			want: want{amount: -100, at: openingDay, side: model.PostingCredit},
 		},
 		"if absent, with none": {
 			setup: func(t *testing.T, f *openingFixture) (*model.LedgerAccount, int64) { return f.cash, 0 },
 			input: func(f *openingFixture, balance *model.LedgerAccount) jt.SetOpeningBalanceInput {
-				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, OpeningAccountID: f.opening.ID, Amount: decimal.NewFromInt(100), At: openingDay, IfAbsent: true}
+				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, Amount: decimal.NewFromInt(100), At: openingDay, IfAbsent: true}
 			},
 			want: want{amount: 100, at: openingDay, side: model.PostingDebit},
 		},
@@ -223,7 +225,7 @@ func (s *UnitTestSuite) Test_SetOpeningBalance() {
 				return f.cash, f.postOpening(s, t, f.cash, 100, laterDay)
 			},
 			input: func(f *openingFixture, balance *model.LedgerAccount) jt.SetOpeningBalanceInput {
-				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, OpeningAccountID: f.opening.ID, Amount: decimal.NewFromInt(100), At: openingDay, IfAbsent: true}
+				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, Amount: decimal.NewFromInt(100), At: openingDay, IfAbsent: true}
 			},
 			want: want{sameEntry: true, amount: 100, at: laterDay, side: model.PostingDebit},
 		},
@@ -232,7 +234,7 @@ func (s *UnitTestSuite) Test_SetOpeningBalance() {
 				return f.cash, f.postOpening(s, t, f.cash, 40, laterDay)
 			},
 			input: func(f *openingFixture, balance *model.LedgerAccount) jt.SetOpeningBalanceInput {
-				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, OpeningAccountID: f.opening.ID, Amount: decimal.NewFromInt(100), At: openingDay, IfAbsent: true}
+				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, Amount: decimal.NewFromInt(100), At: openingDay, IfAbsent: true}
 			},
 			wantError: `balance "Cash" already has an opening balance of 40`,
 		},
@@ -241,7 +243,7 @@ func (s *UnitTestSuite) Test_SetOpeningBalance() {
 				return f.cash, f.postOpening(s, t, f.cash, 40, laterDay)
 			},
 			input: func(f *openingFixture, balance *model.LedgerAccount) jt.SetOpeningBalanceInput {
-				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, OpeningAccountID: f.opening.ID, At: openingDay, IfAbsent: true}
+				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, At: openingDay, IfAbsent: true}
 			},
 			want: want{sameEntry: true, amount: 40, at: laterDay, side: model.PostingDebit},
 		},
@@ -257,21 +259,14 @@ func (s *UnitTestSuite) Test_SetOpeningBalance() {
 			setup:     func(t *testing.T, f *openingFixture) (*model.LedgerAccount, int64) { return f.expenses, 0 },
 			wantError: "only an asset or liability of a financial account can",
 		},
-		"an opening account that is not equity": {
-			setup: func(t *testing.T, f *openingFixture) (*model.LedgerAccount, int64) { return f.cash, 0 },
-			input: func(f *openingFixture, balance *model.LedgerAccount) jt.SetOpeningBalanceInput {
-				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, OpeningAccountID: f.expenses.ID, Amount: decimal.NewFromInt(100), At: openingDay}
+		"a currency with no Opening balances account": {
+			setup: func(t *testing.T, f *openingFixture) (*model.LedgerAccount, int64) {
+				dollars := &model.LedgerAccount{FinancialAccountID: &f.account.ID, CurrencyID: dollar.ID, Name: "Cash", Kind: model.LedgerAccountAsset}
+				temporaltesting.Insert(t, s.DB, dollars)
+				f.extra = append(f.extra, dollars)
+				return dollars, 0
 			},
-			wantError: "is not the shared equity account",
-		},
-		"an opening account in another currency": {
-			setup: func(t *testing.T, f *openingFixture) (*model.LedgerAccount, int64) { return f.cash, 0 },
-			input: func(f *openingFixture, balance *model.LedgerAccount) jt.SetOpeningBalanceInput {
-				dollars := testLedgerAccount(s.T(), s.DB, dollar.ID, "Opening balances", model.LedgerAccountEquity)
-				s.T().Cleanup(func() { temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.LedgerAccount)(nil), dollars.ID) })
-				return jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, OpeningAccountID: dollars.ID, Amount: decimal.NewFromInt(100), At: openingDay}
-			},
-			wantError: "is not the shared equity account",
+			wantError: `has no shared "Opening balances" account in its currency`,
 		},
 		"a ledger account that does not exist": {
 			setup: func(t *testing.T, f *openingFixture) (*model.LedgerAccount, int64) {
@@ -309,7 +304,7 @@ func (s *UnitTestSuite) Test_SetOpeningBalance() {
 			defer f.delete(s, t)
 
 			balance, setUp := tc.setup(t, f)
-			input := jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, OpeningAccountID: f.opening.ID, Amount: decimal.NewFromInt(100), At: openingDay}
+			input := jt.SetOpeningBalanceInput{LedgerAccountID: balance.ID, Amount: decimal.NewFromInt(100), At: openingDay}
 			if tc.input != nil {
 				input = tc.input(f, balance)
 			}
@@ -366,7 +361,8 @@ func (s *UnitTestSuite) Test_SetOpeningBalance() {
 }
 
 // Test_SetOpeningBalance_KeepsTags checks that changing an opening entry
-// keeps the tags the person put on it, and that removing it still works.
+// keeps the description and tags the person put on it, and that removing it
+// still works.
 func (s *UnitTestSuite) Test_SetOpeningBalance_KeepsTags() {
 	euro := testhelpers.Euro()
 	temporaltesting.Insert(s.T(), s.DB, euro)
@@ -378,16 +374,19 @@ func (s *UnitTestSuite) Test_SetOpeningBalance_KeepsTags() {
 	defer temporaltesting.Delete(s.T(), s.DB, (*model.Tag)(nil), tag.ID)
 	_, err := s.DB.NewInsert().Model(&model.JournalEntryTag{JournalEntryID: id, TagID: tag.ID}).Exec(s.T().Context())
 	require.NoError(s.T(), err)
+	_, err = s.DB.NewUpdate().Model((*model.JournalEntry)(nil)).Set("description = ?", "Balance carried over").Where("id = ?", id).Exec(s.T().Context())
+	require.NoError(s.T(), err)
 
 	_, err = s.Env.ExecuteActivity(s.ja.SetOpeningBalance, jt.SetOpeningBalanceInput{
-		LedgerAccountID: f.cash.ID, OpeningAccountID: f.opening.ID, Amount: decimal.NewFromInt(100), At: openingDay,
+		LedgerAccountID: f.cash.ID, Amount: decimal.NewFromInt(100), At: openingDay,
 	})
 	require.NoError(s.T(), err)
 	require.Equal(s.T(), 1, temporaltesting.CountWhere[model.JournalEntryTag](s.T(), s.DB, "journal_entry_id = ? AND tag_id = ?", id, tag.ID))
+	require.Equal(s.T(), ptr.NewPtr("Balance carried over"), s.storedEntry(id).Description)
 
 	// Removing it takes the tag link with it, and leaves the tag.
 	_, err = s.Env.ExecuteActivity(s.ja.SetOpeningBalance, jt.SetOpeningBalanceInput{
-		LedgerAccountID: f.cash.ID, OpeningAccountID: f.opening.ID, At: openingDay,
+		LedgerAccountID: f.cash.ID, At: openingDay,
 	})
 	require.NoError(s.T(), err)
 	require.Zero(s.T(), temporaltesting.CountWhere[model.JournalEntry](s.T(), s.DB, "id = ?", id))

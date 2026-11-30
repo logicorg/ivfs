@@ -40,13 +40,14 @@ type ListFinancialAccountsOutput struct {
 // such as its Cash in EUR, in the ledger account's natural direction: what
 // an asset holds, or what a liability owes.
 type Balance struct {
-	LedgerAccountID   int64          `json:"ledgerAccountId"`
-	LedgerAccountName string         `json:"ledgerAccountName"`
-	Kind              string         `json:"kind" enum:"asset,liability,equity,income,expense"`
-	CurrencyID        int64          `json:"currencyId"`
-	CurrencyCode      string         `json:"currencyCode"`
-	Balance           gateway.Amount `json:"balance"`
-	Closed            bool           `json:"closed"`
+	LedgerAccountID   int64           `json:"ledgerAccountId"`
+	LedgerAccountName string          `json:"ledgerAccountName"`
+	Kind              string          `json:"kind" enum:"asset,liability,equity,income,expense"`
+	CurrencyID        int64           `json:"currencyId"`
+	CurrencyCode      string          `json:"currencyCode"`
+	Balance           gateway.Amount  `json:"balance"`
+	Closed            bool            `json:"closed"`
+	OpeningBalance    *OpeningBalance `json:"openingBalance,omitempty" doc:"the balance's opening entry; only GET /api/ledger-accounts/{id}/balance returns it, and not when there is none"`
 }
 
 // AccountBalances is every balance of a financial account.
@@ -83,11 +84,15 @@ type LedgerAccountBalanceOutput struct {
 
 // newBalance is balance as the API returns it.
 func newBalance(balance jt.LedgerAccountBalanceResult) Balance {
-	return Balance{
+	out := Balance{
 		LedgerAccountID: balance.LedgerAccountID, LedgerAccountName: balance.LedgerAccountName,
 		Kind: string(balance.Kind), CurrencyID: balance.CurrencyID, CurrencyCode: balance.CurrencyCode,
 		Balance: gateway.NewAmount(balance.Balance), Closed: balance.Closed,
 	}
+	if opening := balance.OpeningBalance; opening != nil {
+		out.OpeningBalance = &OpeningBalance{Amount: gateway.NewAmount(opening.Amount), At: opening.At, JournalEntryID: opening.JournalEntryID}
+	}
+	return out
 }
 
 // CloseInput is the request of closing a financial account or a ledger
@@ -186,23 +191,11 @@ type DeletionPreviewInput struct {
 	ID int64 `path:"id" minimum:"1"`
 }
 
-// OpeningBalanceInput is the request of GET
-// /api/ledger-accounts/{id}/opening-balance.
-type OpeningBalanceInput struct {
-	ID int64 `path:"id" minimum:"1"`
-}
-
 // OpeningBalance is a balance's opening entry.
 type OpeningBalance struct {
 	Amount         gateway.Amount `json:"amount" doc:"the money held, or owed for a liability; negative for the other way round"`
 	At             time.Time      `json:"at"`
 	JournalEntryID int64          `json:"journalEntryId"`
-}
-
-// OpeningBalanceOutput is the response of GET
-// /api/ledger-accounts/{id}/opening-balance.
-type OpeningBalanceOutput struct {
-	Body OpeningBalance
 }
 
 // OpeningBalanceForm sets a balance's opening balance.

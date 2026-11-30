@@ -159,6 +159,10 @@ export type Balance = {
     kind: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
     ledgerAccountId: number;
     ledgerAccountName: string;
+    /**
+     * the balance's opening entry; only GET /api/ledger-accounts/{id}/balance returns it, and not when there is none
+     */
+    openingBalance?: OpeningBalance;
 };
 
 export type BalanceForm = {
@@ -2906,41 +2910,6 @@ export type PreviewLedgerAccountDeletionResponses = {
 };
 
 export type PreviewLedgerAccountDeletionResponse = PreviewLedgerAccountDeletionResponses[keyof PreviewLedgerAccountDeletionResponses];
-
-export type GetOpeningBalanceData = {
-    body?: never;
-    path: {
-        id: number;
-    };
-    query?: never;
-    url: '/api/ledger-accounts/{id}/opening-balance';
-};
-
-export type GetOpeningBalanceErrors = {
-    /**
-     * Not Found
-     */
-    404: ErrorModel;
-    /**
-     * Unprocessable Entity
-     */
-    422: ErrorModel;
-    /**
-     * Internal Server Error
-     */
-    500: ErrorModel;
-};
-
-export type GetOpeningBalanceError = GetOpeningBalanceErrors[keyof GetOpeningBalanceErrors];
-
-export type GetOpeningBalanceResponses = {
-    /**
-     * OK
-     */
-    200: OpeningBalance;
-};
-
-export type GetOpeningBalanceResponse = GetOpeningBalanceResponses[keyof GetOpeningBalanceResponses];
 
 export type SetOpeningBalanceData = {
     body: OpeningBalanceForm;
