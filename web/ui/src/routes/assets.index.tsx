@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useQueries, useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { Pencil, Plus, Trash2 } from "lucide-react"
@@ -29,7 +29,6 @@ export const Route = createFileRoute("/assets/")({
 
 function Assets() {
   const { name, ticker } = Route.useSearch()
-  const navigate = Route.useNavigate()
   const filtered = name !== undefined || ticker !== undefined
   const assets = useQuery(listAssetsOptions({ query: { nameContains: name, tickerContains: ticker } }))
   const holdings = useQuery(listHoldingsOptions())
@@ -41,8 +40,6 @@ function Assets() {
 
   const queries = [assets, holdings, currencies]
   const failed = queries.find((query) => query.isError)
-  const filter = (field: keyof AssetsSearch, value: string) =>
-    navigate({ search: (prev) => ({ ...prev, [field]: value || undefined }), replace: true })
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -55,20 +52,8 @@ function Assets() {
       </div>
 
       <div className="flex gap-2">
-        <Input
-          aria-label="Name contains"
-          placeholder="Name contains…"
-          defaultValue={name ?? ""}
-          onChange={(event) => filter("name", event.target.value)}
-          className="max-w-xs"
-        />
-        <Input
-          aria-label="Ticker contains"
-          placeholder="Ticker contains…"
-          defaultValue={ticker ?? ""}
-          onChange={(event) => filter("ticker", event.target.value)}
-          className="max-w-40"
-        />
+        <FilterInput field="name" label="Name contains" value={name} className="max-w-xs" />
+        <FilterInput field="ticker" label="Ticker contains" value={ticker} className="max-w-40" />
       </div>
 
       {failed ? (
@@ -92,6 +77,46 @@ function Assets() {
       <EditAssetDialog asset={editing} onOpenChange={(open) => !open && setEditing(null)} />
       <DeleteAssetDialog asset={deleting} onOpenChange={(open) => !open && setDeleting(null)} />
     </div>
+  )
+}
+
+// filterDelay is how long typing pauses before a filter applies, so a word
+// typed is one request rather than one per letter.
+const filterDelay = 300
+
+// FilterInput holds what is typed and puts it in the URL once typing pauses.
+function FilterInput({
+  field,
+  label,
+  value,
+  className,
+}: {
+  field: keyof AssetsSearch
+  label: string
+  value: string | undefined
+  className?: string
+}) {
+  const navigate = Route.useNavigate()
+  const [text, setText] = useState(value ?? "")
+  useEffect(() => {
+    if (text === (value ?? "")) {
+      return
+    }
+    const timer = setTimeout(
+      () => void navigate({ search: (prev) => ({ ...prev, [field]: text || undefined }), replace: true }),
+      filterDelay,
+    )
+    return () => clearTimeout(timer)
+  }, [text, value, field, navigate])
+
+  return (
+    <Input
+      aria-label={label}
+      placeholder={`${label}…`}
+      value={text}
+      onChange={(event) => setText(event.target.value)}
+      className={className}
+    />
   )
 }
 
