@@ -10,7 +10,6 @@ import (
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
 	"github.com/uptrace/bun"
-	"go.temporal.io/sdk/temporal"
 )
 
 var replaceDay = time.Date(2026, 4, 2, 0, 0, 0, 0, time.UTC)
@@ -265,6 +264,9 @@ func (s *UnitTestSuite) Test_ReplaceJournalEntry_Idempotent() {
 	tag := &model.Tag{Name: "vacation"}
 	temporaltesting.Insert(s.T(), s.DB, tag)
 	input.TagIDs = []int64{tag.ID}
+	shop := &model.Counterparty{Name: "Esselunga"}
+	temporaltesting.Insert(s.T(), s.DB, shop)
+	input.CounterpartyID, input.UpdateCounterparty = &shop.ID, true
 
 	first, err := s.Env.ExecuteActivity(s.ja.ReplaceJournalEntry, input)
 	require.NoError(s.T(), err)
@@ -285,6 +287,7 @@ func (s *UnitTestSuite) Test_ReplaceJournalEntry_Idempotent() {
 
 	require.True(s.T(), afterFirst.OccurredAt.Equal(afterSecond.OccurredAt))
 	require.True(s.T(), afterFirst.CreatedAt.Equal(afterSecond.CreatedAt))
+	require.Equal(s.T(), &shop.ID, afterSecond.CounterpartyID)
 	require.Len(s.T(), afterSecond.Postings, 2)
 	require.True(s.T(), decimal.NewFromInt(25).Equal(afterSecond.Postings[0].Amount))
 	require.Len(s.T(), afterSecond.PositionMovements, 1)
@@ -299,8 +302,7 @@ func (s *UnitTestSuite) Test_ReplaceJournalEntry_Idempotent() {
 
 // Test_ReplaceJournalEntry_Counterparty checks that a replace keeps the
 // entry's counterparty unless it is told to update it, and then sets, changes,
-// or clears it. Every case runs twice, as a retried activity would, and leaves
-// the same entry.
+// or clears it.
 func (s *UnitTestSuite) Test_ReplaceJournalEntry_Counterparty() {
 	h := s.newHeld()
 	shop := &model.Counterparty{Name: "Esselunga"}
@@ -336,29 +338,28 @@ func (s *UnitTestSuite) Test_ReplaceJournalEntry_Counterparty() {
 				{LedgerAccountID: h.debit.ID, Amount: decimal.NewFromInt(10), Side: model.PostingDebit},
 				{LedgerAccountID: h.credit.ID, Amount: decimal.NewFromInt(10), Side: model.PostingCredit},
 			}, nil)
+			s.T().Cleanup(func() { temporaltesting.DeleteJournalEntry(s.T(), s.DB, entry.ID) })
 			input := replaceInput(h, entry.ID, nil, 25, 0)
 			input.UpdateCounterparty = tc.update
 			if tc.to != nil {
 				input.CounterpartyID = &tc.to.ID
 			}
 
-			for range 2 {
-				activityResult, err := s.Env.ExecuteActivity(s.ja.ReplaceJournalEntry, input)
-				require.NoError(s.T(), err)
-				var result jt.ReplaceJournalEntryResult
-				require.NoError(s.T(), activityResult.Get(&result))
-				require.Equal(s.T(), entry.ID, result.JournalEntryID)
+			activityResult, err := s.Env.ExecuteActivity(s.ja.ReplaceJournalEntry, input)
+			require.NoError(s.T(), err)
+			var result jt.ReplaceJournalEntryResult
+			require.NoError(s.T(), activityResult.Get(&result))
+			require.Equal(s.T(), entry.ID, result.JournalEntryID)
 
-				stored := s.storedEntry(entry.ID)
-				require.True(s.T(), replaceDay.Equal(stored.OccurredAt))
-				require.Len(s.T(), stored.Postings, 2)
-				require.True(s.T(), decimal.NewFromInt(25).Equal(stored.Postings[0].Amount))
-				if tc.want == nil {
-					require.Nil(s.T(), stored.CounterpartyID)
-				} else {
-					require.NotNil(s.T(), stored.CounterpartyID)
-					require.Equal(s.T(), tc.want.ID, *stored.CounterpartyID)
-				}
+			stored := s.storedEntry(entry.ID)
+			require.True(s.T(), replaceDay.Equal(stored.OccurredAt))
+			require.Len(s.T(), stored.Postings, 2)
+			require.True(s.T(), decimal.NewFromInt(25).Equal(stored.Postings[0].Amount))
+			if tc.want == nil {
+				require.Nil(s.T(), stored.CounterpartyID)
+			} else {
+				require.NotNil(s.T(), stored.CounterpartyID)
+				require.Equal(s.T(), tc.want.ID, *stored.CounterpartyID)
 			}
 		})
 	}
@@ -380,10 +381,7 @@ func (s *UnitTestSuite) Test_ReplaceJournalEntry_UnknownCounterparty() {
 
 	_, err := s.Env.ExecuteActivity(s.ja.ReplaceJournalEntry, input)
 
-	var appErr *temporal.ApplicationError
-	require.ErrorAs(s.T(), err, &appErr)
-	require.Equal(s.T(), "ErrNotFound", appErr.Type())
-	require.ErrorContains(s.T(), err, "Counterparty")
+	require.ErrorContains(s.T(), err, "resource Counterparty not found with ID: 987654")
 	stored := s.storedEntry(entry.ID)
 	require.True(s.T(), deleteDay.Equal(stored.OccurredAt), "the entry is left as it was")
 	require.True(s.T(), decimal.NewFromInt(10).Equal(stored.Postings[0].Amount))

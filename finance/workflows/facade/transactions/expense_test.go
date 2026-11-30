@@ -34,8 +34,7 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense() {
 		account     *model.LedgerAccount
 		description string
 		tags        []int64
-		// counterparty is the one the transaction names, nil for none; every
-		// case without one clears it on an update.
+		// counterparty is the one the transaction names, nil for none.
 		counterparty *model.Counterparty
 	}{
 		{name: "paid by card, with a note and a tag", balance: cardBalance, category: groceries, account: expenses, description: "Esselunga", tags: []int64{5}},
