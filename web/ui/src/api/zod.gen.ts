@@ -302,6 +302,7 @@ export const zMovement = z.object({
         'vest',
         'split',
         'transfer',
+        'transfer_in',
         'adjustment'
     ]),
     occurredAt: z.iso.datetime(),
@@ -512,6 +513,12 @@ export const zRecordedTransaction = z.object({
     journalEntryId: z.int()
 });
 
+export const zRecordedTransferIn = z.object({
+    journalEntryId: z.int().optional(),
+    positionMovementId: z.int(),
+    warnings: z.array(zNegativeHolding).optional()
+});
+
 export const zSellForm = z.object({
     amount: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
     assetId: z.int().gte(1),
@@ -635,6 +642,19 @@ export const zTransferForm = z.object({
     tagIds: z.array(z.int()).optional(),
     toAmount: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/).optional(),
     toLedgerAccountId: z.int().gte(1)
+});
+
+export const zTransferInForm = z.object({
+    amount: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/).optional(),
+    assetId: z.int().gte(1),
+    currencyCode: z.string().optional(),
+    description: z.string().optional(),
+    financialAccountId: z.int().gte(1),
+    idempotencyKey: z.string().min(1),
+    occurredAt: z.iso.datetime(),
+    source: z.enum(['opening', 'contribution']).optional(),
+    tagIds: z.array(z.int()).optional(),
+    units: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/)
 });
 
 export const zUpdatedTransaction = z.object({
@@ -1000,6 +1020,7 @@ export const zListHoldingMovementsQuery = z.object({
         'vest',
         'split',
         'transfer',
+        'transfer_in',
         'adjustment'
     ])).optional(),
     from: z.iso.datetime().optional(),
@@ -1053,6 +1074,13 @@ export const zSellAssetBody = zSellForm;
  * OK
  */
 export const zSellAssetResponse = zRecordedTrade;
+
+export const zTransferInAssetBody = zTransferInForm;
+
+/**
+ * OK
+ */
+export const zTransferInAssetResponse = zRecordedTransferIn;
 
 export const zVestAssetBody = zVestForm;
 
