@@ -12,10 +12,13 @@ export function localDay(instant: string): string {
 
 // formValuesOf is an entry's transaction as the form shows it: an expense's
 // first line is its category and the others its splits, and a transfer's
-// charges are its splits.
-export function formValuesOf(transaction: EntryTransaction): RecordTransactionFormValues | undefined {
+// charges are its splits. counterparty is the entry's counterparty's name,
+// which the transaction does not carry. A transfer holds it too, unshown and
+// unsent, so correcting one to an expense or an income starts from it.
+export function formValuesOf(transaction: EntryTransaction, counterparty?: string): RecordTransactionFormValues | undefined {
   const common = (t: Expense | Income | Transfer) => ({
     amount: t.amount,
+    counterparty: counterparty ?? "",
     toAmount: "",
     occurredOn: localDay(t.occurredAt),
     description: t.description ?? "",
@@ -69,6 +72,9 @@ export type TransactionCorrection =
 // correctionOf is values as the endpoints that correct an entry take them.
 // The entry keeps the instant it occurred at unless its day is changed, which
 // moves it to the start of the new day, as recording on a day does.
+//
+// An expense or an income replaces the entry's counterparty with the form's,
+// an empty one clearing it. A transfer carries none and keeps the entry's.
 export function correctionOf(values: RecordTransactionFormValues, crossing: boolean, occurredAt: string): TransactionCorrection {
   const sameDay = values.occurredOn === "" || values.occurredOn === localDay(occurredAt)
   const kept = new Date(occurredAt)

@@ -159,6 +159,10 @@ export type Balance = {
     kind: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
     ledgerAccountId: number;
     ledgerAccountName: string;
+    /**
+     * the balance's opening entry; only GET /api/ledger-accounts/{id}/balance returns it, and not when there is none
+     */
+    openingBalance?: OpeningBalance;
 };
 
 export type BalanceForm = {
@@ -484,6 +488,10 @@ export type Expense = {
      */
     categoryId?: number;
     /**
+     * who was paid, such as the shop, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's
+     */
+    counterparty?: string;
+    /**
      * a note on the entry
      */
     description?: string;
@@ -514,6 +522,10 @@ export type ExpenseForm = {
      * the expense category it is spent on; omitted when lines are given
      */
     categoryId?: number;
+    /**
+     * who was paid, such as the shop, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's
+     */
+    counterparty?: string;
     /**
      * a note on the entry
      */
@@ -595,6 +607,10 @@ export type Income = {
      */
     categoryId: number;
     /**
+     * who paid, such as the employer, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's
+     */
+    counterparty?: string;
+    /**
      * a note on the entry
      */
     description?: string;
@@ -621,6 +637,10 @@ export type IncomeForm = {
      * the income category it is earned on
      */
     categoryId: number;
+    /**
+     * who paid, such as the employer, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's
+     */
+    counterparty?: string;
     /**
      * a note on the entry
      */
@@ -749,6 +769,26 @@ export type OpenedAccount = {
     outcome: 'opened' | 'institution_not_found';
 };
 
+export type OpeningBalance = {
+    /**
+     * the money held, or owed for a liability; negative for the other way round
+     */
+    amount: string;
+    at: string;
+    journalEntryId: number;
+};
+
+export type OpeningBalanceForm = {
+    /**
+     * the money held, or owed for a liability; zero removes the opening balance
+     */
+    amount: string;
+    /**
+     * the instant it holds at, before every other posting on the balance; now if omitted
+     */
+    at?: string;
+};
+
 export type OpeningCurrency = {
     /**
      * ISO 4217 code, such as EUR
@@ -873,6 +913,13 @@ export type SellForm = {
      * the units sold, greater than zero
      */
     units: string;
+};
+
+export type SetOpeningBalance = {
+    /**
+     * none once the opening balance is removed
+     */
+    journalEntryId?: number;
 };
 
 export type SplitForm = {
@@ -2879,6 +2926,45 @@ export type PreviewLedgerAccountDeletionResponses = {
 };
 
 export type PreviewLedgerAccountDeletionResponse = PreviewLedgerAccountDeletionResponses[keyof PreviewLedgerAccountDeletionResponses];
+
+export type SetOpeningBalanceData = {
+    body: OpeningBalanceForm;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/ledger-accounts/{id}/opening-balance';
+};
+
+export type SetOpeningBalanceErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type SetOpeningBalanceError = SetOpeningBalanceErrors[keyof SetOpeningBalanceErrors];
+
+export type SetOpeningBalanceResponses = {
+    /**
+     * OK
+     */
+    200: SetOpeningBalance;
+};
+
+export type SetOpeningBalanceResponse = SetOpeningBalanceResponses[keyof SetOpeningBalanceResponses];
 
 export type RenameLedgerAccountData = {
     body: AccountName;

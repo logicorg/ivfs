@@ -17,19 +17,23 @@ type UpdateIncomeInput struct {
 	BalanceLedgerAccountID int64 `json:"balanceLedgerAccountId" cue:">0" jsonschema:"the balance paid into, an asset or liability of a financial account"`
 	CategoryID             int64 `json:"categoryId" cue:">0" jsonschema:"the income category it comes from"`
 	// Amount is compared as a string, as a decimal is encoded as one.
-	Amount      decimal.Decimal `json:"amount" cue:"!=\"0\" & !~\"^-\"" jsonschema:"the amount received, positive"`
-	OccurredAt  time.Time       `json:"occurredAt" jsonschema:"the instant it arrived, such as 2026-10-03T10:00:00Z"`
-	Description string          `json:"description,omitempty" jsonschema:"a note, such as the payer's name"`
-	TagIDs      []int64         `json:"tagIds,omitempty" jsonschema:"the tags of the entry, each taken once"`
+	Amount       decimal.Decimal `json:"amount" cue:"!=\"0\" & !~\"^-\"" jsonschema:"the amount received, positive"`
+	OccurredAt   time.Time       `json:"occurredAt" jsonschema:"the instant it arrived, such as 2026-10-03T10:00:00Z"`
+	Description  string          `json:"description,omitempty" jsonschema:"a note, such as the payer's name"`
+	TagIDs       []int64         `json:"tagIds,omitempty" jsonschema:"the tags of the entry, each taken once"`
+	Counterparty string          `json:"counterparty,omitempty" jsonschema:"who paid, such as the employer, by name; created when no counterparty has it yet; omitted clears it"`
 }
 
-// Validate checks the input against its CUE constraints, its date, and its
-// tag ids.
+// Validate checks the input against its CUE constraints, its date, its tag
+// ids, and its counterparty.
 func (i *UpdateIncomeInput) Validate() error {
 	if err := cuego.Validate(i); err != nil {
 		return errs.ValidationError{Err: err}
 	}
 	if err := validateOccurredAt(i.OccurredAt); err != nil {
+		return err
+	}
+	if err := validateCounterparty(i.Counterparty); err != nil {
 		return err
 	}
 	return jt.ValidateTagIDs(i.TagIDs)
@@ -41,6 +45,6 @@ func (i *UpdateIncomeInput) Income() RecordIncomeInput {
 	return RecordIncomeInput{
 		BalanceLedgerAccountID: i.BalanceLedgerAccountID, CategoryID: i.CategoryID,
 		Amount: i.Amount, OccurredAt: i.OccurredAt, Description: i.Description,
-		TagIDs: i.TagIDs,
+		TagIDs: i.TagIDs, Counterparty: i.Counterparty,
 	}
 }
