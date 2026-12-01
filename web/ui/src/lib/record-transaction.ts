@@ -18,7 +18,8 @@ export type TransactionType = (typeof transactionTypes)[number]
 // income, and a balance to another for a transfer. splits are parts of the
 // amount booked on expense categories of their own, the other lines of an
 // expense or the charges of a transfer, and toId gets the rest, so they take
-// less than the amount. The comparison waits for every amount to be a number;
+// less than the amount. counterparty is who an expense paid or an income came
+// from, by name, empty for none; a transfer ignores it. The comparison waits for every amount to be a number;
 // their own checks report them otherwise.
 export const recordTransactionForm = z
   .object({
@@ -29,6 +30,7 @@ export const recordTransactionForm = z
     toAmount: amountText,
     occurredOn: z.string(),
     description: z.string().trim(),
+    counterparty: z.string().trim(),
     tagIds: tagIdsField,
     splits: z.array(z.object({ categoryId: z.string().min(1, "Choose one"), amount: positiveText("4.50") })),
   })
@@ -150,7 +152,9 @@ export type TransactionRequest =
 // start of the chosen day, in the browser's time zone, or at now when no day
 // is chosen. The amount that arrives is sent only between currencies. An
 // expense with splits is sent as lines, its category's first with the rest of
-// the amount; a transfer's splits are its charges; an income takes none.
+// the amount; a transfer's splits are its charges; an income takes none. The
+// counterparty is sent by name, which the gateway creates when it is new, and
+// left out when there is none or the transaction is a transfer.
 export function newTransaction(
   values: RecordTransactionFormValues,
   idempotencyKey: string,
@@ -166,18 +170,24 @@ export function newTransaction(
   }
   const from = Number(values.fromId)
   const to = Number(values.toId)
+  const counterparty = values.counterparty || undefined
   switch (values.type) {
     case "expense":
       if (values.splits.length > 0) {
         const rest = addDecimals(values.amount, negate(splitsTotal(values.splits)))
         return {
           type: "expense",
-          body: { ...common, balanceLedgerAccountId: from, lines: [{ categoryId: to, amount: rest }, ...splitForms(values.splits)] },
+          body: {
+            ...common,
+            counterparty,
+            balanceLedgerAccountId: from,
+            lines: [{ categoryId: to, amount: rest }, ...splitForms(values.splits)],
+          },
         }
       }
-      return { type: "expense", body: { ...common, balanceLedgerAccountId: from, categoryId: to } }
+      return { type: "expense", body: { ...common, counterparty, balanceLedgerAccountId: from, categoryId: to } }
     case "income":
-      return { type: "income", body: { ...common, balanceLedgerAccountId: to, categoryId: from } }
+      return { type: "income", body: { ...common, counterparty, balanceLedgerAccountId: to, categoryId: from } }
     case "transfer":
       return {
         type: "transfer",

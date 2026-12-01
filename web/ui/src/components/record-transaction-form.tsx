@@ -15,6 +15,7 @@ import {
   updateIncomeMutation,
   updateTransferMutation,
 } from "@/api/@tanstack/react-query.gen"
+import { CounterpartyField } from "@/components/counterparty-field"
 import { ProblemMessages, SelectField, TextField, type SelectOption } from "@/components/form-fields"
 import { TagsField } from "@/components/tag-picker"
 import { Button } from "@/components/ui/button"
@@ -44,9 +45,9 @@ type RecordTransactionFormProps = {
   // chooses it when it is omitted.
   type?: TransactionType
   // correcting is the entry the form corrects, with the instant it occurred
-  // at, its counterparty's name, and its values as the form shows them; the
-  // form records a new transaction without it.
-  correcting?: { entryId: number; occurredAt: string; counterparty?: string; values: RecordTransactionFormValues }
+  // at and its values as the form shows them; the form records a new
+  // transaction without it.
+  correcting?: { entryId: number; occurredAt: string; values: RecordTransactionFormValues }
   // onRecorded is given the holdings a correction left negative, none when
   // recording.
   onRecorded: (warnings: NegativeHolding[]) => void
@@ -80,6 +81,7 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
       toAmount: "",
       occurredOn: "",
       description: "",
+      counterparty: "",
       tagIds: [],
       splits: [],
     },
@@ -87,8 +89,10 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
   const splits = useFieldArray({ control: form.control, name: "splits" })
 
   const onSuccess = (result: RecordedTransaction | UpdatedTransaction) => {
-    // A correction also takes the movements of an entry that was a trade.
+    // A correction also takes the movements of an entry that was a trade, and
+    // a transaction may have created its counterparty.
     for (const _id of [
+      "listCounterparties",
       "getAccountBalances",
       "getLedgerAccountBalance",
       "listJournalEntries",
@@ -129,7 +133,7 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
     }
     if (correcting) {
       const path = { id: correcting.entryId }
-      const correction = correctionOf(submitted, crossing, correcting.occurredAt, correcting.counterparty)
+      const correction = correctionOf(submitted, crossing, correcting.occurredAt)
       switch (correction.type) {
         case "expense":
           return updateExpense.mutate({ path, body: correction.body })
@@ -296,6 +300,16 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
           error={form.formState.errors.description}
           {...form.register("description")}
         />
+        {values.type !== "transfer" && (
+          <CounterpartyField
+            label={values.type === "expense" ? "Paid to" : "Paid by"}
+            placeholder={values.type === "expense" ? "Esselunga" : "ACME"}
+            value={values.counterparty}
+            clearing={correcting !== undefined}
+            error={form.formState.errors.counterparty}
+            {...form.register("counterparty")}
+          />
+        )}
         <Controller
           control={form.control}
           name="tagIds"
