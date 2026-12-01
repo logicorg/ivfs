@@ -264,6 +264,9 @@ func (s *UnitTestSuite) Test_ReplaceJournalEntry_Idempotent() {
 	tag := &model.Tag{Name: "vacation"}
 	temporaltesting.Insert(s.T(), s.DB, tag)
 	input.TagIDs = []int64{tag.ID}
+	shop := &model.Counterparty{Name: "Esselunga"}
+	temporaltesting.Insert(s.T(), s.DB, shop)
+	input.CounterpartyID, input.UpdateCounterparty = &shop.ID, true
 
 	first, err := s.Env.ExecuteActivity(s.ja.ReplaceJournalEntry, input)
 	require.NoError(s.T(), err)
@@ -284,6 +287,7 @@ func (s *UnitTestSuite) Test_ReplaceJournalEntry_Idempotent() {
 
 	require.True(s.T(), afterFirst.OccurredAt.Equal(afterSecond.OccurredAt))
 	require.True(s.T(), afterFirst.CreatedAt.Equal(afterSecond.CreatedAt))
+	require.Equal(s.T(), &shop.ID, afterSecond.CounterpartyID)
 	require.Len(s.T(), afterSecond.Postings, 2)
 	require.True(s.T(), decimal.NewFromInt(25).Equal(afterSecond.Postings[0].Amount))
 	require.Len(s.T(), afterSecond.PositionMovements, 1)
@@ -294,4 +298,92 @@ func (s *UnitTestSuite) Test_ReplaceJournalEntry_Idempotent() {
 	require.Equal(s.T(), 2, s.Count[model.PositionMovement]())
 	require.Equal(s.T(), 1, s.CountWhere[model.JournalEntryTag]("journal_entry_id = ? AND tag_id = ?", purchase.entry.ID, tag.ID))
 	require.Equal(s.T(), 1, s.Count[model.JournalEntryTag]())
+}
+
+// Test_ReplaceJournalEntry_Counterparty checks that a replace keeps the
+// entry's counterparty unless it is told to update it, and then sets, changes,
+// or clears it.
+func (s *UnitTestSuite) Test_ReplaceJournalEntry_Counterparty() {
+	h := s.newHeld()
+	shop := &model.Counterparty{Name: "Esselunga"}
+	employer := &model.Counterparty{Name: "ACME"}
+	temporaltesting.Insert(s.T(), s.DB, shop)
+	temporaltesting.Insert(s.T(), s.DB, employer)
+
+	tests := []struct {
+		name string
+		// had is the counterparty the entry was recorded with, nil for none.
+		had *model.Counterparty
+		// update and to are the input's UpdateCounterparty and CounterpartyID.
+		update bool
+		to     *model.Counterparty
+		// want is the counterparty the entry has afterwards, nil for none.
+		want *model.Counterparty
+	}{
+		{name: "kept when not updated", had: shop, want: shop},
+		{name: "none kept when not updated"},
+		{name: "set", update: true, to: shop, want: shop},
+		{name: "changed", had: shop, update: true, to: employer, want: employer},
+		{name: "cleared", had: shop, update: true},
+		{name: "the same one again", had: shop, update: true, to: shop, want: shop},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			entry := &model.JournalEntry{OccurredAt: deleteDay}
+			if tc.had != nil {
+				entry.CounterpartyID = &tc.had.ID
+			}
+			temporaltesting.InsertPostedJournalEntryWithMovements(s.T(), s.DB, entry, []model.Posting{
+				{LedgerAccountID: h.debit.ID, Amount: decimal.NewFromInt(10), Side: model.PostingDebit},
+				{LedgerAccountID: h.credit.ID, Amount: decimal.NewFromInt(10), Side: model.PostingCredit},
+			}, nil)
+			s.T().Cleanup(func() { temporaltesting.DeleteJournalEntry(s.T(), s.DB, entry.ID) })
+			input := replaceInput(h, entry.ID, nil, 25, 0)
+			input.UpdateCounterparty = tc.update
+			if tc.to != nil {
+				input.CounterpartyID = &tc.to.ID
+			}
+
+			activityResult, err := s.Env.ExecuteActivity(s.ja.ReplaceJournalEntry, input)
+			require.NoError(s.T(), err)
+			var result jt.ReplaceJournalEntryResult
+			require.NoError(s.T(), activityResult.Get(&result))
+			require.Equal(s.T(), entry.ID, result.JournalEntryID)
+
+			stored := s.storedEntry(entry.ID)
+			require.True(s.T(), replaceDay.Equal(stored.OccurredAt))
+			require.Len(s.T(), stored.Postings, 2)
+			require.True(s.T(), decimal.NewFromInt(25).Equal(stored.Postings[0].Amount))
+			if tc.want == nil {
+				require.Nil(s.T(), stored.CounterpartyID)
+			} else {
+				require.NotNil(s.T(), stored.CounterpartyID)
+				require.Equal(s.T(), tc.want.ID, *stored.CounterpartyID)
+			}
+		})
+	}
+}
+
+// Test_ReplaceJournalEntry_UnknownCounterparty checks that a counterparty that
+// does not exist fails the replace and leaves the entry as it was.
+func (s *UnitTestSuite) Test_ReplaceJournalEntry_UnknownCounterparty() {
+	h := s.newHeld()
+	shop := &model.Counterparty{Name: "Esselunga"}
+	temporaltesting.Insert(s.T(), s.DB, shop)
+	entry := &model.JournalEntry{OccurredAt: deleteDay, CounterpartyID: &shop.ID}
+	temporaltesting.InsertPostedJournalEntryWithMovements(s.T(), s.DB, entry, []model.Posting{
+		{LedgerAccountID: h.debit.ID, Amount: decimal.NewFromInt(10), Side: model.PostingDebit},
+		{LedgerAccountID: h.credit.ID, Amount: decimal.NewFromInt(10), Side: model.PostingCredit},
+	}, nil)
+	input := replaceInput(h, entry.ID, nil, 25, 0)
+	input.CounterpartyID, input.UpdateCounterparty = ptr.Int64(987654), true
+
+	_, err := s.Env.ExecuteActivity(s.ja.ReplaceJournalEntry, input)
+
+	require.ErrorContains(s.T(), err, "resource Counterparty not found with ID: 987654")
+	stored := s.storedEntry(entry.ID)
+	require.True(s.T(), deleteDay.Equal(stored.OccurredAt), "the entry is left as it was")
+	require.True(s.T(), decimal.NewFromInt(10).Equal(stored.Postings[0].Amount))
+	require.Equal(s.T(), shop.ID, *stored.CounterpartyID)
 }

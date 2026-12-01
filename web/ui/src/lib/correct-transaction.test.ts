@@ -17,6 +17,7 @@ const groceries: RecordTransactionFormValues = {
   toAmount: "",
   occurredOn: "2026-10-03",
   description: "",
+  counterparty: "",
   tagIds: [],
   splits: [],
 }
@@ -36,7 +37,12 @@ describe("localDay", () => {
 })
 
 describe("formValuesOf", () => {
-  const cases: { name: string; transaction: EntryTransaction; want: RecordTransactionFormValues | undefined }[] = [
+  const cases: {
+    name: string
+    transaction: EntryTransaction
+    counterparty?: string
+    want: RecordTransactionFormValues | undefined
+  }[] = [
     {
       name: "an expense",
       transaction: { expense: { balanceLedgerAccountId: 100, categoryId: 200, amount: "12.50", occurredAt: morning } },
@@ -85,12 +91,30 @@ describe("formValuesOf", () => {
         splits: [{ categoryId: "220", amount: "1.50" }],
       },
     },
+    {
+      name: "an expense with a counterparty",
+      transaction: { expense: { balanceLedgerAccountId: 100, categoryId: 200, amount: "12.50", occurredAt: morning } },
+      counterparty: "Esselunga",
+      want: { ...groceries, counterparty: "Esselunga" },
+    },
+    {
+      name: "an income with a counterparty",
+      transaction: { income: { balanceLedgerAccountId: 100, categoryId: 210, amount: "2500", occurredAt: morning } },
+      counterparty: "ACME",
+      want: { ...groceries, type: "income", fromId: "210", toId: "100", amount: "2500", counterparty: "ACME" },
+    },
+    {
+      name: "a transfer holds its counterparty, should it become an expense",
+      transaction: { transfer: { fromLedgerAccountId: 100, toLedgerAccountId: 103, amount: "12.50", occurredAt: morning } },
+      counterparty: "Esselunga",
+      want: { ...groceries, type: "transfer", toId: "103", counterparty: "Esselunga" },
+    },
     { name: "no transaction", transaction: {}, want: undefined },
   ]
 
-  for (const { name, transaction, want } of cases) {
+  for (const { name, transaction, counterparty, want } of cases) {
     it(name, () => {
-      expect(formValuesOf(transaction)).toEqual(want)
+      expect(formValuesOf(transaction, counterparty)).toEqual(want)
     })
   }
 })
@@ -100,7 +124,12 @@ describe("correctionOf", () => {
     type: "expense",
     body: { balanceLedgerAccountId: 100, categoryId: 200, amount: "12.50", occurredAt, ...extra },
   })
-  const cases: { name: string; values: RecordTransactionFormValues; crossing: boolean; want: TransactionCorrection }[] = [
+  const cases: {
+    name: string
+    values: RecordTransactionFormValues
+    crossing: boolean
+    want: TransactionCorrection
+  }[] = [
     { name: "the same day keeps the instant", values: groceries, crossing: false, want: expense(morning) },
     { name: "no day keeps the instant", values: { ...groceries, occurredOn: "" }, crossing: false, want: expense(morning) },
     {
@@ -124,6 +153,36 @@ describe("correctionOf", () => {
             { categoryId: 201, amount: "4.50" },
           ],
         },
+      },
+    },
+    {
+      name: "an expense sets its counterparty",
+      values: { ...groceries, counterparty: "Esselunga" },
+      crossing: false,
+      want: expense(morning, { counterparty: "Esselunga" }),
+    },
+    {
+      name: "an expense without a counterparty clears it",
+      values: { ...groceries, counterparty: "" },
+      crossing: false,
+      want: expense(morning),
+    },
+    {
+      name: "an income sets its counterparty",
+      values: { ...groceries, type: "income", fromId: "210", toId: "100", counterparty: "ACME" },
+      crossing: false,
+      want: {
+        type: "income",
+        body: { balanceLedgerAccountId: 100, categoryId: 210, amount: "12.50", occurredAt: morning, counterparty: "ACME" },
+      },
+    },
+    {
+      name: "a transfer sends no counterparty",
+      values: { ...groceries, type: "transfer", toId: "102", counterparty: "Esselunga" },
+      crossing: false,
+      want: {
+        type: "transfer",
+        body: { fromLedgerAccountId: 100, toLedgerAccountId: 102, amount: "12.50", occurredAt: morning },
       },
     },
     {

@@ -4,7 +4,8 @@
 - Date: 2026-10-03
 - Depends on: [ADR 0001](0001-double-entry-ledger.md), [ADR 0003](0003-categories-and-tags.md), [ADR 0006](0006-intent-level-account-setup.md), and [ADR 0007](0007-web-ui-and-http-gateway.md)
 - Amended by: [ADR 0019](0019-currency-neutral-categories.md) (a transaction names its
-  category by `categoryId`, with no currency check)
+  category by `categoryId`, with no currency check), and #86 (an expense or an
+  income names its counterparty)
 
 ## Context
 
@@ -131,13 +132,39 @@ accounts if it crosses currencies. A stored type could
 contradict the postings, and entries posted by other workflows, such as
 opening balances and trades, would have none.
 
+### Counterparty
+
+Amended by #86. An expense and an income may name their counterparty, who was
+paid or who paid, by name. The workflow retrieves the counterparty with that
+name, ignoring case and surrounding spaces, or creates it, through
+`CreateCounterparty` (ADR 0005), and posts the entry with its id. So the UI
+sends one request whether or not the counterparty exists yet, and the rule
+that matches names lives in one place. A name of only spaces is refused with
+`ErrInvalidParameter`; an omitted one is none.
+
+The counterparty is retrieved or created after the balance and the categories
+are checked, so a refused transaction creates none. One whose posting then
+fails leaves its counterparty, which the next attempt retrieves.
+
+The counterparty is part of the input like any other field: a repeated
+idempotency key returns the entry first posted with it, counterparty included,
+and is not reconciled. The counterparty is still retrieved or created before
+the post, so a retry with a new name creates a counterparty the returned entry
+does not use. Looking the key up first would avoid that, at the cost of a
+lookup on every record; an unused counterparty is harmless and can be deleted.
+
+A transfer names none, as it moves money between the person's own balances.
+
 ### Exposure
 
 The web gateway exposes the three workflows as `POST /api/transactions/expenses`,
 `/api/transactions/incomes`, and `/api/transactions/transfers`, and the UI has
 one form whose type chooses which accounts each picker offers. The UI builds
 its pickers from the endpoints it already has: the balances of each open
-financial account, and the open categories. MCP's quick capture of a single
+financial account, and the open categories. An expense or an income names
+its counterparty in a text field that suggests the existing ones from
+`GET /api/counterparties`; a name none of them has is sent as is and created
+by the record, so the form needs no separate step. MCP's quick capture of a single
 movement (ADR 0007) uses the same workflows when it is built.
 
 There is no endpoint that posts arbitrary postings. One is added when a screen
@@ -154,8 +181,6 @@ these three:
   postings;
 - **Refunds**, money back on an expense category, which swap an expense's
   sides;
-- **The payee**, which `Counterparty` could hold once there is a way to choose
-  or create one;
 - **Tags** (ADR 0003);
 - **Trades and vests**, which have their own workflows (ADR 0004).
 
@@ -230,5 +255,5 @@ nothing.
 - The rules about which accounts a transaction may use live in one place and
   are tested as workflow tests with mocked child workflows.
 - A screen that lists transactions derives their type from their postings.
-- Exchanges, splits, refunds, and payees each need a later decision, and may
-  extend these workflows' inputs.
+- Exchanges, splits, and refunds each need a later decision, and may extend
+  these workflows' inputs.
