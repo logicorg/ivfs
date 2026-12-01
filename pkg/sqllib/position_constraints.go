@@ -22,9 +22,10 @@ func ensurePositionConstraints(ctx context.Context, db *bun.DB) error {
 		// Only the kinds with a monetary effect have a journal entry. A transfer
 		// in has one only when its cost is known, so it may go either way.
 		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_entry_kind_check_v2 CHECK (kind = 'transfer_in' OR (kind IN ('trade', 'vest')) = (journal_entry_id IS NOT NULL))`,
-		// A transfer in only adds units, and one with an entry has the cost the
-		// entry books as its basis.
-		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_transfer_in_check CHECK (kind <> 'transfer_in' OR (units_delta > 0 AND (journal_entry_id IS NULL OR cost_basis_amount IS NOT NULL)))`,
+		// A transfer in only adds units. Its basis is the cost its entry books, so
+		// one has a basis exactly when it has an entry: a cost known only to the
+		// subledger would leave "Investments" short of what the holdings cost.
+		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_transfer_in_check CHECK (kind <> 'transfer_in' OR (units_delta > 0 AND (journal_entry_id IS NULL) = (cost_basis_amount IS NULL)))`,
 		// A movement without an entry is identified by its own key and line.
 		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_key_line_check CHECK ((idempotency_key IS NULL) = (line_number IS NULL))`,
 		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_entryless_key_check CHECK (journal_entry_id IS NOT NULL OR idempotency_key IS NOT NULL)`,

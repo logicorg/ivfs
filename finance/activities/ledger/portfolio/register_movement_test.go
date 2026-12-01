@@ -179,6 +179,15 @@ func (s *UnitTestSuite) Test_RegisterPositionMovement() {
 			input:     func(asset *model.Asset) pft.RegisterPositionMovementInput { return s.adjustment("adjust-1", asset, -3) },
 			wantFirst: 7,
 		},
+		"a transfer in without a basis": {
+			held: 10,
+			input: func(asset *model.Asset) pft.RegisterPositionMovementInput {
+				input := s.adjustment("transfer-in-1", asset, 5)
+				input.Kind, input.Description = model.PositionMovementTransferIn, nil
+				return input
+			},
+			wantFirst: 15,
+		},
 	}
 
 	for name, tc := range tests {
