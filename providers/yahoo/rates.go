@@ -7,6 +7,7 @@ import (
 	"time"
 
 	ierrors "github.com/logicorg/ivfs/internal/pkg/errors"
+	"github.com/logicorg/ivfs/pkg/assetvalue/provider"
 	"github.com/shopspring/decimal"
 )
 
@@ -31,42 +32,42 @@ func (s *server) rates(w http.ResponseWriter, req *http.Request) {
 	base, quote := query.Get("base"), query.Get("quote")
 	for _, param := range []string{"base", "quote"} {
 		if code := query.Get(param); !currencyPattern.MatchString(code) {
-			writeError(w, ierrors.ErrInvalidParameter{Description: fmt.Sprintf(
+			provider.WriteError(w, ierrors.ErrInvalidParameter{Description: fmt.Sprintf(
 				"%s is %q, not an ISO 4217 code, such as EUR", param, code)})
 			return
 		}
 	}
 	if base == quote {
-		writeError(w, ierrors.ErrInvalidParameter{Description: fmt.Sprintf(
+		provider.WriteError(w, ierrors.ErrInvalidParameter{Description: fmt.Sprintf(
 			"the rate from %s to %s is 1; ask for two different currencies", base, quote)})
 		return
 	}
-	r, err := parseRange(query)
+	r, err := provider.ParseRange(query)
 	if err != nil {
-		writeError(w, err)
+		provider.WriteError(w, err)
 		return
 	}
 	sym := base + quote + "=X"
 	ch, series, err := s.series(req.Context(), sym, r)
 	if err != nil {
-		writeError(w, err)
+		provider.WriteError(w, err)
 		return
 	}
 	if ch.currency != quote {
-		writeError(w, fmt.Errorf("the Yahoo chart API prices %s in %s, not %s", sym, ch.currency, quote))
+		provider.WriteError(w, fmt.Errorf("the Yahoo chart API prices %s in %s, not %s", sym, ch.currency, quote))
 		return
 	}
 
 	rates := make([]dayRate, len(series))
 	for i, d := range series {
 		if !d.Row.close.IsPositive() {
-			writeError(w, fmt.Errorf("the Yahoo chart API answered a rate of %s for %s on %s, and the spec allows only one above zero",
+			provider.WriteError(w, fmt.Errorf("the Yahoo chart API answered a rate of %s for %s on %s, and the spec allows only one above zero",
 				d.Row.close, sym, d.Row.observedAt.Format(time.DateOnly)))
 			return
 		}
 		rates[i] = dayRate{Date: d.Date.Format(time.DateOnly), Rate: significant(d.Row.close), ObservedAt: d.Row.observedAt}
 	}
-	writeJSON(w, map[string]any{"rates": rates})
+	provider.WriteJSON(w, map[string]any{"rates": rates})
 }
 
 // significant returns rate, which is positive, to rateDigits significant

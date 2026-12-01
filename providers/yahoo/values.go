@@ -7,6 +7,7 @@ import (
 	"time"
 
 	ierrors "github.com/logicorg/ivfs/internal/pkg/errors"
+	"github.com/logicorg/ivfs/pkg/assetvalue/provider"
 )
 
 // maxValuePlaces is the most decimal places the spec allows a value.
@@ -29,23 +30,23 @@ type dayValue struct {
 // values serves GET /v1/values: Yahoo's closes of the asset's symbol.
 func (s *server) values(w http.ResponseWriter, req *http.Request) {
 	query := req.URL.Query()
-	r, err := parseRange(query)
+	r, err := provider.ParseRange(query)
 	if err != nil {
-		writeError(w, err)
+		provider.WriteError(w, err)
 		return
 	}
 	if query.Get("isin") == "" && query.Get("ticker") == "" {
-		writeError(w, ierrors.ErrMissingRequiredParameter{Parameters: []string{"isin or ticker"}})
+		provider.WriteError(w, ierrors.ErrMissingRequiredParameter{Parameters: []string{"isin or ticker"}})
 		return
 	}
 	sym, err := symbol(query.Get("ticker"), query.Get("exchange"), query.Get("kind"))
 	if err != nil {
-		writeError(w, err)
+		provider.WriteError(w, err)
 		return
 	}
 	ch, series, err := s.series(req.Context(), sym, r)
 	if err != nil {
-		writeError(w, err)
+		provider.WriteError(w, err)
 		return
 	}
 
@@ -54,7 +55,7 @@ func (s *server) values(w http.ResponseWriter, req *http.Request) {
 		currency, shift, places = major, -2, places+2
 	}
 	if !currencyPattern.MatchString(currency) {
-		writeError(w, fmt.Errorf("the Yahoo chart API prices %s in %q, which is not an ISO 4217 code", sym, ch.currency))
+		provider.WriteError(w, fmt.Errorf("the Yahoo chart API prices %s in %q, which is not an ISO 4217 code", sym, ch.currency))
 		return
 	}
 	places = min(max(places, 0), maxValuePlaces)
@@ -63,7 +64,7 @@ func (s *server) values(w http.ResponseWriter, req *http.Request) {
 	for i, d := range series {
 		value := d.Row.close.Shift(shift).Round(places)
 		if value.IsNegative() {
-			writeError(w, fmt.Errorf("the Yahoo chart API answered a close of %s for %s on %s, and the spec allows no negative value",
+			provider.WriteError(w, fmt.Errorf("the Yahoo chart API answered a close of %s for %s on %s, and the spec allows no negative value",
 				value, sym, d.Row.observedAt.Format(time.DateOnly)))
 			return
 		}
@@ -71,5 +72,5 @@ func (s *server) values(w http.ResponseWriter, req *http.Request) {
 			Date: d.Date.Format(time.DateOnly), Value: value.StringFixed(places), Currency: currency, ObservedAt: d.Row.observedAt,
 		}
 	}
-	writeJSON(w, map[string]any{"values": values})
+	provider.WriteJSON(w, map[string]any{"values": values})
 }

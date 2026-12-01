@@ -1,4 +1,4 @@
-package main
+package provider
 
 import (
 	"net/url"
@@ -46,7 +46,7 @@ func TestParseRange(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			query, err := url.ParseQuery(tt.query)
 			require.NoError(t, err)
-			got, err := parseRange(query)
+			got, err := ParseRange(query)
 			if tt.wantErr != nil {
 				require.Equal(t, tt.wantErr, err)
 				return
