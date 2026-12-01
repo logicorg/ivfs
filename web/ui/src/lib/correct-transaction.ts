@@ -12,10 +12,13 @@ export function localDay(instant: string): string {
 
 // formValuesOf is an entry's transaction as the form shows it: an expense's
 // first line is its category and the others its splits, and a transfer's
-// charges are its splits.
-export function formValuesOf(transaction: EntryTransaction): RecordTransactionFormValues | undefined {
+// charges are its splits. counterparty is the entry's counterparty's name,
+// which the transaction does not carry. A transfer holds it too, unshown and
+// unsent, so correcting one to an expense or an income starts from it.
+export function formValuesOf(transaction: EntryTransaction, counterparty?: string): RecordTransactionFormValues | undefined {
   const common = (t: Expense | Income | Transfer) => ({
     amount: t.amount,
+    counterparty: counterparty ?? "",
     toAmount: "",
     occurredOn: localDay(t.occurredAt),
     description: t.description ?? "",
@@ -70,21 +73,12 @@ export type TransactionCorrection =
 // The entry keeps the instant it occurred at unless its day is changed, which
 // moves it to the start of the new day, as recording on a day does.
 //
-// An expense or an income is sent with counterparty, the entry's own, since
-// their corrections replace it and the form has no field for it yet. A
-// transfer carries none and keeps the entry's.
-export function correctionOf(
-  values: RecordTransactionFormValues,
-  crossing: boolean,
-  occurredAt: string,
-  counterparty?: string,
-): TransactionCorrection {
+// An expense or an income replaces the entry's counterparty with the form's,
+// an empty one clearing it. A transfer carries none and keeps the entry's.
+export function correctionOf(values: RecordTransactionFormValues, crossing: boolean, occurredAt: string): TransactionCorrection {
   const sameDay = values.occurredOn === "" || values.occurredOn === localDay(occurredAt)
   const kept = new Date(occurredAt)
   const request = newTransaction({ ...values, occurredOn: sameDay ? "" : values.occurredOn }, "", crossing, kept)
   const { idempotencyKey: _key, ...body } = request.body
-  if (counterparty && request.type !== "transfer") {
-    return { type: request.type, body: { ...body, counterparty } } as TransactionCorrection
-  }
   return { type: request.type, body } as TransactionCorrection
 }

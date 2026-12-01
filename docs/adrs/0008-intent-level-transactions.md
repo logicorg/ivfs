@@ -161,7 +161,10 @@ The web gateway exposes the three workflows as `POST /api/transactions/expenses`
 `/api/transactions/incomes`, and `/api/transactions/transfers`, and the UI has
 one form whose type chooses which accounts each picker offers. The UI builds
 its pickers from the endpoints it already has: the balances of each open
-financial account, and the open categories. MCP's quick capture of a single
+financial account, and the open categories. An expense or an income names
+its counterparty in a text field that suggests the existing ones from
+`GET /api/counterparties`; a name none of them has is sent as is and created
+by the record, so the form needs no separate step. MCP's quick capture of a single
 movement (ADR 0007) uses the same workflows when it is built.
 
 There is no endpoint that posts arbitrary postings. One is added when a screen
