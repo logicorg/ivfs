@@ -56,6 +56,44 @@ func TestRegisterInvestmentTradeInput_Validate(t *testing.T) {
 			i.UnitsDelta = decimal.NewFromInt(-3)
 			i.CostBasisAmount, i.CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(-30)), ptr.Int64(1)
 		}},
+		"a trade by name": {mutate: func(i *RegisterInvestmentTradeInput) {
+			i.Kind = model.PositionMovementTrade
+		}},
+		"a transfer in": {mutate: func(i *RegisterInvestmentTradeInput) {
+			i.Kind = model.PositionMovementTransferIn
+			i.CostBasisAmount, i.CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(10)), ptr.Int64(1)
+		}},
+		"a transfer in without a cost basis": {failure: rule, mutate: func(i *RegisterInvestmentTradeInput) {
+			i.Kind = model.PositionMovementTransferIn
+		}},
+		"a transfer in that removes units": {failure: rule, mutate: func(i *RegisterInvestmentTradeInput) {
+			i.Kind = model.PositionMovementTransferIn
+			i.UnitsDelta = decimal.NewFromInt(-3)
+			i.CostBasisAmount, i.CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(-10)), ptr.Int64(1)
+		}},
+		"a transfer in at no cost": {mutate: func(i *RegisterInvestmentTradeInput) {
+			i.Kind = model.PositionMovementTransferIn
+			i.CostBasisAmount, i.CostBasisCurrencyID = ptr.NewPtr(decimal.Zero), ptr.Int64(1)
+		}},
+		"a transfer in of a negative cost": {failure: rule, mutate: func(i *RegisterInvestmentTradeInput) {
+			i.Kind = model.PositionMovementTransferIn
+			i.CostBasisAmount, i.CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(-10)), ptr.Int64(1)
+		}},
+		"an adjustment": {failure: rule, mutate: func(i *RegisterInvestmentTradeInput) {
+			i.Kind = model.PositionMovementAdjustment
+		}},
+		"a split": {failure: rule, mutate: func(i *RegisterInvestmentTradeInput) {
+			i.Kind = model.PositionMovementSplit
+		}},
+		"a transfer": {failure: rule, mutate: func(i *RegisterInvestmentTradeInput) {
+			i.Kind = model.PositionMovementTransfer
+		}},
+		"a vest": {failure: rule, mutate: func(i *RegisterInvestmentTradeInput) {
+			i.Kind = model.PositionMovementVest
+		}},
+		"an unknown kind": {failure: rule, mutate: func(i *RegisterInvestmentTradeInput) {
+			i.Kind = "gift"
+		}},
 		"no financial account": {failure: constraint, mutate: func(i *RegisterInvestmentTradeInput) {
 			i.FinancialAccountID = 0
 		}},

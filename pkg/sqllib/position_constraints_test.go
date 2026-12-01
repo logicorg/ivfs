@@ -87,6 +87,12 @@ func (s *UnitTestSuite) Test_PositionMovementConstraints() {
 			m.Kind = model.PositionMovementTransferIn
 			return m
 		}},
+		"a transfer in of a negative cost": {constraint: "position_movement_transfer_in_check", movement: func() *model.PositionMovement {
+			m := trade()
+			m.Kind = model.PositionMovementTransferIn
+			m.CostBasisAmount, m.CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(-100)), ptr.Int64(eur.ID)
+			return m
+		}},
 		"a transfer in with its own key and a basis": {constraint: "position_movement_transfer_in_check", movement: func() *model.PositionMovement {
 			m := adjustment("transfer-in-basis")
 			m.Kind = model.PositionMovementTransferIn

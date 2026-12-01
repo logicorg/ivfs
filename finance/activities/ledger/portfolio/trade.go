@@ -16,10 +16,10 @@ import (
 
 type Activities struct{ Pools tenancy.Pools }
 
-// RegisterInvestmentTrade atomically posts the cash entry and records the
-// signed units movement. The entry must contain the cash-side postings. A
-// holding that is negative afterwards does not refuse the trade and is returned
-// as a warning.
+// RegisterInvestmentTrade atomically posts the entry and records the signed
+// units movement. The entry must contain the cash-side postings of a trade, or
+// the equity-side postings of a transfer in. A holding that is negative
+// afterwards does not refuse the trade and is returned as a warning.
 func (a *Activities) RegisterInvestmentTrade(ctx context.Context, input pft.RegisterInvestmentTradeInput) (*pft.RegisterInvestmentTradeResult, error) {
 	db, err := a.Pools.For(ctx)
 	if err != nil {
@@ -69,7 +69,7 @@ func (a *Activities) RegisterInvestmentTrade(ctx context.Context, input pft.Regi
 		}
 
 		movements := []model.PositionMovement{{
-			Kind:                model.PositionMovementTrade,
+			Kind:                input.MovementKind(),
 			FinancialAccountID:  input.FinancialAccountID,
 			AssetID:             input.AssetID,
 			UnitsDelta:          input.UnitsDelta,

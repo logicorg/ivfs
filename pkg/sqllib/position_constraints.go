@@ -25,7 +25,8 @@ func ensurePositionConstraints(ctx context.Context, db *bun.DB) error {
 		// A transfer in only adds units. Its basis is the cost its entry books, so
 		// one has a basis exactly when it has an entry: a cost known only to the
 		// subledger would leave "Investments" short of what the holdings cost.
-		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_transfer_in_check CHECK (kind <> 'transfer_in' OR (units_delta > 0 AND (journal_entry_id IS NULL) = (cost_basis_amount IS NULL)))`,
+		// Nothing is removed by adding units, so the cost is not negative.
+		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_transfer_in_check CHECK (kind <> 'transfer_in' OR (units_delta > 0 AND (journal_entry_id IS NULL) = (cost_basis_amount IS NULL) AND (cost_basis_amount IS NULL OR cost_basis_amount >= 0)))`,
 		// A movement without an entry is identified by its own key and line.
 		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_key_line_check CHECK ((idempotency_key IS NULL) = (line_number IS NULL))`,
 		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_entryless_key_check CHECK (journal_entry_id IS NOT NULL OR idempotency_key IS NOT NULL)`,
