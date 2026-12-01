@@ -6,7 +6,9 @@
 - Amends: ADR 0003 (where the category facade lives and how it is built) and ADR 0005 (a create that matches a closed row)
 - Amended by: [ADR 0019](0019-currency-neutral-categories.md) ("Expenses" and "Income"
   are shared accounts), and [#88](https://github.com/logicorg/ivfs/issues/88) (an opening
-  balance set or changed later, and a differing one refused)
+  balance set or changed later, and a differing one refused), and
+  [ADR 0023](0023-transfers-in.md) (a "Contributions" account; opening holdings
+  are transfers in)
 - Related: [RFC 0001](../rfcs/0001-financial-account-identifiers.md) (recording account identifiers)
 
 ## Context
@@ -225,7 +227,7 @@ The amount is in the balance's natural direction, so a negative one, such as an
 overdraft, swaps the two sides, and zero posts nothing. A brokerage's opening
 balance is its cash, posted to "Cash" and never to "Investments". Its holdings
 are each a `RegisterInvestmentTrade` against "Opening balances", as ADR 0004
-decides.
+decides. *ADR 0023 makes them transfers in.*
 
 Each opening balance is posted with an idempotency key derived from its ledger
 account, `opening-balance:<ledger account id>`, rather than the random key

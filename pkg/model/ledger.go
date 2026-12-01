@@ -238,8 +238,8 @@ const (
 	// PositionMovementTransferIn is units that arrive from outside IVFS: held
 	// before tracking started, or moved from an untracked account. With a known
 	// cost it belongs to the entry that books that cost on "Investments" against
-	// "Opening balances"; without one it has no entry, as there is no amount to
-	// post.
+	// "Opening balances" or "Contributions"; without one it has no entry, as
+	// there is no amount to post.
 	PositionMovementTransferIn PositionMovementKind = "transfer_in"
 )
 
