@@ -48,6 +48,18 @@ func TestReplaceJournalEntryInput_Validate(t *testing.T) {
 		"no date":                         {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.OccurredAt = time.Time{} }},
 		"one posting":                     {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.Postings = i.Postings[:1] }},
 		"a posting of zero":               {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) { i.Postings[0].Amount = decimal.Zero }},
+		"a transfer in": {mutate: func(i *ReplaceJournalEntryInput) {
+			i.Movements[0].Kind = model.PositionMovementTransferIn
+			i.Movements[0].CostBasisAmount, i.Movements[0].CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(30)), ptr.Int64(1)
+		}},
+		"a transfer in without a basis": {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) {
+			i.Movements[0].Kind = model.PositionMovementTransferIn
+		}},
+		"a transfer in that removes units": {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) {
+			i.Movements[0].Kind = model.PositionMovementTransferIn
+			i.Movements[0].UnitsDelta = decimal.NewFromInt(-3)
+			i.Movements[0].CostBasisAmount, i.Movements[0].CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(-30)), ptr.Int64(1)
+		}},
 		"an entry-less kind": {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) {
 			i.Movements[0].Kind = model.PositionMovementTransfer
 		}},

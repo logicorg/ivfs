@@ -22,7 +22,7 @@ type ReplaceJournalEntryInput struct {
 	Metadata       map[string]string `json:"metadata,omitempty"`
 	Postings       []PostingInput    `json:"postings"`
 	// Movements are the units the entry moves, and none for an entry that is
-	// not a trade or a vest.
+	// not a trade, a vest, or a transfer in.
 	Movements []ReplaceMovementInput `json:"movements,omitempty"`
 	// TagIDs replace the tags of the entry, and none clears them.
 	TagIDs []int64 `json:"tagIds,omitempty"`
@@ -63,7 +63,7 @@ func (i *ReplaceJournalEntryInput) Entry() PostJournalEntryInput {
 }
 
 // Validate checks the command without the database: the entry as a posting
-// does, and each movement as a trade or a vest does.
+// does, and each movement as a trade, a vest, or a transfer in does.
 func (i *ReplaceJournalEntryInput) Validate() error {
 	if i.JournalEntryID <= 0 {
 		err := errors.New("ID must be greater than 0")
@@ -82,8 +82,8 @@ func (i *ReplaceJournalEntryInput) Validate() error {
 	}
 
 	for _, m := range i.Movements {
-		if !m.Kind.HasJournalEntry() {
-			return internalerrors.ErrInvalidParameter{Description: "a movement of a journal entry is a trade or a vest"}
+		if !m.Kind.MayHaveJournalEntry() {
+			return internalerrors.ErrInvalidParameter{Description: "a movement of a journal entry is a trade, a vest, or a transfer in"}
 		}
 		if m.FinancialAccountID <= 0 || m.AssetID <= 0 || m.UnitsDelta.IsZero() {
 			return internalerrors.ErrInvalidParameter{Description: "a movement requires a financial account, an asset, and units other than zero"}
@@ -93,6 +93,11 @@ func (i *ReplaceJournalEntryInput) Validate() error {
 		}
 		if m.CostBasisCurrencyID != nil && *m.CostBasisCurrencyID <= 0 {
 			return internalerrors.ErrInvalidParameter{Description: "invalid cost basis currency"}
+		}
+		// The entry books what the units cost, so the basis is that cost; without
+		// it the replay would call the holding's basis unknown.
+		if m.Kind == model.PositionMovementTransferIn && (!m.UnitsDelta.IsPositive() || m.CostBasisAmount == nil) {
+			return internalerrors.ErrInvalidParameter{Description: "a transfer in of a journal entry adds units, and has the cost the entry books as its basis"}
 		}
 	}
 	return nil

@@ -12,10 +12,19 @@ import (
 // local/test bootstrap.
 func ensurePositionConstraints(ctx context.Context, db *bun.DB) error {
 	statements := []string{
-		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_kind_check CHECK (kind IN ('trade', 'vest', 'split', 'transfer', 'adjustment'))`,
+		// A constraint is added once by name and never compared with its source,
+		// so a changed rule gets a new name and the old one is dropped. Without
+		// that, a database bootstrapped before the change keeps the old rule.
+		`ALTER TABLE asset.position_movement DROP CONSTRAINT IF EXISTS position_movement_kind_check`,
+		`ALTER TABLE asset.position_movement DROP CONSTRAINT IF EXISTS position_movement_entry_kind_check`,
+		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_kind_check_v2 CHECK (kind IN ('trade', 'vest', 'split', 'transfer', 'adjustment', 'transfer_in'))`,
 		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_units_nonzero_check CHECK (units_delta <> 0)`,
-		// Only the kinds with a monetary effect have a journal entry.
-		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_entry_kind_check CHECK ((kind IN ('trade', 'vest')) = (journal_entry_id IS NOT NULL))`,
+		// Only the kinds with a monetary effect have a journal entry. A transfer
+		// in has one only when its cost is known, so it may go either way.
+		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_entry_kind_check_v2 CHECK (kind = 'transfer_in' OR (kind IN ('trade', 'vest')) = (journal_entry_id IS NOT NULL))`,
+		// A transfer in only adds units, and one with an entry has the cost the
+		// entry books as its basis.
+		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_transfer_in_check CHECK (kind <> 'transfer_in' OR (units_delta > 0 AND (journal_entry_id IS NULL OR cost_basis_amount IS NOT NULL)))`,
 		// A movement without an entry is identified by its own key and line.
 		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_key_line_check CHECK ((idempotency_key IS NULL) = (line_number IS NULL))`,
 		`ALTER TABLE asset.position_movement ADD CONSTRAINT position_movement_entryless_key_check CHECK (journal_entry_id IS NOT NULL OR idempotency_key IS NOT NULL)`,

@@ -71,7 +71,29 @@ func (s *UnitTestSuite) Test_PositionMovementConstraints() {
 			m.CostBasisAmount, m.CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(100)), ptr.Int64(eur.ID)
 			return m
 		}},
-		"an unknown kind": {constraint: "position_movement_kind_check", movement: func() *model.PositionMovement {
+		"a transfer in with an entry": {movement: func() *model.PositionMovement {
+			m := trade()
+			m.Kind = model.PositionMovementTransferIn
+			m.CostBasisAmount, m.CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(100)), ptr.Int64(eur.ID)
+			return m
+		}},
+		"a transfer in with its own key": {movement: func() *model.PositionMovement {
+			m := adjustment("transfer-in")
+			m.Kind = model.PositionMovementTransferIn
+			return m
+		}},
+		"a transfer in with an entry and no basis": {constraint: "position_movement_transfer_in_check", movement: func() *model.PositionMovement {
+			m := trade()
+			m.Kind = model.PositionMovementTransferIn
+			return m
+		}},
+		"a transfer in that removes units": {constraint: "position_movement_transfer_in_check", movement: func() *model.PositionMovement {
+			m := adjustment("transfer-in-out")
+			m.Kind = model.PositionMovementTransferIn
+			m.UnitsDelta = decimal.NewFromInt(-5)
+			return m
+		}},
+		"an unknown kind": {constraint: "position_movement_kind_check_v2", movement: func() *model.PositionMovement {
 			m := adjustment("unknown-kind")
 			m.Kind = "gift"
 			return m
@@ -81,12 +103,12 @@ func (s *UnitTestSuite) Test_PositionMovementConstraints() {
 			m.UnitsDelta = decimal.Zero
 			return m
 		}},
-		"a trade without an entry": {constraint: "position_movement_entry_kind_check", movement: func() *model.PositionMovement {
+		"a trade without an entry": {constraint: "position_movement_entry_kind_check_v2", movement: func() *model.PositionMovement {
 			m := adjustment("trade-without-entry")
 			m.Kind = model.PositionMovementTrade
 			return m
 		}},
-		"an adjustment with an entry": {constraint: "position_movement_entry_kind_check", movement: func() *model.PositionMovement {
+		"an adjustment with an entry": {constraint: "position_movement_entry_kind_check_v2", movement: func() *model.PositionMovement {
 			m := trade()
 			m.Kind = model.PositionMovementAdjustment
 			return m
@@ -151,5 +173,25 @@ func (s *UnitTestSuite) Test_PositionMovementRulesAreInstalledOnce() {
 	var count int
 	err := s.DB.NewRaw(`SELECT COUNT(*) FROM pg_constraint WHERE conrelid = 'asset.position_movement'::regclass AND contype IN ('c', 'u')`).Scan(s.T().Context(), &count)
 	require.NoError(s.T(), err)
-	require.Equal(s.T(), 7, count, "six checks and one unique constraint")
+	require.Equal(s.T(), 8, count, "seven checks and one unique constraint")
+}
+
+// Test_PositionMovementRulesReplaceTheirOldVersions checks that a database
+// bootstrapped before a rule changed gets the new rule, and loses the old one,
+// on the next start.
+func (s *UnitTestSuite) Test_PositionMovementRulesReplaceTheirOldVersions() {
+	ctx := s.T().Context()
+	_, err := s.DB.ExecContext(ctx, `ALTER TABLE asset.position_movement
+		DROP CONSTRAINT position_movement_kind_check_v2,
+		DROP CONSTRAINT position_movement_entry_kind_check_v2,
+		ADD CONSTRAINT position_movement_kind_check CHECK (kind IN ('trade', 'vest', 'split', 'transfer', 'adjustment')),
+		ADD CONSTRAINT position_movement_entry_kind_check CHECK ((kind IN ('trade', 'vest')) = (journal_entry_id IS NOT NULL))`)
+	require.NoError(s.T(), err)
+
+	require.NoError(s.T(), sqllib.InitDatabase(ctx, s.DB))
+
+	var names []string
+	err = s.DB.NewRaw(`SELECT conname FROM pg_constraint WHERE conrelid = 'asset.position_movement'::regclass AND conname LIKE '%kind_check%' ORDER BY conname`).Scan(ctx, &names)
+	require.NoError(s.T(), err)
+	require.Equal(s.T(), []string{"position_movement_entry_kind_check_v2", "position_movement_kind_check_v2"}, names)
 }
