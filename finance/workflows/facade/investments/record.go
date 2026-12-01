@@ -16,8 +16,9 @@ import (
 // written, and its negative holding comes back as a warning (ADR 0010). It
 // fails with ErrInvalidParameter, writing nothing, when the account has no
 // "Cash" and "Investments" balances in the currency, or a vest's category is
-// not of its kind. A repeated idempotency key returns the entry and
-// movement first written with it.
+// not of its kind. A transfer in of an unknown cost writes a movement and no
+// entry, and needs no balances. A repeated idempotency key returns the entry
+// and movement first written with it.
 func RecordInvestment(ctx workflow.Context, input it.RecordInvestmentInput) (*it.TradeResult, error) {
 	if err := input.Validate(); err != nil {
 		return nil, err
@@ -46,6 +47,8 @@ func RecordInvestment(ctx workflow.Context, input it.RecordInvestmentInput) (*it
 			return nil, err
 		}
 		return registerVest(ctx, buildVest(input.Vest, b, categories))
+	case it.KindTransferIn:
+		return recordTransferIn(ctx, input.TransferIn)
 	}
 	// Validate refuses any other kind, so this is a kind added there and not
 	// here.

@@ -71,7 +71,7 @@ func TestRegisterInvestmentTradeInput_Validate(t *testing.T) {
 			i.UnitsDelta = decimal.NewFromInt(-3)
 			i.CostBasisAmount, i.CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(-10)), ptr.Int64(1)
 		}},
-		"a transfer in at no cost": {mutate: func(i *RegisterInvestmentTradeInput) {
+		"a transfer in at no cost": {failure: rule, mutate: func(i *RegisterInvestmentTradeInput) {
 			i.Kind = model.PositionMovementTransferIn
 			i.CostBasisAmount, i.CostBasisCurrencyID = ptr.NewPtr(decimal.Zero), ptr.Int64(1)
 		}},

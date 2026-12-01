@@ -96,8 +96,8 @@ func (i *ReplaceJournalEntryInput) Validate() error {
 		}
 		// The entry books what the units cost, so the basis is that cost; without
 		// it the replay would call the holding's basis unknown.
-		if m.Kind == model.PositionMovementTransferIn && (!m.UnitsDelta.IsPositive() || m.CostBasisAmount == nil || m.CostBasisAmount.IsNegative()) {
-			return internalerrors.ErrInvalidParameter{Description: "a transfer in of a journal entry adds units, and has the cost the entry books, zero or more, as its basis"}
+		if m.Kind == model.PositionMovementTransferIn && (!m.UnitsDelta.IsPositive() || m.CostBasisAmount == nil || !m.CostBasisAmount.IsPositive()) {
+			return internalerrors.ErrInvalidParameter{Description: "a transfer in of a journal entry adds units, and has the cost the entry books, more than zero, as its basis"}
 		}
 	}
 	return nil

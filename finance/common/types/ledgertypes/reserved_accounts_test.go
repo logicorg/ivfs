@@ -15,6 +15,7 @@ func TestIsReservedLedgerAccount(t *testing.T) {
 		want    bool
 	}{
 		{name: "opening balances", account: model.LedgerAccount{Name: "Opening balances", Kind: model.LedgerAccountEquity}, want: true},
+		{name: "contributions", account: model.LedgerAccount{Name: "Contributions", Kind: model.LedgerAccountEquity}, want: true},
 		{name: "fx clearing", account: model.LedgerAccount{Name: "FX clearing", Kind: model.LedgerAccountAsset}, want: true},
 		{name: "expenses", account: model.LedgerAccount{Name: "Expenses", Kind: model.LedgerAccountExpense}, want: true},
 		{name: "income", account: model.LedgerAccount{Name: "Income", Kind: model.LedgerAccountIncome}, want: true},

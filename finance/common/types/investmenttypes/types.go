@@ -10,9 +10,10 @@ import (
 )
 
 // TradeResult is the journal entry and position movement a trade wrote, or
-// found by its idempotency key.
+// found by its idempotency key. A transfer in of an unknown cost has no entry,
+// and so no JournalEntryID.
 type TradeResult struct {
-	JournalEntryID     int64 `json:"journalEntryId"`
+	JournalEntryID     int64 `json:"journalEntryId,omitempty"`
 	PositionMovementID int64 `json:"positionMovementId"`
 	// Warnings lists the holdings that are negative after the trade, which was
 	// written regardless (ADR 0010).

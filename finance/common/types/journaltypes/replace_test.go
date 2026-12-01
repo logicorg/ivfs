@@ -55,6 +55,10 @@ func TestReplaceJournalEntryInput_Validate(t *testing.T) {
 		"a transfer in without a basis": {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) {
 			i.Movements[0].Kind = model.PositionMovementTransferIn
 		}},
+		"a transfer in at no cost": {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) {
+			i.Movements[0].Kind = model.PositionMovementTransferIn
+			i.Movements[0].CostBasisAmount, i.Movements[0].CostBasisCurrencyID = ptr.NewPtr(decimal.Zero), ptr.Int64(1)
+		}},
 		"a transfer in of a negative cost": {wantErr: true, mutate: func(i *ReplaceJournalEntryInput) {
 			i.Movements[0].Kind = model.PositionMovementTransferIn
 			i.Movements[0].CostBasisAmount, i.Movements[0].CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(-30)), ptr.Int64(1)

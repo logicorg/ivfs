@@ -10,6 +10,12 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+// updatableKinds lists the kinds an entry can be corrected to. A transfer in
+// is not one: it may have no entry, and is deleted and recorded again instead.
+// An entry of a transfer in can still be corrected to another kind, as any
+// entry can, when it was in fact a buy.
+var updatableKinds = []Kind{KindBuy, KindSell, KindVest}
+
 // UpdateInvestmentInput states what a journal entry is now: an investment of
 // a kind, with the facts of that kind in the field named after it, whatever
 // the entry was before. The facts are those of RecordInvestmentInput but the
@@ -78,8 +84,11 @@ func (i *UpdateInvestmentInput) Validate() error {
 	if i.JournalEntryID <= 0 {
 		return errs.ErrInvalidParameter{Description: "an update needs the id of the journal entry to correct"}
 	}
-	if !slices.Contains(kinds, i.Kind) {
-		return errs.ErrInvalidParameter{Description: fmt.Sprintf("kind %q is not one of %v", i.Kind, kinds)}
+	if i.Kind == KindTransferIn {
+		return errs.ErrInvalidParameter{Description: "a transfer in is not updated: delete it and record it again"}
+	}
+	if !slices.Contains(updatableKinds, i.Kind) {
+		return errs.ErrInvalidParameter{Description: fmt.Sprintf("kind %q is not one of %v", i.Kind, updatableKinds)}
 	}
 
 	set := 0

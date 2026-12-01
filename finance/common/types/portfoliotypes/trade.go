@@ -54,8 +54,9 @@ func (i *RegisterInvestmentTradeInput) Validate() error {
 			return errors.ErrInvalidParameter{Description: "a transfer in must add units"}
 		}
 		// The entry books what the units cost, so the basis is that cost.
-		if i.CostBasisAmount == nil || i.CostBasisAmount.IsNegative() {
-			return errors.ErrInvalidParameter{Description: "a transfer in registered with an entry needs the cost the entry books as its basis, zero or more; register one of an unknown cost with RegisterPositionMovement"}
+		// A cost of zero would be a posting of zero, which no entry may have.
+		if i.CostBasisAmount == nil || !i.CostBasisAmount.IsPositive() {
+			return errors.ErrInvalidParameter{Description: "a transfer in registered with an entry needs the cost the entry books as its basis, more than zero; register one of an unknown cost with RegisterPositionMovement"}
 		}
 	default:
 		return errors.ErrInvalidParameter{Description: "a movement registered with its entry is a trade or a transfer in, not " + string(i.Kind)}
