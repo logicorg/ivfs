@@ -38,11 +38,15 @@ _#ImageOptions: {
 		if providers.yahoo.enabled {
 			providers: yahoo: image!: strings.MinRunes(1)
 		}
+		if providers.deutscheboerse.enabled {
+			providers: deutscheboerse: image!: strings.MinRunes(1)
+		}
 	}
 
 	try {
 		if len(worker.image?) > 0 && len(job.image?) > 0 && len(gateway.image?) > 0 && (
-			!providers.yahoo.enabled || len(providers.yahoo.image?) > 0) {
+			!providers.yahoo.enabled || len(providers.yahoo.image?) > 0) && (
+			!providers.deutscheboerse.enabled || len(providers.deutscheboerse.image?) > 0) {
 			image: tag: "" | error("image.tag must be unset when all images are set explicitly")
 		}
 	}
@@ -148,6 +152,22 @@ _#ImageOptions: {
 
 			runtimeClassName?: string
 		}
+		// deutscheboerse prices Xetra and Frankfurt listings by ISIN from an
+		// undocumented API whose data is free for non-commercial use only, so
+		// it is off unless asked for.
+		deutscheboerse: {
+			enabled: bool | *false
+
+			_#ImageOptions
+
+			// salt replaces the one the provider ships, when the site has a
+			// new one: tracing.salt in live.deutsche-boerse.com's main.*.js.
+			salt?: strings.MinRunes(1)
+
+			affinity?: api.#Affinity
+
+			runtimeClassName?: string
+		}
 	}
 
 	resources: {
@@ -155,6 +175,7 @@ _#ImageOptions: {
 		worker: #Resources | *{requests: {cpu: "100m", memory: "128Mi"}, limits: memory: "512Mi"}
 		database: #Resources | *{requests: {cpu: "100m", memory: "256Mi"}, limits: memory: "1Gi"}
 		yahooProvider: #Resources | *{requests: {cpu: "10m", memory: "32Mi"}, limits: memory: "128Mi"}
+		deutscheboerseProvider: #Resources | *{requests: {cpu: "10m", memory: "32Mi"}, limits: memory: "128Mi"}
 	}
 }
 

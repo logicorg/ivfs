@@ -2,6 +2,8 @@
 
 package main
 
+import "strings"
+
 _components: gateway: {
 	#name: "gateway"
 	#port: 8080
@@ -36,10 +38,12 @@ _components: gateway: {
 			if input.oidc.group != _|_ {{name: "OIDC_GROUP", value: input.oidc.group}},
 			if input.oidc.logoutURL != _|_ {{name: "OIDC_LOGOUT_URL", value: input.oidc.logoutURL}},
 			if input.oidc.ca != _|_ {{name: "OIDC_CA_FILE", value: "/etc/ivfs/oidc-ca/ca.crt"}},
-			{name: "IVFS_ASSET_VALUE_PROVIDERS", value: [
-				if input.providers.yahoo.enabled {"manual,yahoo=http://yahoo-provider:8080"},
+			{name: "IVFS_ASSET_VALUE_PROVIDERS", value: strings.Join([
 				"manual",
-			][0]},
+				if input.providers.yahoo.enabled {"yahoo=http://yahoo-provider:8080"},
+				if input.providers.deutscheboerse.enabled {"deutscheboerse=http://deutscheboerse-provider:8080"},
+			], ",")
+			},
 			_goMemLimit,
 			for e in _temporalEnv {e},
 		]

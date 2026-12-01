@@ -80,7 +80,25 @@ _policies: gateway: spec: {
 			toEndpoints: [{matchLabels: (_local & {_name: "yahoo-provider"})}]
 			toPorts: [tcp & {_p: "8080"}]
 		},
+		if input.providers.deutscheboerse.enabled {
+			toEndpoints: [{matchLabels: (_local & {_name: "deutscheboerse-provider"})}]
+			toPorts: [tcp & {_p: "8080"}]
+		},
 	]
+}
+
+if input.providers.deutscheboerse.enabled {
+	_policies: "deutscheboerse-provider": spec: {
+		endpointSelector: matchLabels: "app.kubernetes.io/name": "deutscheboerse-provider"
+		ingress: [{
+			fromEndpoints: [{matchLabels: (_local & {_name: "gateway"})}]
+			toPorts: [tcp & {_p: "8080"}]
+		}]
+		egress: [{
+			toFQDNs: [{matchName: "api.live.deutsche-boerse.com"}]
+			toPorts: [tcp & {_p: "443"}]
+		}]
+	}
 }
 
 if input.providers.yahoo.enabled {

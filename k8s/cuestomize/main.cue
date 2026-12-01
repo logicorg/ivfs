@@ -57,10 +57,11 @@ _podSecurity: {
 }
 
 _componentDefaultImage: {
-	"ensure-namespace": "\(input.image.registry)/worker:\(input.image.tag)"
-	"worker":           "\(input.image.registry)/worker:\(input.image.tag)"
-	"gateway":          "\(input.image.registry)/web:\(input.image.tag)"
-	"yahoo-provider":   "\(input.image.registry)/yahoo-provider:\(input.image.tag)"
+	"ensure-namespace":        "\(input.image.registry)/worker:\(input.image.tag)"
+	"worker":                  "\(input.image.registry)/worker:\(input.image.tag)"
+	"gateway":                 "\(input.image.registry)/web:\(input.image.tag)"
+	"yahoo-provider":          "\(input.image.registry)/yahoo-provider:\(input.image.tag)"
+	"deutscheboerse-provider": "\(input.image.registry)/deutscheboerse-provider:\(input.image.tag)"
 }
 
 // _component is a Deployment, its ServiceAccount and, with a port, its
