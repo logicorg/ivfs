@@ -11,7 +11,7 @@ coverage: test
 # Run the web gateway (ADR 0007) on 127.0.0.1:8080, against Temporal on
 # TEMPORAL_HOST_PORT or localhost:7233, signing users in through the
 # compose's Authelia (ADR 0013), and pricing assets with the manual values
-# and the compose's Yahoo provider (ADR 0014). The environment or the command
+# and the compose's Yahoo and Deutsche Börse providers (ADR 0014). The environment or the command
 # line overrides each default: make web IVFS_PUBLIC_URL=http://localhost:5173
 # serves make ui-dev. The session key is new on every run, so a restart signs everyone
 # out, and Authelia's own session signs them straight back in.
@@ -24,7 +24,7 @@ web: export OIDC_CLIENT_SECRET ?= ivfs-dev-client-secret
 web: export OIDC_GROUP ?= ivfs
 web: export OIDC_CA_FILE ?= $(CURDIR)/compose/authelia/secrets/tls.crt
 web: export OIDC_LOGOUT_URL ?= https://127.0.0.1:9091/logout
-web: export IVFS_ASSET_VALUE_PROVIDERS ?= manual,yahoo=http://127.0.0.1:8081
+web: export IVFS_ASSET_VALUE_PROVIDERS ?= manual,yahoo=http://127.0.0.1:8081,deutscheboerse=http://127.0.0.1:8082
 web:
 	go run ./web
 

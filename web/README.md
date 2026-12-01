@@ -38,7 +38,7 @@ refused.
 | Command | What it does |
 | --- | --- |
 | `make ui` | Builds the UI into `web/ui/dist/app`, which the gateway embeds the next time it is built. |
-| `make web` | Runs the gateway on `http://localhost:8080`, against Temporal on `TEMPORAL_HOST_PORT` or `localhost:7233`, with the compose's Authelia and the manual and the compose's Yahoo asset value providers. |
+| `make web` | Runs the gateway on `http://localhost:8080`, against Temporal on `TEMPORAL_HOST_PORT` or `localhost:7233`, with the compose's Authelia and the manual and the compose's Yahoo and Deutsche Börse asset value providers. |
 | `make ui-dev` | Serves the UI with hot reload on `http://localhost:5173`, forwarding `/api` and `/auth` to the gateway. |
 | `make api` | Regenerates `openapi.json` and the TypeScript client after an API type changes. |
 | `make api-check` | Regenerates both and fails if the committed files differ. |

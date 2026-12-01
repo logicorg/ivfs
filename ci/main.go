@@ -20,9 +20,10 @@ import (
 // images maps each image's name, as published under the registry, to its
 // Dockerfile in the repository.
 var images = map[string]string{
-	"worker":         "worker/Dockerfile",
-	"web":            "web/Dockerfile",
-	"yahoo-provider": "providers/yahoo/Dockerfile",
+	"worker":                  "worker/Dockerfile",
+	"web":                     "web/Dockerfile",
+	"yahoo-provider":          "providers/yahoo/Dockerfile",
+	"deutscheboerse-provider": "providers/deutscheboerse/Dockerfile",
 }
 
 // platforms are the ones the homelab's nodes run.
@@ -50,7 +51,7 @@ func New(
 // Build builds one image for one platform.
 func (m *Ivfs) Build(
 	ctx context.Context,
-	// One of worker, web, yahoo-provider.
+	// One of worker, web, yahoo-provider, deutscheboerse-provider.
 	image string,
 	// +default="linux/amd64"
 	platform dagger.Platform,
