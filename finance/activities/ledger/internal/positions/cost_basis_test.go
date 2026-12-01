@@ -83,6 +83,14 @@ func Test_ReplayCostBasis(t *testing.T) {
 			steps: []step{{units: "10", basis: "0", currency: eur}, {units: "-4"}},
 			want:  map[int64]replayed{1: {units: "6", amounts: map[int64]string{}}},
 		},
+		"a transfer in with a basis adds it": {
+			steps: []step{{units: "10", basis: "100", currency: eur}, {units: "10", basis: "300", currency: eur, kind: model.PositionMovementTransferIn}},
+			want:  map[int64]replayed{1: {units: "20", amounts: map[int64]string{eur: "400"}, average: "20"}},
+		},
+		"a transfer in without a basis makes it unknown": {
+			steps: []step{{units: "10", basis: "100", currency: eur}, {units: "5", kind: model.PositionMovementTransferIn}},
+			want:  map[int64]replayed{1: {units: "15", amounts: map[int64]string{eur: "100"}, unknown: true}},
+		},
 		"a split spreads the basis over more units": {
 			steps: []step{{units: "10", basis: "100", currency: eur}, {units: "10", kind: model.PositionMovementSplit}},
 			want:  map[int64]replayed{1: {units: "20", amounts: map[int64]string{eur: "100"}, average: "5"}},

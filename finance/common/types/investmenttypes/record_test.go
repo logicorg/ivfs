@@ -33,20 +33,40 @@ func TestRecordInvestmentInput_Validate(t *testing.T) {
 		}
 	}
 
+	transferIn := func() *TransferInInput {
+		return &TransferInInput{
+			IdempotencyKey: "c3f9", FinancialAccountID: 1, AssetID: 2,
+			Units: decimal.NewFromInt(10), OccurredAt: occurredAt,
+		}
+	}
+
 	tests := map[string]struct {
 		input     RecordInvestmentInput
 		wantError string
 	}{
-		"a buy":  {input: RecordInvestmentInput{Kind: KindBuy, Buy: buy()}},
-		"a sale": {input: RecordInvestmentInput{Kind: KindSell, Sell: sell()}},
-		"a vest": {input: RecordInvestmentInput{Kind: KindVest, Vest: vest()}},
+		"a buy":         {input: RecordInvestmentInput{Kind: KindBuy, Buy: buy()}},
+		"a sale":        {input: RecordInvestmentInput{Kind: KindSell, Sell: sell()}},
+		"a vest":        {input: RecordInvestmentInput{Kind: KindVest, Vest: vest()}},
+		"a transfer in": {input: RecordInvestmentInput{Kind: KindTransferIn, TransferIn: transferIn()}},
+		"a transfer in with a buy's facts": {
+			input:     RecordInvestmentInput{Kind: KindTransferIn, Buy: buy()},
+			wantError: `invalid parameter: an investment of kind "transferIn" needs its facts in the field "transferIn", and no other kind's`,
+		},
+		"a transfer in with invalid facts": {
+			input: func() RecordInvestmentInput {
+				t := transferIn()
+				t.TagIDs = []int64{3}
+				return RecordInvestmentInput{Kind: KindTransferIn, TransferIn: t}
+			}(),
+			wantError: "invalid parameter: tags need the amount the units cost",
+		},
 		"no kind": {
 			input:     RecordInvestmentInput{Buy: buy()},
-			wantError: `invalid parameter: kind "" is not one of [buy sell vest]`,
+			wantError: `invalid parameter: kind "" is not one of [buy sell vest transferIn]`,
 		},
 		"an unknown kind": {
 			input:     RecordInvestmentInput{Kind: "gift", Buy: buy()},
-			wantError: `invalid parameter: kind "gift" is not one of [buy sell vest]`,
+			wantError: `invalid parameter: kind "gift" is not one of [buy sell vest transferIn]`,
 		},
 		"a kind without its facts": {
 			input:     RecordInvestmentInput{Kind: KindBuy},

@@ -236,8 +236,8 @@ PositionMovement (same DB transaction, references the JournalEntry above)
   `RegisterPositionMovement` with one leg per financial account, under one
   idempotency key. `DeletePositionMovement` undoes the whole command, and
   `ListPositionMovements` returns the history. An opening balance is not an
-  adjustment: record it with `RegisterInvestmentTrade` against an equity account
-  so the ledger stays balanced. See
+  adjustment: record it with `RecordInvestment` of kind `transferIn`, which
+  books a known cost against an equity account. See
   [ADR 0004](../adrs/0004-position-subledger.md).
 
 ## Example 6 — an RSU vest with sell-to-cover
@@ -373,6 +373,7 @@ use `ListPostings`, and for what an account holds, `LedgerAccountBalance` or
 | Hold a house or a car | `FinancialAccount` of type `real_asset`, an `Asset` of kind `real_estate` or `vehicle`, `AssetValue` | `OpenAccount`, then `RecordInvestment` |
 | Convert money between two currencies | source/destination/clearing `LedgerAccount`s, a fee `Category` | `RegisterFXConversion` |
 | Buy or sell an asset | `LedgerAccount`(s) + `PositionMovement` | `RegisterInvestmentTrade` |
+| Record units held before tracking, or moved in from an untracked account | `PositionMovement` of kind `transfer_in`, plus a `JournalEntry` against "Opening balances" or "Contributions" when the cost is known | `RecordInvestment` with kind `transferIn` |
 | Receive units from an RSU vest | `LedgerAccount`(s) + `PositionMovement` of kind `vest` | `RegisterVest` |
 | Split, move units between own accounts, or correct units | `PositionMovement` only, no `JournalEntry` | `RegisterPositionMovement` (undo with `DeletePositionMovement`, read with `ListPositionMovements`) |
 | Set up a new provider relationship | `Institution`, `FinancialAccount` | `CreateFinancialAccount` (can create a first cash `LedgerAccount` in the same call) |

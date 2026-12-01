@@ -13,6 +13,12 @@ import (
 // against (ADR 0006).
 const OpeningBalancesAccountName = "Opening balances"
 
+// ContributionsAccountName is the name of the shared equity account, one per
+// currency and of no financial account, that the cost of units moved in from
+// an untracked account is booked against. It keeps them apart from
+// "Opening balances", which is what was held before tracking started.
+const ContributionsAccountName = "Contributions"
+
 // ExpensesAccountName and IncomeAccountName are the names of the shared
 // accounts, one per currency and of no financial account, that every expense
 // and income is booked on. What the money was for is the category of the
@@ -41,6 +47,7 @@ const UntrackedInstitutionName = "Untracked"
 // is theirs whatever the kind, so that a name says which account it is.
 var reservedLedgerAccounts = map[string]model.LedgerAccountKind{
 	strings.ToLower(OpeningBalancesAccountName): model.LedgerAccountEquity,
+	strings.ToLower(ContributionsAccountName):   model.LedgerAccountEquity,
 	strings.ToLower(FXClearingAccountName):      model.LedgerAccountAsset,
 	strings.ToLower(ExpensesAccountName):        model.LedgerAccountExpense,
 	strings.ToLower(IncomeAccountName):          model.LedgerAccountIncome,

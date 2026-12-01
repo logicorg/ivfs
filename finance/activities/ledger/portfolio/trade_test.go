@@ -140,3 +140,119 @@ func (s *UnitTestSuite) Test_RegisterInvestmentTrade_CostBasis() {
 		})
 	}
 }
+
+// transferIn books 2 units of asset at a cost of 100 EUR on "Investments"
+// against equity, as a transfer in of a known cost does.
+func (s *UnitTestSuite) transferIn(key string, asset *model.Asset, equity *model.LedgerAccount) pft.RegisterInvestmentTradeInput {
+	input := s.trade(key, asset, 2, 1)
+	input.Kind = model.PositionMovementTransferIn
+	input.Entry.Postings = []jt.PostingInput{
+		{LedgerAccountID: s.holding.ID, Amount: decimal.NewFromInt(100), Side: model.PostingDebit},
+		{LedgerAccountID: equity.ID, Amount: decimal.NewFromInt(100), Side: model.PostingCredit},
+	}
+	input.CostBasisAmount, input.CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(100)), ptr.Int64(s.eur.ID)
+	return input
+}
+
+// registered returns the input a case registers: a buy of 2 units of asset at
+// a cost of 100 EUR, or the transfer in of them.
+func (s *UnitTestSuite) registered(kind model.PositionMovementKind, key string, asset *model.Asset, equity *model.LedgerAccount) pft.RegisterInvestmentTradeInput {
+	if kind == model.PositionMovementTransferIn {
+		return s.transferIn(key, asset, equity)
+	}
+	input := s.trade(key, asset, 2, 1)
+	input.Kind = kind
+	input.CostBasisAmount, input.CostBasisCurrencyID = ptr.NewPtr(decimal.NewFromInt(100)), ptr.Int64(s.eur.ID)
+	return input
+}
+
+// deleteRegistered deletes the asset and what was registered of it under key.
+func (s *UnitTestSuite) deleteRegistered(key string, asset *model.Asset) {
+	temporaltesting.DeleteWhere(s.T(), s.DB, (*model.PositionMovement)(nil), "asset_id = ?", asset.ID)
+	var entryIDs []int64
+	require.NoError(s.T(), s.DB.NewSelect().Model((*model.JournalEntry)(nil)).Column("id").Where("idempotency_key = ?", key).Scan(s.T().Context(), &entryIDs))
+	for _, id := range entryIDs {
+		temporaltesting.DeleteJournalEntry(s.T(), s.DB, id)
+	}
+	temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.Asset)(nil), asset.ID)
+}
+
+// The movement takes the kind of the input, a trade when none is given, and
+// the cost basis it states.
+func (s *UnitTestSuite) Test_RegisterInvestmentTrade_Kind() {
+	equity := &model.LedgerAccount{CurrencyID: s.eur.ID, Name: "opening balances", Kind: model.LedgerAccountEquity}
+	temporaltesting.Insert(s.T(), s.DB, equity)
+
+	tests := map[string]struct {
+		kind model.PositionMovementKind
+		want model.PositionMovementKind
+	}{
+		"a trade by default": {want: model.PositionMovementTrade},
+		"a trade by name":    {kind: model.PositionMovementTrade, want: model.PositionMovementTrade},
+		"a transfer in":      {kind: model.PositionMovementTransferIn, want: model.PositionMovementTransferIn},
+	}
+
+	for name, tc := range tests {
+		key := "kind-" + name
+		asset := &model.Asset{Name: key, Kind: model.AssetKindStock}
+		temporaltesting.Insert(s.T(), s.DB, asset)
+
+		s.Run(name, func() {
+			activityResult, err := s.Env.ExecuteActivity(s.pa.RegisterInvestmentTrade, s.registered(tc.kind, key, asset, equity))
+
+			require.NoError(s.T(), err)
+			var result pft.RegisterInvestmentTradeResult
+			require.NoError(s.T(), activityResult.Get(&result))
+			var stored model.PositionMovement
+			require.NoError(s.T(), s.DB.NewSelect().Model(&stored).Where("id = ?", result.PositionMovementID).Scan(s.T().Context()))
+			require.Equal(s.T(), tc.want, stored.Kind)
+			require.Equal(s.T(), ptr.Int64(s.eur.ID), stored.CostBasisCurrencyID)
+			require.True(s.T(), decimal.NewFromInt(100).Equal(*stored.CostBasisAmount))
+		})
+
+		s.deleteRegistered(key, asset)
+	}
+}
+
+// A retry returns what the key registered, as it is: the kind of the retry
+// does not change it.
+func (s *UnitTestSuite) Test_RegisterInvestmentTrade_Kind_Idempotency() {
+	equity := &model.LedgerAccount{CurrencyID: s.eur.ID, Name: "opening balances", Kind: model.LedgerAccountEquity}
+	temporaltesting.Insert(s.T(), s.DB, equity)
+
+	tests := map[string]struct {
+		first model.PositionMovementKind
+		retry model.PositionMovementKind
+		want  model.PositionMovementKind
+	}{
+		"a transfer in retried":            {first: model.PositionMovementTransferIn, retry: model.PositionMovementTransferIn, want: model.PositionMovementTransferIn},
+		"a trade retried as a transfer in": {first: model.PositionMovementTrade, retry: model.PositionMovementTransferIn, want: model.PositionMovementTrade},
+	}
+
+	for name, tc := range tests {
+		key := "kind-retry-" + name
+		asset := &model.Asset{Name: key, Kind: model.AssetKindStock}
+		temporaltesting.Insert(s.T(), s.DB, asset)
+
+		s.Run(name, func() {
+			first, err := s.Env.ExecuteActivity(s.pa.RegisterInvestmentTrade, s.registered(tc.first, key, asset, equity))
+			require.NoError(s.T(), err)
+			var result pft.RegisterInvestmentTradeResult
+			require.NoError(s.T(), first.Get(&result))
+
+			retried, err := s.Env.ExecuteActivity(s.pa.RegisterInvestmentTrade, s.registered(tc.retry, key, asset, equity))
+
+			require.NoError(s.T(), err)
+			var retry pft.RegisterInvestmentTradeResult
+			require.NoError(s.T(), retried.Get(&retry))
+			require.Equal(s.T(), result.JournalEntryID, retry.JournalEntryID)
+			require.Equal(s.T(), result.PositionMovementID, retry.PositionMovementID)
+			var stored []model.PositionMovement
+			require.NoError(s.T(), s.DB.NewSelect().Model(&stored).Where("journal_entry_id = ?", result.JournalEntryID).Scan(s.T().Context()))
+			require.Len(s.T(), stored, 1)
+			require.Equal(s.T(), tc.want, stored[0].Kind)
+		})
+
+		s.deleteRegistered(key, asset)
+	}
+}

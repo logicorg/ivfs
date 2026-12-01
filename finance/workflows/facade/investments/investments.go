@@ -1,6 +1,7 @@
 // Package investments records and corrects the investments a person thinks
-// in, a buy, a sale, or a vest, as one journal entry and one position movement each,
-// deciding the sides and the basis in code (ADR 0009).
+// in, a buy, a sale, a vest, or a transfer in, as one journal entry and one
+// position movement each, or the movement alone for a transfer in of an
+// unknown cost, deciding the sides and the basis in code (ADR 0009).
 package investments
 
 import (
@@ -38,11 +39,14 @@ type brokerage struct {
 }
 
 // trade is cash and units moving between the two balances of a brokerage,
-// the rule a buy and a sale share.
+// the rule a buy and a sale share, or units of a known cost arriving in
+// "Investments" from an equity account.
 type trade struct {
 	// kind prefixes the idempotency key, so the same key sent for a buy and a
 	// sale cannot return the other's entry.
-	kind               string
+	kind string
+	// movementKind is the kind of the movement, a trade when empty.
+	movementKind       model.PositionMovementKind
 	idempotencyKey     string
 	financialAccountID int64
 	assetID            int64
@@ -106,6 +110,7 @@ func retrieveBrokerage(ctx workflow.Context, financialAccountID int64, currencyC
 // input is the trade as the entry and the movement that record it.
 func (t trade) input() pft.RegisterInvestmentTradeInput {
 	input := pft.RegisterInvestmentTradeInput{
+		Kind: t.movementKind,
 		Entry: jt.PostJournalEntryInput{
 			IdempotencyKey: t.kind + ":" + t.idempotencyKey,
 			OccurredAt:     t.occurredAt,

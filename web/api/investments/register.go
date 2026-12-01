@@ -1,6 +1,7 @@
-// Package investments is the web API's investment endpoints: a buy, a sale or
-// a vest in a brokerage account, each recorded as one journal entry and one
-// position movement (ADR 0009).
+// Package investments is the web API's investment endpoints: a buy, a sale, a
+// vest or a transfer in to a brokerage account, each recorded as one position
+// movement and, but for a transfer in of unknown cost, one journal entry
+// (ADR 0009).
 package investments
 
 import (
@@ -15,4 +16,5 @@ func Register(api huma.API, c client.Client) {
 	registerBuy(api, c)
 	registerSell(api, c)
 	registerVest(api, c)
+	registerTransferIn(api, c)
 }

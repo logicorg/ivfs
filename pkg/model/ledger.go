@@ -232,14 +232,21 @@ const (
 	// accounts.
 	PositionMovementTransfer PositionMovementKind = "transfer"
 	// PositionMovementAdjustment is a correction of units that has no ledger
-	// effect. It is not the way to record an opening balance.
+	// effect. Units that arrive from outside IVFS, an opening holding among
+	// them, are a PositionMovementTransferIn instead.
 	PositionMovementAdjustment PositionMovementKind = "adjustment"
+	// PositionMovementTransferIn is units that arrive from outside IVFS: held
+	// before tracking started, or moved from an untracked account. With a known
+	// cost it belongs to the entry that books that cost on "Investments" against
+	// "Opening balances" or "Contributions"; without one it has no entry, as
+	// there is no amount to post.
+	PositionMovementTransferIn PositionMovementKind = "transfer_in"
 )
 
 // ValidPositionMovementKind returns true if the given kind is valid.
 func ValidPositionMovementKind(kind PositionMovementKind) bool {
 	switch kind {
-	case PositionMovementTrade, PositionMovementVest, PositionMovementSplit, PositionMovementTransfer, PositionMovementAdjustment:
+	case PositionMovementTrade, PositionMovementVest, PositionMovementSplit, PositionMovementTransfer, PositionMovementAdjustment, PositionMovementTransferIn:
 		return true
 	default:
 		return false
@@ -250,6 +257,13 @@ func ValidPositionMovementKind(kind PositionMovementKind) bool {
 // entry, which are the ones with a monetary effect.
 func (k PositionMovementKind) HasJournalEntry() bool {
 	return k == PositionMovementTrade || k == PositionMovementVest
+}
+
+// MayHaveJournalEntry returns true for the kinds a journal entry can carry:
+// the ones that always have one, and a transfer in, which has one only when its
+// cost is known.
+func (k PositionMovementKind) MayHaveJournalEntry() bool {
+	return k.HasJournalEntry() || k == PositionMovementTransferIn
 }
 
 // PositionMovement is the units subledger for investments. UnitsDelta and

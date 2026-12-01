@@ -3,6 +3,17 @@ import type { Currency, Movement } from "@/api"
 import { addDecimals } from "./decimal"
 import type { Money } from "./holdings"
 
+// movementKindLabels names each kind of movement as a holding's history shows
+// it.
+export const movementKindLabels: Record<Movement["kind"], string> = {
+  trade: "trade",
+  vest: "vest",
+  split: "split",
+  transfer: "transfer",
+  transfer_in: "transfer in",
+  adjustment: "adjustment",
+}
+
 // MovementRow is a movement as a holding's history lists it.
 export type MovementRow = {
   id: number

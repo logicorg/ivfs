@@ -15,20 +15,24 @@ const (
 	KindBuy  Kind = "buy"
 	KindSell Kind = "sell"
 	KindVest Kind = "vest"
+	// KindTransferIn is units that arrive from outside IVFS, such as a holding
+	// from before tracking started.
+	KindTransferIn Kind = "transferIn"
 )
 
 // kinds lists every kind, in the order an error names them.
-var kinds = []Kind{KindBuy, KindSell, KindVest}
+var kinds = []Kind{KindBuy, KindSell, KindVest, KindTransferIn}
 
 // RecordInvestmentInput is one investment transaction: its kind, and the facts
 // of that kind in the field named after it. A field per kind, rather than one
 // untyped payload, keeps each kind's facts typed and validated by their own
 // CUE constraints.
 type RecordInvestmentInput struct {
-	Kind Kind            `json:"kind" jsonschema:"the kind of the transaction, which names the field holding its facts"`
-	Buy  *BuyAssetInput  `json:"buy,omitempty" jsonschema:"the facts of a buy, set when the kind is buy"`
-	Sell *SellAssetInput `json:"sell,omitempty" jsonschema:"the facts of a sale, set when the kind is sell"`
-	Vest *VestInput      `json:"vest,omitempty" jsonschema:"the facts of a vest, set when the kind is vest"`
+	Kind       Kind             `json:"kind" jsonschema:"the kind of the transaction, which names the field holding its facts"`
+	Buy        *BuyAssetInput   `json:"buy,omitempty" jsonschema:"the facts of a buy, set when the kind is buy"`
+	Sell       *SellAssetInput  `json:"sell,omitempty" jsonschema:"the facts of a sale, set when the kind is sell"`
+	Vest       *VestInput       `json:"vest,omitempty" jsonschema:"the facts of a vest, set when the kind is vest"`
+	TransferIn *TransferInInput `json:"transferIn,omitempty" jsonschema:"the facts of a transfer in, set when the kind is transferIn"`
 }
 
 // Validate checks that the kind is known, that its facts and no other kind's
@@ -47,6 +51,9 @@ func (i *RecordInvestmentInput) Validate() error {
 	}
 	if i.Vest != nil {
 		facts[KindVest] = i.Vest
+	}
+	if i.TransferIn != nil {
+		facts[KindTransferIn] = i.TransferIn
 	}
 
 	own, ok := facts[i.Kind]

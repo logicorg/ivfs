@@ -36,6 +36,9 @@ func TestRegisterPositionMovementInput_Validate(t *testing.T) {
 		i.Kind, i.Description = model.PositionMovementSplit, nil
 		i.Metadata = map[string]string{SplitRatioMetadataKey: "2:1"}
 	}
+	asTransferIn := func(i *RegisterPositionMovementInput) {
+		i.Kind, i.Description = model.PositionMovementTransferIn, nil
+	}
 	asTransfer := func(i *RegisterPositionMovementInput) {
 		i.Kind, i.Description = model.PositionMovementTransfer, nil
 		i.Legs = []PositionMovementLeg{leg(1, -5), leg(2, 5)}
@@ -75,6 +78,11 @@ func TestRegisterPositionMovementInput_Validate(t *testing.T) {
 		"a transfer with a cost basis": {mutate: func(i *RegisterPositionMovementInput) {
 			asTransfer(i)
 			i.Legs = []PositionMovementLeg{withBasis(leg(1, -5), -50, 1), withBasis(leg(2, 5), 50, 1)}
+		}},
+		"a transfer in": {mutate: asTransferIn},
+		"a transfer in with a description": {mutate: func(i *RegisterPositionMovementInput) {
+			asTransferIn(i)
+			i.Description = ptr.NewPtr("moved from an old broker")
 		}},
 		"no idempotency key": {failure: constraint, mutate: func(i *RegisterPositionMovementInput) {
 			i.IdempotencyKey = ""
@@ -135,6 +143,18 @@ func TestRegisterPositionMovementInput_Validate(t *testing.T) {
 		"a split with a cost basis": {failure: rule, mutate: func(i *RegisterPositionMovementInput) {
 			asSplit(i)
 			i.Legs = []PositionMovementLeg{withBasis(leg(1, 5), 50, 1)}
+		}},
+		"a transfer in that removes units": {failure: rule, mutate: func(i *RegisterPositionMovementInput) {
+			asTransferIn(i)
+			i.Legs = []PositionMovementLeg{leg(1, -5)}
+		}},
+		"a transfer in with a cost basis": {failure: rule, mutate: func(i *RegisterPositionMovementInput) {
+			asTransferIn(i)
+			i.Legs = []PositionMovementLeg{withBasis(leg(1, 5), 50, 1)}
+		}},
+		"a transfer in of two legs": {failure: rule, mutate: func(i *RegisterPositionMovementInput) {
+			asTransferIn(i)
+			i.Legs = []PositionMovementLeg{leg(1, 5), leg(2, 5)}
 		}},
 		"a transfer of one leg": {failure: rule, mutate: func(i *RegisterPositionMovementInput) {
 			asTransfer(i)

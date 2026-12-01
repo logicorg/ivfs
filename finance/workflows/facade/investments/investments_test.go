@@ -47,6 +47,11 @@ var (
 	income   = model.LedgerAccount{ID: 600, CurrencyID: 1, Name: "Income", Kind: model.LedgerAccountIncome}
 	expenses = model.LedgerAccount{ID: 601, CurrencyID: 1, Name: "Expenses", Kind: model.LedgerAccountExpense}
 
+	// The equity accounts a transfer in of a known cost is booked against, in
+	// EUR.
+	openingBalances = model.LedgerAccount{ID: 700, CurrencyID: 1, Name: "Opening balances", Kind: model.LedgerAccountEquity}
+	contributions   = model.LedgerAccount{ID: 701, CurrencyID: 1, Name: "Contributions", Kind: model.LedgerAccountEquity}
+
 	// The categories a vest names, which have no currency. A closed one is
 	// still a category of an entry.
 	compensation = model.Category{ID: 30, Name: "RSU compensation", Kind: model.LedgerAccountIncome}
@@ -72,6 +77,33 @@ func mockCategories(env *testsuite.TestWorkflowEnvironment) {
 		env.OnWorkflow(ledgeraccountswf.CreateLedgerAccount, mock.Anything, act.CreateLedgerAccountInput{
 			CurrencyID: account.CurrencyID, Name: account.Name, Kind: account.Kind,
 		}).Return(&act.CreateLedgerAccountResult{LedgerAccountID: account.ID}, nil).Maybe()
+	}
+}
+
+// mockEquityAccounts lets a transfer in find the equity accounts in EUR. The
+// mocks are optional, as a transfer in books against one or none.
+func mockEquityAccounts(env *testsuite.TestWorkflowEnvironment) {
+	for _, account := range []model.LedgerAccount{openingBalances, contributions} {
+		env.OnWorkflow(ledgeraccountswf.CreateLedgerAccount, mock.Anything, act.CreateLedgerAccountInput{
+			CurrencyID: account.CurrencyID, Name: account.Name, Kind: account.Kind,
+		}).Return(&act.CreateLedgerAccountResult{LedgerAccountID: account.ID}, nil).Maybe()
+	}
+}
+
+// checking is an account that holds no investments.
+const checking int64 = 21
+
+// mockInvestments lets a transfer in of an unknown cost find the "Investments"
+// balance of ibkr, and none of checking. The mocks are optional, as only that
+// shape looks.
+func mockInvestments(env *testsuite.TestWorkflowEnvironment) {
+	for account, balances := range map[int64][]model.LedgerAccount{ibkr: {investments}, checking: nil} {
+		env.OnWorkflow(ledgeraccountswf.ListLedgerAccounts, mock.Anything, act.ListLedgerAccountsParams{
+			FinancialAccountID: ptr.Int64(account),
+			NameContains:       "Investments",
+			Kinds:              []model.LedgerAccountKind{model.LedgerAccountAsset},
+			IncludeClosed:      true,
+		}).Return(&act.ListLedgerAccountsResult{LedgerAccounts: balances}, nil).Maybe()
 	}
 }
 
@@ -134,7 +166,7 @@ func tradeInput(want pft.RegisterInvestmentTradeInput) any {
 	sameString := func(a, b *string) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
 	return mock.MatchedBy(func(got pft.RegisterInvestmentTradeInput) bool {
-		if got.FinancialAccountID != want.FinancialAccountID || got.AssetID != want.AssetID ||
+		if got.MovementKind() != want.MovementKind() || got.FinancialAccountID != want.FinancialAccountID || got.AssetID != want.AssetID ||
 			!got.UnitsDelta.Equal(want.UnitsDelta) || !sameDecimal(got.CostBasisAmount, want.CostBasisAmount) ||
 			!sameID(got.CostBasisCurrencyID, want.CostBasisCurrencyID) {
 			return false

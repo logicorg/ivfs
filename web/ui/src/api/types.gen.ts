@@ -681,10 +681,10 @@ export type Movement = {
     financialAccountId: number;
     id: number;
     /**
-     * the entry of a trade or a vest, which moved the cash
+     * the entry that booked a trade, a vest or a transfer in of known cost
      */
     journalEntryId?: number;
-    kind: 'trade' | 'vest' | 'split' | 'transfer' | 'adjustment';
+    kind: 'trade' | 'vest' | 'split' | 'transfer' | 'transfer_in' | 'adjustment';
     occurredAt: string;
     /**
      * the units added, or taken away when negative
@@ -872,6 +872,12 @@ export type RecordedTransaction = {
     journalEntryId: number;
 };
 
+export type RecordedTransferIn = {
+    journalEntryId?: number;
+    positionMovementId: number;
+    warnings?: Array<NegativeHolding>;
+};
+
 export type SellForm = {
     /**
      * the price received for the units, before the fee, greater than zero
@@ -1040,6 +1046,49 @@ export type TransferForm = {
      * the balance the money reaches
      */
     toLedgerAccountId: number;
+};
+
+export type TransferInForm = {
+    /**
+     * what the units cost in total, fees included; omitted or zero when unknown, which records the units alone, with no cost basis
+     */
+    amount?: string;
+    /**
+     * the asset transferred in
+     */
+    assetId: number;
+    /**
+     * the currency of the amount, such as EUR, in which the account has its Cash and Investments balances; required with an amount
+     */
+    currencyCode?: string;
+    /**
+     * a note
+     */
+    description?: string;
+    /**
+     * the brokerage account the units arrive in, which has an Investments balance
+     */
+    financialAccountId: number;
+    /**
+     * one per transfer in meant, such as one per opening of the form; a repeated key returns the transfer in first recorded with it if both have an amount or neither has
+     */
+    idempotencyKey: string;
+    /**
+     * the instant the units arrived, or tracking started
+     */
+    occurredAt: string;
+    /**
+     * opening for units held before tracking started, booked against Opening balances; contribution for units moved in from an untracked account, booked against Contributions; required with an amount, and omitted rather than empty
+     */
+    source?: 'opening' | 'contribution';
+    /**
+     * the tags of the entry, only with an amount, as no entry is written without one; a repeated id counts once
+     */
+    tagIds?: Array<number>;
+    /**
+     * the units transferred in, greater than zero
+     */
+    units: string;
 };
 
 export type UpdatedTransaction = {
@@ -2335,7 +2384,7 @@ export type ListHoldingMovementsData = {
         /**
          * only movements of any of these kinds; every kind if omitted
          */
-        kind?: Array<'trade' | 'vest' | 'split' | 'transfer' | 'adjustment'>;
+        kind?: Array<'trade' | 'vest' | 'split' | 'transfer' | 'transfer_in' | 'adjustment'>;
         /**
          * only movements that occurred at or after this instant
          */
@@ -2564,6 +2613,43 @@ export type SellAssetResponses = {
 };
 
 export type SellAssetResponse = SellAssetResponses[keyof SellAssetResponses];
+
+export type TransferInAssetData = {
+    body: TransferInForm;
+    path?: never;
+    query?: never;
+    url: '/api/investments/transfers-in';
+};
+
+export type TransferInAssetErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type TransferInAssetError = TransferInAssetErrors[keyof TransferInAssetErrors];
+
+export type TransferInAssetResponses = {
+    /**
+     * OK
+     */
+    200: RecordedTransferIn;
+};
+
+export type TransferInAssetResponse = TransferInAssetResponses[keyof TransferInAssetResponses];
 
 export type VestAssetData = {
     body: VestForm;

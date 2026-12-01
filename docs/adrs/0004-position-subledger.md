@@ -4,7 +4,7 @@
 - Date: 2026-09-18
 - Depends on: [ADR 0001](0001-double-entry-ledger.md) and [ADR 0002](0002-ledger-domain-and-application-api.md)
 - Amends: ADR 0001 (cost-basis currency) and ADR 0002 (`PositionMovement`, its invariants, and the positions commands)
-- Amended by: [ADR 0009](0009-intent-level-investments.md), [ADR 0010](0010-negative-holdings.md), [ADR 0011](0011-deleting-journal-entries.md), and [ADR 0017](0017-editing-journal-entries.md)
+- Amended by: [ADR 0009](0009-intent-level-investments.md), [ADR 0010](0010-negative-holdings.md), [ADR 0011](0011-deleting-journal-entries.md), [ADR 0017](0017-editing-journal-entries.md), and [ADR 0023](0023-transfers-in.md) (the `transfer_in` kind)
 
 ## Context
 
@@ -54,6 +54,7 @@ Position queries count effective movements only, so drafts never contribute.
 | `split` | none | `RegisterPositionMovement` | A change of units with no cash effect. |
 | `transfer` | none | `RegisterPositionMovement` | Units moved between two of the owner's financial accounts. |
 | `adjustment` | none | `RegisterPositionMovement` | A units-only correction, with a required description. |
+| `transfer_in` | with a known cost | `RecordInvestment` | Units from outside IVFS (ADR 0023). |
 
 `RegisterPositionMovement` takes a kind and a list of legs, mirroring the
 postings of a journal entry, so a transfer or a split across several accounts
@@ -73,7 +74,8 @@ The kind rules are:
 
 An opening balance is recorded with `RegisterInvestmentTrade` against an
 `Equity:Opening balances` ledger account, so the units and the ledger stay
-atomic and no further kind is needed.
+atomic and no further kind is needed. *ADR 0023 replaces this with a
+`transfer_in` movement.*
 
 ### Cost basis
 
@@ -213,7 +215,8 @@ schedules, lot selection, realised gains, and wash sales stay out of scope.
   sort their input, or import in date order, because an out-of-order export
   would be rejected.
 - An opening balance for an existing holding needs a trade against an equity
-  account, which needs a cost or a stated value.
+  account, which needs a cost or a stated value. *ADR 0023: a transfer in,
+  with or without a cost.*
 - Deleting a used row now fails cleanly instead of leaving orphans, and some
   test fixtures that referenced missing rows have to create them.
 - Basis totals per currency are deferred to Batch 4.

@@ -6,7 +6,8 @@
 - Amends: ADR 0004 and ADR 0010 (the basis a sale removes: a decrease without
   a basis now removes the average cost, worked out when read)
 - Amended by: [ADR 0019](0019-currency-neutral-categories.md) (a vest names its
-  categories by `incomeCategoryId` and `taxCategoryId`)
+  categories by `incomeCategoryId` and `taxCategoryId`) and
+  [ADR 0023](0023-transfers-in.md) (a `transferIn` kind)
 
 ## Context
 
@@ -154,7 +155,8 @@ when the vest is all the account holds.
 
 An ESPP purchase, and an opening holding (a buy against "Opening balances",
 ADR 0004), are left for later. Each fits the same shape as `buy` with a
-different credit account.
+different credit account. *ADR 0023 records an opening holding as a transfer
+in.*
 
 ### Inputs
 

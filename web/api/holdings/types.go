@@ -46,7 +46,7 @@ type ListHoldingsOutput struct {
 // Movement is a change to the units of an asset held in a financial account.
 type Movement struct {
 	ID                 int64          `json:"id"`
-	Kind               string         `json:"kind" enum:"trade,vest,split,transfer,adjustment"`
+	Kind               string         `json:"kind" enum:"trade,vest,split,transfer,transfer_in,adjustment"`
 	FinancialAccountID int64          `json:"financialAccountId"`
 	AssetID            int64          `json:"assetId"`
 	UnitsDelta         gateway.Amount `json:"unitsDelta" doc:"the units added, or taken away when negative"`
@@ -54,7 +54,7 @@ type Movement struct {
 	// out on read (ADR 0009).
 	CostBasis      *CostBasis `json:"costBasis,omitempty" doc:"the change to the cost of the units held, if the movement states it"`
 	OccurredAt     time.Time  `json:"occurredAt"`
-	JournalEntryID *int64     `json:"journalEntryId,omitempty" doc:"the entry of a trade or a vest, which moved the cash"`
+	JournalEntryID *int64     `json:"journalEntryId,omitempty" doc:"the entry that booked a trade, a vest or a transfer in of known cost"`
 	Description    string     `json:"description,omitempty"`
 	ExternalID     string     `json:"externalId,omitempty"`
 }
@@ -70,7 +70,7 @@ type MovementPage struct {
 type ListMovementsInput struct {
 	FinancialAccountID int64     `query:"financialAccountId" minimum:"1" doc:"only the movements of this financial account"`
 	AssetID            int64     `query:"assetId" minimum:"1" doc:"only the movements of this asset"`
-	Kinds              []string  `query:"kind,explode" enum:"trade,vest,split,transfer,adjustment" doc:"only movements of any of these kinds; every kind if omitted"`
+	Kinds              []string  `query:"kind,explode" enum:"trade,vest,split,transfer,transfer_in,adjustment" doc:"only movements of any of these kinds; every kind if omitted"`
 	From               time.Time `query:"from" doc:"only movements that occurred at or after this instant"`
 	To                 time.Time `query:"to" doc:"only movements that occurred before this instant"`
 	Limit              int       `query:"limit" minimum:"1" maximum:"500" doc:"the size of the page; 100 if omitted"`

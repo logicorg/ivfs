@@ -8,6 +8,7 @@ import (
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
 	lt "github.com/logicorg/ivfs/finance/common/types/ledgertypes"
 	pft "github.com/logicorg/ivfs/finance/common/types/portfoliotypes"
+	ledgeraccountswf "github.com/logicorg/ivfs/finance/workflows/ledger/accounts"
 	portfoliowf "github.com/logicorg/ivfs/finance/workflows/ledger/portfolio"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/logicorg/ivfs/pkg/ptr"
@@ -182,6 +183,106 @@ func (s *WorkflowUnitTestSuite) TestRecordInvestment_Vest() {
 	}
 }
 
+// TestRecordInvestment_TransferIn checks that a transfer in of a known cost is
+// registered with the entry that books it against its source's equity account,
+// and one of an unknown cost as a movement alone, with no entry and no
+// balances in a currency or equity accounts looked up, even when the form sends
+// the ones it remembers, both under a key prefixed by the kind.
+func (s *WorkflowUnitTestSuite) TestRecordInvestment_TransferIn() {
+	occurredAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	transferIn := func(source it.TransferInSource) *it.TransferInInput {
+		return &it.TransferInInput{
+			IdempotencyKey: "c3f9", FinancialAccountID: ibkr, AssetID: 7, Units: decimal.NewFromInt(10),
+			Amount: decimal.RequireFromString("900.00"), CurrencyCode: "eur", Source: source,
+			OccurredAt: occurredAt, TagIDs: []int64{5},
+		}
+	}
+	booked := func(equity int64) *pft.RegisterInvestmentTradeInput {
+		return &pft.RegisterInvestmentTradeInput{
+			Kind: model.PositionMovementTransferIn,
+			Entry: jt.PostJournalEntryInput{
+				IdempotencyKey: "transferIn:c3f9",
+				OccurredAt:     occurredAt,
+				TagIDs:         []int64{5},
+				Postings: []jt.PostingInput{
+					{LedgerAccountID: investments.ID, Amount: decimal.NewFromInt(900), Side: model.PostingDebit},
+					{LedgerAccountID: equity, Amount: decimal.NewFromInt(900), Side: model.PostingCredit},
+				},
+			},
+			FinancialAccountID:  ibkr,
+			AssetID:             7,
+			UnitsDelta:          decimal.NewFromInt(10),
+			CostBasisAmount:     ptr.NewPtr(decimal.NewFromInt(900)),
+			CostBasisCurrencyID: ptr.NewPtr(euro.ID),
+		}
+	}
+
+	tests := map[string]struct {
+		input *it.TransferInInput
+		// trade is what a transfer in of a known cost registers, and movement
+		// what one of an unknown cost does.
+		trade     *pft.RegisterInvestmentTradeInput
+		movement  *pft.RegisterPositionMovementInput
+		wantEntry int64
+		warnings  []lt.NegativeHolding
+	}{
+		"held before tracking started":       {input: transferIn(it.TransferInOpening), trade: booked(openingBalances.ID), wantEntry: 41},
+		"moved in from an untracked account": {input: transferIn(it.TransferInContribution), trade: booked(contributions.ID), wantEntry: 41},
+		"of an unknown cost": {
+			input: &it.TransferInInput{
+				IdempotencyKey: "c3f9", FinancialAccountID: ibkr, AssetID: 7, Units: decimal.NewFromInt(10),
+				OccurredAt: occurredAt, Description: "from the old broker",
+			},
+			movement: &pft.RegisterPositionMovementInput{
+				IdempotencyKey: "transferIn:c3f9", Kind: model.PositionMovementTransferIn, AssetID: 7, OccurredAt: occurredAt,
+				Description: ptr.NewPtr("from the old broker"),
+				Legs:        []pft.PositionMovementLeg{{FinancialAccountID: ibkr, UnitsDelta: decimal.NewFromInt(10)}},
+			},
+		},
+		"of an unknown cost, with a remembered currency and source, onto a short holding": {
+			input: &it.TransferInInput{
+				IdempotencyKey: "c3f9", FinancialAccountID: ibkr, AssetID: 7, Units: decimal.NewFromInt(10),
+				CurrencyCode: "EUR", Source: it.TransferInOpening, OccurredAt: occurredAt,
+			},
+			movement: &pft.RegisterPositionMovementInput{
+				IdempotencyKey: "transferIn:c3f9", Kind: model.PositionMovementTransferIn, AssetID: 7, OccurredAt: occurredAt,
+				Legs: []pft.PositionMovementLeg{{FinancialAccountID: ibkr, UnitsDelta: decimal.NewFromInt(10)}},
+			},
+			warnings: []lt.NegativeHolding{{FinancialAccountID: ibkr, AssetID: 7, At: occurredAt, Units: decimal.NewFromInt(-5)}},
+		},
+	}
+
+	for name, tc := range tests {
+		s.Run(name, func() {
+			env := s.NewTestWorkflowEnvironment()
+			if tc.trade != nil {
+				mockBrokerage(env)
+				mockEquityAccounts(env)
+				env.OnWorkflow(portfoliowf.RegisterInvestmentTrade, mock.Anything, tradeInput(*tc.trade)).
+					Return(&pft.RegisterInvestmentTradeResult{JournalEntryID: 41, PositionMovementID: 42}, nil).Once()
+			}
+			if tc.movement != nil {
+				mockInvestments(env)
+				env.OnWorkflow(portfoliowf.RegisterPositionMovement, mock.Anything, *tc.movement).
+					Return(&pft.RegisterPositionMovementResult{PositionMovementIDs: []int64{42}, Warnings: tc.warnings}, nil).Once()
+			}
+
+			env.ExecuteWorkflow(RecordInvestment, it.RecordInvestmentInput{Kind: it.KindTransferIn, TransferIn: tc.input})
+
+			require.NoError(s.T(), env.GetWorkflowError())
+			var got *it.TradeResult
+			require.NoError(s.T(), env.GetWorkflowResult(&got))
+			require.Equal(s.T(), tc.wantEntry, got.JournalEntryID)
+			require.Equal(s.T(), int64(42), got.PositionMovementID)
+			require.Len(s.T(), got.Warnings, len(tc.warnings))
+			for i, warning := range tc.warnings {
+				require.True(s.T(), warning.Units.Equal(got.Warnings[i].Units))
+			}
+			env.AssertExpectations(s.T())
+		})
+	}
+}
+
 // TestRecordInvestment_Errors checks that an invalid request, an unknown
 // currency, an account without the two balances in it, or a vest's category
 // that is unknown or of the wrong kind fail before anything is written, since neither
@@ -206,6 +307,12 @@ func (s *WorkflowUnitTestSuite) TestRecordInvestment_Errors() {
 			IdempotencyKey: "a71f", FinancialAccountID: ibkr, AssetID: 7,
 			UnitsVested: decimal.NewFromInt(100), UnitsWithheld: decimal.NewFromInt(40), FairMarketValue: decimal.NewFromInt(10),
 			CurrencyCode: "EUR", IncomeCategoryID: income, TaxCategoryID: tax, OccurredAt: occurredAt,
+		}}
+	}
+	transferIn := func(amount int64, currencyCode string) it.RecordInvestmentInput {
+		return it.RecordInvestmentInput{Kind: it.KindTransferIn, TransferIn: &it.TransferInInput{
+			IdempotencyKey: "c3f9", FinancialAccountID: ibkr, AssetID: 7, Units: decimal.NewFromInt(10),
+			Amount: decimal.NewFromInt(amount), CurrencyCode: currencyCode, Source: it.TransferInOpening, OccurredAt: occurredAt,
 		}}
 	}
 	failedTrade := func(err error) func(env *testsuite.TestWorkflowEnvironment) {
@@ -260,6 +367,39 @@ func (s *WorkflowUnitTestSuite) TestRecordInvestment_Errors() {
 			},
 			wantError: "register vest: ",
 		},
+		"a transfer in of a cost in a currency the account holds no investments in": {
+			input:     transferIn(900, "USD"),
+			wantError: `invalid parameter: financial account 20 has no "Cash" and "Investments" balances in USD`,
+		},
+		"a transfer in whose equity account cannot be created": {
+			input: transferIn(900, "EUR"),
+			mock: func(env *testsuite.TestWorkflowEnvironment) {
+				env.OnWorkflow(ledgeraccountswf.CreateLedgerAccount, mock.Anything, mock.Anything).
+					Return(nil, errors.New("database unavailable"))
+			},
+			wantError: "ensure the Opening balances account of currency 1: ",
+		},
+		"a failed transfer in of a known cost": {
+			input:     transferIn(900, "EUR"),
+			mock:      failedTrade(errors.New("resource FinancialAccount with ID: 20 is closed")),
+			wantError: "register transferIn: ",
+		},
+		"a failed transfer in of an unknown cost": {
+			input: transferIn(0, ""),
+			mock: func(env *testsuite.TestWorkflowEnvironment) {
+				env.OnWorkflow(portfoliowf.RegisterPositionMovement, mock.Anything, mock.Anything).
+					Return(nil, errors.New("resource Asset not found with ID: 7"))
+			},
+			wantError: "register transferIn: ",
+		},
+		"a transfer in of an unknown cost into an account that holds no investments": {
+			input: func() it.RecordInvestmentInput {
+				in := transferIn(0, "")
+				in.TransferIn.FinancialAccountID = checking
+				return in
+			}(),
+			wantError: `invalid parameter: financial account 21 has no "Investments" balance to hold units`,
+		},
 		"a failed sale": {
 			input:     sell("EUR"),
 			mock:      failedTrade(errors.New("resource Asset not found with ID: 7")),
@@ -275,6 +415,8 @@ func (s *WorkflowUnitTestSuite) TestRecordInvestment_Errors() {
 			}
 			mockBrokerage(env)
 			mockCategories(env)
+			mockEquityAccounts(env)
+			mockInvestments(env)
 
 			env.ExecuteWorkflow(RecordInvestment, tc.input)
 

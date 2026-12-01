@@ -33,6 +33,7 @@ func TestUpdateInvestmentInput_Validate(t *testing.T) {
 		{name: "no entry", input: UpdateInvestmentInput{Kind: KindBuy, Buy: &buy}, wantError: "invalid parameter: an update needs the id of the journal entry to correct"},
 		{name: "a negative entry", input: UpdateInvestmentInput{JournalEntryID: -1, Kind: KindBuy, Buy: &buy}, wantError: "invalid parameter: an update needs the id of the journal entry to correct"},
 		{name: "no kind", input: UpdateInvestmentInput{JournalEntryID: 41, Buy: &buy}, wantError: `invalid parameter: kind "" is not one of [buy sell vest]`},
+		{name: "a transfer in", input: UpdateInvestmentInput{JournalEntryID: 41, Kind: KindTransferIn}, wantError: "invalid parameter: a transfer in is not updated: delete it and record it again"},
 		{name: "an unknown kind", input: UpdateInvestmentInput{JournalEntryID: 41, Kind: "gift", Buy: &buy}, wantError: `invalid parameter: kind "gift" is not one of [buy sell vest]`},
 		{name: "a kind without its facts", input: UpdateInvestmentInput{JournalEntryID: 41, Kind: KindBuy}, wantError: `invalid parameter: an investment of kind "buy" needs its facts in the field "buy", and no other kind's`},
 		{name: "a kind with another kind's facts", input: UpdateInvestmentInput{JournalEntryID: 41, Kind: KindSell, Buy: &buy}, wantError: `invalid parameter: an investment of kind "sell" needs its facts in the field "sell", and no other kind's`},

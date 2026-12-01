@@ -43,7 +43,10 @@ type PositionMovementLeg struct {
 //     ratio in the metadata under SplitRatioMetadataKey;
 //   - transfer: exactly two legs on different accounts, with equal and opposite
 //     units and cost basis, in one currency;
-//   - adjustment: any legs, and a description.
+//   - adjustment: any legs, and a description;
+//   - transfer_in: one leg that adds units, from outside IVFS, and no cost
+//     basis. A transfer in of a known cost books it in the ledger, so it is
+//     registered with RegisterInvestmentTrade instead.
 type RegisterPositionMovementInput struct {
 	IdempotencyKey string                     `json:"idempotencyKey" cue:"!=\"\""`
 	Kind           model.PositionMovementKind `json:"kind"`
@@ -74,7 +77,7 @@ func (i *RegisterPositionMovementInput) Validate() error {
 	}
 
 	switch i.Kind {
-	case model.PositionMovementSplit, model.PositionMovementTransfer, model.PositionMovementAdjustment:
+	case model.PositionMovementSplit, model.PositionMovementTransfer, model.PositionMovementAdjustment, model.PositionMovementTransferIn:
 	case model.PositionMovementTrade, model.PositionMovementVest:
 		return internalerrors.ErrInvalidParameter{Description: "a " + string(i.Kind) + " has a journal entry and is not registered as a position movement"}
 	default:
@@ -100,6 +103,8 @@ func (i *RegisterPositionMovementInput) Validate() error {
 		return i.validateSplit()
 	case model.PositionMovementTransfer:
 		return i.validateTransfer()
+	case model.PositionMovementTransferIn:
+		return i.validateTransferIn()
 	default:
 		return i.validateAdjustment()
 	}
@@ -152,6 +157,16 @@ func (i *RegisterPositionMovementInput) validateTransfer() error {
 	}
 	if !from.CostBasisAmount.Add(*to.CostBasisAmount).IsZero() || *from.CostBasisCurrencyID != *to.CostBasisCurrencyID {
 		return internalerrors.ErrInvalidParameter{Description: "the cost basis of a transfer must be equal and opposite, in one currency"}
+	}
+	return nil
+}
+
+func (i *RegisterPositionMovementInput) validateTransferIn() error {
+	if len(i.Legs) != 1 || !i.Legs[0].UnitsDelta.IsPositive() {
+		return internalerrors.ErrInvalidParameter{Description: "a transfer in has exactly one leg, which adds units"}
+	}
+	if i.Legs[0].CostBasisAmount != nil {
+		return internalerrors.ErrInvalidParameter{Description: "a transfer in registered on its own has no cost basis; register one of a known cost with RegisterInvestmentTrade, which books it"}
 	}
 	return nil
 }

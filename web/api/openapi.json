@@ -1587,7 +1587,7 @@
             "type": "integer"
           },
           "journalEntryId": {
-            "description": "the entry of a trade or a vest, which moved the cash",
+            "description": "the entry that booked a trade, a vest or a transfer in of known cost",
             "type": "integer"
           },
           "kind": {
@@ -1596,6 +1596,7 @@
               "vest",
               "split",
               "transfer",
+              "transfer_in",
               "adjustment"
             ],
             "type": "string"
@@ -2146,6 +2147,27 @@
         ],
         "type": "object"
       },
+      "RecordedTransferIn": {
+        "additionalProperties": false,
+        "properties": {
+          "journalEntryId": {
+            "type": "integer"
+          },
+          "positionMovementId": {
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/NegativeHolding"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "positionMovementId"
+        ],
+        "type": "object"
+      },
       "SellForm": {
         "additionalProperties": false,
         "properties": {
@@ -2473,6 +2495,78 @@
           "fromLedgerAccountId",
           "toLedgerAccountId",
           "amount",
+          "occurredAt"
+        ],
+        "type": "object"
+      },
+      "TransferInForm": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "what the units cost in total, fees included; omitted or zero when unknown, which records the units alone, with no cost basis",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "assetId": {
+            "description": "the asset transferred in",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "currencyCode": {
+            "description": "the currency of the amount, such as EUR, in which the account has its Cash and Investments balances; required with an amount",
+            "type": "string"
+          },
+          "description": {
+            "description": "a note",
+            "type": "string"
+          },
+          "financialAccountId": {
+            "description": "the brokerage account the units arrive in, which has an Investments balance",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "idempotencyKey": {
+            "description": "one per transfer in meant, such as one per opening of the form; a repeated key returns the transfer in first recorded with it if both have an amount or neither has",
+            "minLength": 1,
+            "type": "string"
+          },
+          "occurredAt": {
+            "description": "the instant the units arrived, or tracking started",
+            "format": "date-time",
+            "type": "string"
+          },
+          "source": {
+            "description": "opening for units held before tracking started, booked against Opening balances; contribution for units moved in from an untracked account, booked against Contributions; required with an amount, and omitted rather than empty",
+            "enum": [
+              "opening",
+              "contribution"
+            ],
+            "type": "string"
+          },
+          "tagIds": {
+            "description": "the tags of the entry, only with an amount, as no entry is written without one; a repeated id counts once",
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "units": {
+            "description": "the units transferred in, greater than zero",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "financialAccountId",
+          "assetId",
+          "units",
           "occurredAt"
         ],
         "type": "object"
@@ -4817,6 +4911,7 @@
                   "vest",
                   "split",
                   "transfer",
+                  "transfer_in",
                   "adjustment"
                 ],
                 "type": "string"
@@ -5248,6 +5343,78 @@
           }
         },
         "summary": "Record units of an asset sold for a brokerage account's cash",
+        "tags": [
+          "investments"
+        ]
+      }
+    },
+    "/api/investments/transfers-in": {
+      "post": {
+        "description": "With an amount, Investments is debited with it and Opening balances or Contributions, by source, credited, and the units are added at that cost. Without one, only the units are added, with no cost basis and no journal entry. A transfer in is not updated: delete it and record it again. A repeated idempotency key returns the transfer in first recorded with it, recording nothing, if both have an amount or neither has.",
+        "operationId": "transfer-in-asset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferInForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordedTransferIn"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Record units of an asset that arrive in a brokerage account from outside IVFS",
         "tags": [
           "investments"
         ]

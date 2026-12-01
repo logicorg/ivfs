@@ -14,6 +14,7 @@ import { BuyDialog } from "@/components/buy-dialog"
 import { ProblemMessages } from "@/components/form-fields"
 import { MarketValueCell } from "@/components/market-value-cell"
 import { SellDialog } from "@/components/sell-dialog"
+import { TransferInDialog } from "@/components/transfer-in-dialog"
 import { VestDialog } from "@/components/vest-dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -46,6 +47,7 @@ function Investments() {
   const [buying, setBuying] = useState(false)
   const [selling, setSelling] = useState(false)
   const [vesting, setVesting] = useState(false)
+  const [transferringIn, setTransferringIn] = useState(false)
 
   const choices = useProviderChoices()
 
@@ -71,10 +73,14 @@ function Investments() {
           <Button variant="outline" onClick={() => setVesting(true)}>
             Vest
           </Button>
+          <Button variant="outline" onClick={() => setTransferringIn(true)}>
+            Transfer in
+          </Button>
         </div>
         <BuyDialog open={buying} onOpenChange={setBuying} />
         <SellDialog open={selling} onOpenChange={setSelling} />
         <VestDialog open={vesting} onOpenChange={setVesting} />
+        <TransferInDialog open={transferringIn} onOpenChange={setTransferringIn} />
       </div>
 
       <div className="flex items-center gap-2">
