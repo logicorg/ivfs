@@ -20,15 +20,17 @@ func TestUpdateExpenseInput_Validate(t *testing.T) {
 		mutate    func(*UpdateExpenseInput)
 		wantError string
 	}{
-		"an expense":          {mutate: func(*UpdateExpenseInput) {}},
-		"with a note":         {mutate: func(i *UpdateExpenseInput) { i.Description = "a note" }},
-		"with tags":           {mutate: func(i *UpdateExpenseInput) { i.TagIDs = []int64{3, 4} }},
-		"a tag id of zero":    {mutate: func(i *UpdateExpenseInput) { i.TagIDs = []int64{3, 0} }, wantError: "tag id 0"},
-		"no journal entry":    {mutate: func(i *UpdateExpenseInput) { i.JournalEntryID = 0 }, wantError: "validation error"},
-		"a negative entry":    {mutate: func(i *UpdateExpenseInput) { i.JournalEntryID = -1 }, wantError: "validation error"},
-		"no balance":          {mutate: func(i *UpdateExpenseInput) { i.BalanceLedgerAccountID = 0 }, wantError: "validation error"},
-		"no category":         {mutate: func(i *UpdateExpenseInput) { i.CategoryID = 0 }, wantError: "names the categoryId it was spent on, or its lines"},
-		"a negative category": {mutate: func(i *UpdateExpenseInput) { i.CategoryID = -1 }, wantError: "validation error"},
+		"an expense":           {mutate: func(*UpdateExpenseInput) {}},
+		"with a note":          {mutate: func(i *UpdateExpenseInput) { i.Description = "a note" }},
+		"with tags":            {mutate: func(i *UpdateExpenseInput) { i.TagIDs = []int64{3, 4} }},
+		"with a counterparty":  {mutate: func(i *UpdateExpenseInput) { i.Counterparty = " Esselunga " }},
+		"a blank counterparty": {mutate: func(i *UpdateExpenseInput) { i.Counterparty = "  " }, wantError: "invalid parameter: the counterparty is blank"},
+		"a tag id of zero":     {mutate: func(i *UpdateExpenseInput) { i.TagIDs = []int64{3, 0} }, wantError: "tag id 0"},
+		"no journal entry":     {mutate: func(i *UpdateExpenseInput) { i.JournalEntryID = 0 }, wantError: "validation error"},
+		"a negative entry":     {mutate: func(i *UpdateExpenseInput) { i.JournalEntryID = -1 }, wantError: "validation error"},
+		"no balance":           {mutate: func(i *UpdateExpenseInput) { i.BalanceLedgerAccountID = 0 }, wantError: "validation error"},
+		"no category":          {mutate: func(i *UpdateExpenseInput) { i.CategoryID = 0 }, wantError: "names the categoryId it was spent on, or its lines"},
+		"a negative category":  {mutate: func(i *UpdateExpenseInput) { i.CategoryID = -1 }, wantError: "validation error"},
 		"with lines": {mutate: func(i *UpdateExpenseInput) {
 			i.CategoryID, i.Lines = 0, []Split{{CategoryID: 2, Amount: decimal.NewFromInt(10)}, {CategoryID: 3, Amount: decimal.RequireFromString("2.5")}}
 		}},
@@ -83,11 +85,12 @@ func TestUpdateExpenseInput_Expense(t *testing.T) {
 		JournalEntryID: 41, BalanceLedgerAccountID: 1, CategoryID: 2,
 		Amount: decimal.RequireFromString("12.50"), OccurredAt: time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC),
 		Description: "a note", Lines: []Split{{CategoryID: 3, Amount: decimal.RequireFromString("12.50")}},
+		Counterparty: "Esselunga",
 	}
 
 	require.Equal(t, RecordExpenseInput{
 		BalanceLedgerAccountID: 1, CategoryID: 2,
 		Amount: decimal.RequireFromString("12.50"), OccurredAt: time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC), Description: "a note",
-		Lines: []Split{{CategoryID: 3, Amount: decimal.RequireFromString("12.50")}},
+		Lines: []Split{{CategoryID: 3, Amount: decimal.RequireFromString("12.50")}}, Counterparty: "Esselunga",
 	}, input.Expense())
 }

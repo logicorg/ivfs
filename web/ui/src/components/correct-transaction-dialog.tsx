@@ -24,7 +24,7 @@ type CorrectTransactionDialogProps = {
 // CorrectTransactionDialog corrects an entry a transaction posted, which keeps
 // its id: to other amounts, accounts, or categories, or to another type.
 export function CorrectTransactionDialog({ entry, onOpenChange, onCorrected }: CorrectTransactionDialogProps) {
-  const values = entry?.transaction ? formValuesOf(entry.transaction) : undefined
+  const values = entry?.transaction ? formValuesOf(entry.transaction, entry.counterpartyName) : undefined
 
   return (
     <Dialog open={entry !== null} onOpenChange={onOpenChange}>

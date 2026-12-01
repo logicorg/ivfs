@@ -1,6 +1,7 @@
 package transactions
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"testing"
@@ -8,10 +9,12 @@ import (
 
 	act "github.com/logicorg/ivfs/finance/common/types/accounttypes"
 	ct "github.com/logicorg/ivfs/finance/common/types/categorytypes"
+	cpt "github.com/logicorg/ivfs/finance/common/types/counterpartytypes"
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
 	lt "github.com/logicorg/ivfs/finance/common/types/ledgertypes"
 	ledgeraccountswf "github.com/logicorg/ivfs/finance/workflows/ledger/accounts"
 	categorieswf "github.com/logicorg/ivfs/finance/workflows/ledger/categories"
+	counterpartieswf "github.com/logicorg/ivfs/finance/workflows/ledger/counterparties"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/logicorg/ivfs/pkg/ptr"
 	"github.com/shopspring/decimal"
@@ -96,6 +99,60 @@ func samePostings(got, want []jt.PostingInput) bool {
 	return true
 }
 
+// sameCounterparty reports whether got and want name the same counterparty,
+// or both none.
+func sameCounterparty(got, want *int64) bool {
+	return (got == nil) == (want == nil) && (got == nil || *got == *want)
+}
+
+// The counterparties an expense or an income names, as CreateCounterparty
+// retrieves or creates them.
+var (
+	shop     = &model.Counterparty{ID: 60, Name: "Esselunga"}
+	employer = &model.Counterparty{ID: 61, Name: "ACME"}
+)
+
+// mockCounterparties lets CreateCounterparty find every fixture counterparty
+// by its name. The mocks are optional, as each case uses only some.
+func mockCounterparties(env *testsuite.TestWorkflowEnvironment) {
+	for _, counterparty := range []*model.Counterparty{shop, employer} {
+		env.OnWorkflow(counterpartieswf.CreateCounterparty, mock.Anything, cpt.CreateCounterpartyInput{Name: counterparty.Name}).
+			Return(&cpt.CreateCounterpartyResult{CounterpartyID: counterparty.ID}, nil).Maybe()
+	}
+}
+
+// mockCreateCounterparty makes CreateCounterparty fail with err for the
+// shop's name, or else retrieve the shop, once when reached and failing the
+// workflow when not, so a case shows whether a refused transaction got that
+// far.
+func mockCreateCounterparty(env *testsuite.TestWorkflowEnvironment, reached bool, err string) {
+	call := env.OnWorkflow(counterpartieswf.CreateCounterparty, mock.Anything, cpt.CreateCounterpartyInput{Name: shop.Name})
+	switch {
+	case err != "":
+		call.Return(nil, errors.New(err)).Once()
+	case reached:
+		call.Return(&cpt.CreateCounterpartyResult{CounterpartyID: shop.ID}, nil).Once()
+	default:
+		call.Never()
+	}
+}
+
+// nameOf is the name a transaction gives its counterparty, empty for none.
+func nameOf(counterparty *model.Counterparty) string {
+	if counterparty == nil {
+		return ""
+	}
+	return counterparty.Name
+}
+
+// idOf is the id an entry gets for its counterparty, nil for none.
+func idOf(counterparty *model.Counterparty) *int64 {
+	if counterparty == nil {
+		return nil
+	}
+	return &counterparty.ID
+}
+
 // entry matches the journal entry want by what it books rather than by its
 // representation: a decimal such as 12.50 arrives as 12.5, equal in value but
 // not in its fields.
@@ -104,7 +161,7 @@ func entry(want jt.PostJournalEntryInput) any {
 		sameDescription := (got.Description == nil) == (want.Description == nil) &&
 			(got.Description == nil || *got.Description == *want.Description)
 		if got.IdempotencyKey != want.IdempotencyKey || !got.OccurredAt.Equal(want.OccurredAt) || !sameDescription ||
-			got.CounterpartyID != nil || len(got.Metadata) != 0 || !slices.Equal(got.TagIDs, want.TagIDs) {
+			!sameCounterparty(got.CounterpartyID, want.CounterpartyID) || len(got.Metadata) != 0 || !slices.Equal(got.TagIDs, want.TagIDs) {
 			return false
 		}
 		return samePostings(got.Postings, want.Postings)
@@ -118,7 +175,8 @@ func replacement(want jt.ReplaceJournalEntryInput) any {
 		sameDescription := (got.Description == nil) == (want.Description == nil) &&
 			(got.Description == nil || *got.Description == *want.Description)
 		if got.JournalEntryID != want.JournalEntryID || !got.OccurredAt.Equal(want.OccurredAt) || !sameDescription ||
-			!maps.Equal(got.Metadata, want.Metadata) || len(got.Movements) != 0 || !slices.Equal(got.TagIDs, want.TagIDs) {
+			!maps.Equal(got.Metadata, want.Metadata) || len(got.Movements) != 0 || !slices.Equal(got.TagIDs, want.TagIDs) ||
+			got.UpdateCounterparty != want.UpdateCounterparty || !sameCounterparty(got.CounterpartyID, want.CounterpartyID) {
 			return false
 		}
 		return samePostings(got.Postings, want.Postings)

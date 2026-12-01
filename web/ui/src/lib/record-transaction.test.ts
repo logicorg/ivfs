@@ -44,6 +44,7 @@ const groceries: RecordTransactionFormValues = {
   toAmount: "",
   occurredOn: "",
   description: "",
+  counterparty: "",
   tagIds: [],
   splits: [],
 }
@@ -86,6 +87,16 @@ describe("recordTransactionForm", () => {
     it(name, () => {
       const result = recordTransactionForm.safeParse(values)
       expect(result.error?.issues.map((issue) => issue.path.join(".")) ?? []).toEqual(wantErrors)
+    })
+  }
+
+  const counterparties = [
+    { name: "a counterparty, trimmed", counterparty: "  Esselunga ", want: "Esselunga" },
+    { name: "a counterparty of spaces is none", counterparty: "   ", want: "" },
+  ]
+  for (const { name, counterparty, want } of counterparties) {
+    it(name, () => {
+      expect(recordTransactionForm.parse({ ...groceries, counterparty }).counterparty).toBe(want)
     })
   }
 })
@@ -368,6 +379,72 @@ describe("newTransaction", () => {
             { categoryId: 201, amount: "4.5" },
             { categoryId: 202, amount: "1.25" },
           ],
+        },
+      },
+    },
+    {
+      name: "an expense paid to a counterparty",
+      values: { ...groceries, counterparty: "Esselunga" },
+      crossing: false,
+      want: {
+        type: "expense",
+        body: {
+          idempotencyKey: "3f2a",
+          balanceLedgerAccountId: 100,
+          categoryId: 200,
+          amount: "12.50",
+          occurredAt: "2026-10-04T08:30:00.000Z",
+          counterparty: "Esselunga",
+        },
+      },
+    },
+    {
+      name: "a split expense paid to a counterparty",
+      values: { ...groceries, counterparty: "Esselunga", splits: [{ categoryId: "201", amount: "4.5" }] },
+      crossing: false,
+      want: {
+        type: "expense",
+        body: {
+          idempotencyKey: "3f2a",
+          balanceLedgerAccountId: 100,
+          amount: "12.50",
+          occurredAt: "2026-10-04T08:30:00.000Z",
+          counterparty: "Esselunga",
+          lines: [
+            { categoryId: 200, amount: "8" },
+            { categoryId: 201, amount: "4.5" },
+          ],
+        },
+      },
+    },
+    {
+      name: "an income paid by a counterparty",
+      values: { ...groceries, type: "income", fromId: "210", toId: "100", amount: "2500", counterparty: "ACME" },
+      crossing: false,
+      want: {
+        type: "income",
+        body: {
+          idempotencyKey: "3f2a",
+          balanceLedgerAccountId: 100,
+          categoryId: 210,
+          amount: "2500",
+          occurredAt: "2026-10-04T08:30:00.000Z",
+          counterparty: "ACME",
+        },
+      },
+    },
+    {
+      name: "a transfer leaves a counterparty out",
+      values: { ...groceries, type: "transfer", fromId: "100", toId: "101", counterparty: "Esselunga" },
+      crossing: false,
+      want: {
+        type: "transfer",
+        body: {
+          idempotencyKey: "3f2a",
+          fromLedgerAccountId: 100,
+          toLedgerAccountId: 101,
+          amount: "12.50",
+          occurredAt: "2026-10-04T08:30:00.000Z",
         },
       },
     },

@@ -9,7 +9,7 @@
 - Amends: ADR 0001, ADR 0002, ADR 0004, ADR 0006, ADR 0007, ADR 0008, ADR 0009,
   ADR 0010, ADR 0011, ADR 0012, ADR 0016
 - Amended by: [ADR 0019](0019-currency-neutral-categories.md) (the update workflows take
-  category ids)
+  category ids), and #86 (a replace can set the counterparty)
 - Related: [ADR 0005](0005-uniqueness-and-idempotent-creation.md) (idempotent
   creation), [ADR 0012](0012-deleting-accounts.md) (deleting accounts)
 
@@ -132,7 +132,8 @@ transaction.
 | Field | On replace |
 | --- | --- |
 | `occurredAt`, `description`, `metadata`, postings, position movements | replaced by the input |
-| `id`, `idempotencyKey`, `externalId`, `counterpartyId`, `createdAt`, `postedAt` | kept, since the row is updated and never deleted |
+| `counterpartyId` | replaced by the input when `updateCounterparty` is set, else kept |
+| `id`, `idempotencyKey`, `externalId`, `createdAt`, `postedAt` | kept, since the row is updated and never deleted |
 
 The input is the entry's id, the replaced fields, and zero or more movements,
 each with its kind, financial account, asset, units, and cost basis. A movement
@@ -157,8 +158,14 @@ The activity:
 
 The balance check of the database runs at commit, on the new postings.
 
-The counterparty is kept because the transactions of ADR 0008 and ADR 0009 do
-not carry one, so replacing it from them would clear it.
+The counterparty is kept unless the input sets `updateCounterparty`, because
+a transfer and the transactions of ADR 0009 do not carry one, so replacing it
+from them would clear it. Amended by #86: `UpdateExpense` and `UpdateIncome`
+carry one (ADR 0008), so they always set the flag, and the entry's
+counterparty becomes the one they name, none clearing it. `UpdateTransfer` and
+the investment updates leave it unset, so an expense corrected to a transfer
+keeps its counterparty. A counterparty that does not exist fails the replace
+with `ErrNotFound`.
 
 A retried activity writes the same state again, so no idempotency key is
 needed. A posting or a movement gets a new id on every replace, which nothing

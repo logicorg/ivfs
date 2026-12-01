@@ -15,6 +15,7 @@ import {
   updateIncomeMutation,
   updateTransferMutation,
 } from "@/api/@tanstack/react-query.gen"
+import { CounterpartyField } from "@/components/counterparty-field"
 import { ProblemMessages, SelectField, TextField, type SelectOption } from "@/components/form-fields"
 import { TagsField } from "@/components/tag-picker"
 import { Button } from "@/components/ui/button"
@@ -80,6 +81,7 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
       toAmount: "",
       occurredOn: "",
       description: "",
+      counterparty: "",
       tagIds: [],
       splits: [],
     },
@@ -87,8 +89,10 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
   const splits = useFieldArray({ control: form.control, name: "splits" })
 
   const onSuccess = (result: RecordedTransaction | UpdatedTransaction) => {
-    // A correction also takes the movements of an entry that was a trade.
+    // A correction also takes the movements of an entry that was a trade, and
+    // a transaction may have created its counterparty.
     for (const _id of [
+      "listCounterparties",
       "getAccountBalances",
       "getLedgerAccountBalance",
       "listJournalEntries",
@@ -296,6 +300,16 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
           error={form.formState.errors.description}
           {...form.register("description")}
         />
+        {values.type !== "transfer" && (
+          <CounterpartyField
+            label={values.type === "expense" ? "Paid to" : "Paid by"}
+            placeholder={values.type === "expense" ? "Esselunga" : "ACME"}
+            value={values.counterparty}
+            clearing={correcting !== undefined}
+            error={form.formState.errors.counterparty}
+            {...form.register("counterparty")}
+          />
+        )}
         <Controller
           control={form.control}
           name="tagIds"
