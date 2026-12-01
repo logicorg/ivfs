@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router"
 import {
-  Activity,
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
@@ -9,7 +8,6 @@ import {
   Gem,
   LayoutDashboard,
   LogOut,
-  Settings,
   Tag,
   Tags,
   TrendingUp,
@@ -33,7 +31,7 @@ import {
 import { logoutPath } from "@/lib/session"
 
 // The screens, in the order the sidebar lists them. Each later batch adds
-// its own.
+// its own. Settings and system status live in the user menu instead.
 const screens = [
   { to: "/", label: "Overview", icon: LayoutDashboard },
   { to: "/net-worth", label: "Net worth", icon: TrendingUp },
@@ -44,8 +42,6 @@ const screens = [
   { to: "/tags", label: "Tags", icon: Tag },
   { to: "/counterparties", label: "Counterparties", icon: Users },
   { to: "/currencies", label: "Currencies", icon: Coins },
-  { to: "/status", label: "System status", icon: Activity },
-  { to: "/settings", label: "Settings", icon: Settings },
 ] as const
 
 // The transactions recorded most often, one page each, so they are a click
