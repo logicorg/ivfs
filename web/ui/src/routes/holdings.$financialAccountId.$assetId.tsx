@@ -17,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatDate } from "@/lib/dates"
 import { formatUnits, holdingRows, type HoldingRow } from "@/lib/holdings"
 import { formatAmount } from "@/lib/money"
-import { movementRows } from "@/lib/movements"
+import { movementKindLabels, movementRows } from "@/lib/movements"
 
 // pageSize is how many movements each "Show later movements" loads.
 const pageSize = 100
@@ -164,7 +164,8 @@ function Movements({
         </TableHeader>
         <TableBody>
           {rows.map((row) => {
-            // Only a trade's or a vest's movement has an entry to open.
+            // Only a trade's, a vest's or a priced transfer in's movement has an
+            // entry to open.
             const entryId = row.journalEntryId
             return (
               <TableRow
@@ -189,7 +190,7 @@ function Movements({
                         {row.description ?? <span className="text-muted-foreground">Journal entry {entryId}</span>}
                       </button>
                     )}
-                    <Badge variant="outline">{row.kind}</Badge>
+                    <Badge variant="outline">{movementKindLabels[row.kind]}</Badge>
                   </span>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{formatUnits(row.unitsDelta)}</TableCell>
