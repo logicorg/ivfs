@@ -1,8 +1,8 @@
 import { Outlet, createRootRoute } from "@tanstack/react-router"
 
 import { AppSidebar } from "@/components/app-sidebar"
-import { ThemeToggle } from "@/components/theme-toggle"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
+import { UserMenu } from "@/components/user-menu"
 
 export const Route = createRootRoute({
   component: RootLayout,
@@ -16,7 +16,7 @@ function RootLayout() {
         <header className="flex h-12 items-center gap-2 border-b px-4">
           <SidebarTrigger />
           <div className="ml-auto">
-            <ThemeToggle />
+            <UserMenu />
           </div>
         </header>
         <main className="flex-1 p-6">
