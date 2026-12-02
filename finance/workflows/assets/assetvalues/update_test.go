@@ -6,7 +6,6 @@ import (
 
 	"github.com/logicorg/ivfs/finance/activities/asset/value"
 	avt "github.com/logicorg/ivfs/finance/common/types/assetvaluetypes"
-	"github.com/logicorg/ivfs/internal/pkg/errors"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
@@ -37,27 +36,25 @@ func (s *UpdateWorkflowUnitTestSuite) TestUpdate() {
 		wantErr  bool
 	}{
 		{
-			name:   "should fail with invalid parameters",
-			params: avt.UpdateAssetValueParams{},
-			setupEnv: func(env *testsuite.TestWorkflowEnvironment) {
-				ava := value.AssetValueActivity{}
-				env.OnActivity(ava.UpdateAssetValue, mock.Anything, avt.UpdateAssetValueParams{}).
-					Return(nil, errors.ErrMissingRequiredParameter{Parameters: []string{"ID"}})
-			},
-			result:  nil,
-			wantErr: true,
+			name:     "should fail with invalid parameters",
+			params:   avt.UpdateAssetValueParams{},
+			setupEnv: func(*testsuite.TestWorkflowEnvironment) {},
+			result:   nil,
+			wantErr:  true,
 		},
 		{
 			name: "should succeed with valid params",
 			params: avt.UpdateAssetValueParams{
-				ID:    1,
-				Value: &updatedValue,
+				ID:      1,
+				AssetID: 1,
+				Value:   &updatedValue,
 			},
 			setupEnv: func(env *testsuite.TestWorkflowEnvironment) {
 				ava := value.AssetValueActivity{}
 				env.OnActivity(ava.UpdateAssetValue, mock.Anything, avt.UpdateAssetValueParams{
-					ID:    1,
-					Value: &updatedValue,
+					ID:      1,
+					AssetID: 1,
+					Value:   &updatedValue,
 				}).
 					Return(&avt.UpdateAssetValueResult{AssetValue: &model.AssetValue{
 						ID:         1,

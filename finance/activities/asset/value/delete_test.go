@@ -4,6 +4,7 @@ import (
 	"time"
 
 	avt "github.com/logicorg/ivfs/finance/common/types/assetvaluetypes"
+	"github.com/logicorg/ivfs/internal/pkg/temporaltesting"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
@@ -38,15 +39,15 @@ func (s *UnitTestSuite) Test_DeleteAssetValue() {
 	}
 
 	for name, tc := range tcs {
-		s.Run(name, func() {
-			assetValue := &model.AssetValue{
-				AssetID:    asset.ID,
-				CurrencyID: s.eur.ID,
-				Value:      decimal.NewFromInt(100),
-				ObservedAt: time.Now(),
-			}
-			s.InsertAssetValue(s.T(), assetValue)
+		assetValue := &model.AssetValue{
+			AssetID:    asset.ID,
+			CurrencyID: s.eur.ID,
+			Value:      decimal.NewFromInt(100),
+			ObservedAt: time.Now(),
+		}
+		s.InsertAssetValue(s.T(), assetValue)
 
+		s.Run(name, func() {
 			_, err := s.Env.ExecuteActivity(s.av.DeleteAssetValue, tc.params(assetValue))
 			if tc.expErr {
 				require.Error(s.T(), err)
@@ -58,6 +59,8 @@ func (s *UnitTestSuite) Test_DeleteAssetValue() {
 			require.NoError(s.T(), err)
 			require.False(s.T(), exists)
 		})
+
+		temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.AssetValue)(nil), assetValue.ID)
 	}
 }
 
