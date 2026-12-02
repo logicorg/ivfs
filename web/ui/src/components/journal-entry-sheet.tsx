@@ -11,6 +11,7 @@ import {
 } from "@/api/@tanstack/react-query.gen"
 import { CorrectTransactionDialog } from "@/components/correct-transaction-dialog"
 import { ProblemMessages } from "@/components/form-fields"
+import { useFormatAmount, usePrivacy } from "@/components/privacy-provider"
 import { TagPicker } from "@/components/tag-picker"
 import { NegativeHoldingWarnings } from "@/components/negative-holding-warnings"
 import {
@@ -28,7 +29,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDate } from "@/lib/dates"
-import { formatAmount } from "@/lib/money"
+import { amountMask } from "@/lib/money"
 
 type JournalEntrySheetProps = {
   // entryId is the entry to show, and the sheet is closed without one.
@@ -194,9 +195,11 @@ function EntryTags({ entry }: { entry: EntryDetail }) {
 // columns, each in its ledger account's currency.
 function Postings({ entry, currencies }: { entry: EntryDetail; currencies: Currency[] }) {
   const byId = new Map(currencies.map((currency) => [currency.id, currency]))
+  const formatAmount = useFormatAmount()
+  const { hidden } = usePrivacy()
   const amount = (value: string, currencyId: number) => {
     const currency = byId.get(currencyId)
-    return currency ? formatAmount(value, currency.code, currency.precision) : value
+    return currency ? formatAmount(value, currency.code, currency.precision) : hidden ? amountMask : value
   }
 
   return (

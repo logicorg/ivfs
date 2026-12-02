@@ -7,11 +7,11 @@ import { listCounterpartiesOptions, listCurrenciesOptions, listJournalEntriesInf
 import { DeleteCounterpartyDialog } from "@/components/counterparty-dialogs"
 import { ProblemMessages } from "@/components/form-fields"
 import { JournalEntrySheet } from "@/components/journal-entry-sheet"
+import { useFormatAmount } from "@/components/privacy-provider"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDate } from "@/lib/dates"
 import { entryAmounts } from "@/lib/entry-amounts"
-import { formatAmount } from "@/lib/money"
 import { postingName } from "@/lib/statement"
 
 // pageSize is how many entries each "Show older entries" loads.
@@ -90,6 +90,7 @@ function CounterpartyEntries() {
 function Entries({ counterpartyId, onSelect }: { counterpartyId: number; onSelect: (entryId: number) => void }) {
   const currencies = useQuery(listCurrenciesOptions())
   const byID = new Map(currencies.data?.currencies.map((currency) => [currency.id, currency]))
+  const formatAmount = useFormatAmount()
   const entries = useInfiniteQuery({
     ...listJournalEntriesInfiniteOptions({
       query: { counterpartyId, status: ["posted"], descending: true, limit: pageSize },

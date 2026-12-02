@@ -6,6 +6,7 @@ import { Area, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Tooltip,
 import type { Currency, ProviderError } from "@/api"
 import { listCurrenciesOptions, retrieveUserSettingsOptions } from "@/api/@tanstack/react-query.gen"
 import { ProblemMessages } from "@/components/form-fields"
+import { useFormatAmount, usePrivacy } from "@/components/privacy-provider"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -15,7 +16,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useNetWorth } from "@/hooks/use-net-worth"
 import { useProviderChoices } from "@/hooks/use-provider-choices"
 import { formatDate, localDate } from "@/lib/dates"
-import { formatAmount } from "@/lib/money"
 import { netWorthCsv, netWorthCsvName } from "@/lib/net-worth-csv"
 import { flaggedStretches, monthsBefore, type NetWorthPoint } from "@/lib/net-worth-series"
 
@@ -202,6 +202,9 @@ function NetWorthChart({ points, currency }: { points: NetWorthPoint[]; currency
     netWorth: Number(point.netWorth),
   }))
   const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 })
+  // The axis has no currency to mask with, and a tick of "****" says
+  // nothing, so privacy mode drops the ticks and keeps the shape.
+  const { hidden } = usePrivacy()
 
   return (
     <div className="flex flex-col gap-3">
@@ -232,7 +235,7 @@ function NetWorthChart({ points, currency }: { points: NetWorthPoint[]; currency
             />
             <YAxis
               tickFormatter={(value: number) => compact.format(value)}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+              tick={hidden ? false : { fill: "var(--muted-foreground)", fontSize: 12 }}
               stroke="var(--border)"
               width={56}
             />
@@ -272,6 +275,7 @@ function NetWorthChart({ points, currency }: { points: NetWorthPoint[]; currency
 }
 
 function PointTooltip({ point, currency }: { point: NetWorthPoint; currency: Currency }) {
+  const formatAmount = useFormatAmount()
   const format = (amount: string) => formatAmount(amount, currency.code, currency.precision)
   return (
     <div className="rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md">
@@ -295,6 +299,7 @@ function PointTooltip({ point, currency }: { point: NetWorthPoint; currency: Cur
 }
 
 function NetWorthTable({ points, currency }: { points: NetWorthPoint[]; currency: Currency }) {
+  const formatAmount = useFormatAmount()
   const format = (amount: string) => formatAmount(amount, currency.code, currency.precision)
   return (
     <Table>

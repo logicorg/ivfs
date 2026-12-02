@@ -11,6 +11,7 @@ import {
 import type { AccountDeletion, AccountDeletionPreview } from "@/api"
 import { ProblemMessages } from "@/components/form-fields"
 import { NegativeHoldingWarnings } from "@/components/negative-holding-warnings"
+import { useFormatAmount } from "@/components/privacy-provider"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,6 +52,7 @@ export function DeleteDialog<TError, TVariables, TKey extends QueryKey>({
   onDeleted,
 }: DeleteDialogProps<TError, TVariables, TKey>) {
   const queryClient = useQueryClient()
+  const formatAmount = useFormatAmount()
   // done is what the deletion answered when it is worth reading before the
   // dialog closes: it is still running, or it left a holding negative.
   const [done, setDone] = useState<AccountDeletion>()
@@ -109,7 +111,7 @@ export function DeleteDialog<TError, TVariables, TKey extends QueryKey>({
         ) : (
           <div className="flex flex-col gap-2 text-sm">
             <ul className="list-disc pl-5">
-              {describeDeletionPreview(preview.data).map((line) => (
+              {describeDeletionPreview(preview.data, formatAmount).map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>

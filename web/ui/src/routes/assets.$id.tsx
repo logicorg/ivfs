@@ -14,6 +14,7 @@ import {
 import { DeleteAssetDialog, EditAssetDialog } from "@/components/asset-dialogs"
 import { DeleteManualValueDialog, ManualValueDialog, newValue } from "@/components/manual-value-dialogs"
 import { ProblemMessages } from "@/components/form-fields"
+import { useFormatAmount } from "@/components/privacy-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -146,6 +147,10 @@ function AssetFacts({ asset }: { asset: Asset }) {
 }
 
 function HoldingTable({ rows }: { rows: HoldingRow[] }) {
+  // format shows a cost at its currency's precision, so an average cost is
+  // rounded for reading; the exact one stays in the ledger.
+  const formatAmount = useFormatAmount()
+  const format = ({ amount, currencyCode, precision }: Money) => formatAmount(amount, currencyCode, precision)
   if (rows.length === 0) {
     return <p className="text-muted-foreground">No account holds this asset.</p>
   }

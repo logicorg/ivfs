@@ -11,12 +11,12 @@ import {
 } from "@/api/@tanstack/react-query.gen"
 import { ProblemMessages } from "@/components/form-fields"
 import { JournalEntrySheet } from "@/components/journal-entry-sheet"
+import { useFormatAmount } from "@/components/privacy-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDate } from "@/lib/dates"
 import { formatUnits, holdingRows, type HoldingRow } from "@/lib/holdings"
-import { formatAmount } from "@/lib/money"
 import { movementKindLabels, movementRows } from "@/lib/movements"
 
 // pageSize is how many movements each "Show later movements" loads.
@@ -93,6 +93,7 @@ function HoldingHistory() {
 }
 
 function HoldingHeader({ holding }: { holding: HoldingRow }) {
+  const formatAmount = useFormatAmount()
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex flex-col gap-1">
@@ -128,6 +129,7 @@ function Movements({
   onSelect: (entryId: number) => void
 }) {
   const currencies = useQuery(listCurrenciesOptions())
+  const formatAmount = useFormatAmount()
   const movements = useInfiniteQuery({
     ...listHoldingMovementsInfiniteOptions({ query: { financialAccountId, assetId, limit: pageSize } }),
     // The first page has no after; each next page is after the previous one.

@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router"
 import { useRef } from "react"
-import { Activity, CloudMoon, LogOut, Monitor, Moon, Settings, Sun, UserRound } from "lucide-react"
+import { Activity, CloudMoon, EyeOff, LogOut, Monitor, Moon, Settings, Sun, UserRound } from "lucide-react"
 
+import { usePrivacy } from "@/components/privacy-provider"
 import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
@@ -20,10 +22,11 @@ import { logoutPath } from "@/lib/session"
 import { parseTheme } from "@/lib/theme"
 
 // UserMenu holds what concerns the reader rather than their money: the theme,
-// settings, the system's status, and signing out. The API names no user yet,
-// so the circle shows an icon rather than initials.
+// privacy mode, settings, the system's status, and signing out. The API names
+// no user yet, so the circle shows an icon rather than initials.
 export function UserMenu() {
   const { theme, setTheme } = useTheme()
+  const { hidden, setHidden } = usePrivacy()
   const signOut = useRef<HTMLFormElement>(null)
 
   return (
@@ -69,6 +72,11 @@ export function UserMenu() {
               </DropdownMenuRadioGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          {/* Stays open on select, so the reader sees the amounts behind it change. */}
+          <DropdownMenuCheckboxItem checked={hidden} onCheckedChange={setHidden} onSelect={(event) => event.preventDefault()}>
+            <EyeOff />
+            Hide amounts
+          </DropdownMenuCheckboxItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link to="/settings">
