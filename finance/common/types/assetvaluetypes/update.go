@@ -18,7 +18,8 @@ type UpdateAssetValueParams struct {
 	Value      *decimal.Decimal
 }
 
-// Validate checks the value and its asset are set.
+// Validate checks the value and its asset are set, and a new value fits the
+// column.
 func (p *UpdateAssetValueParams) Validate() error {
 	var missing []string
 	if p.ID == 0 {
@@ -29,6 +30,9 @@ func (p *UpdateAssetValueParams) Validate() error {
 	}
 	if len(missing) > 0 {
 		return errors.ErrMissingRequiredParameter{Parameters: missing}
+	}
+	if p.Value != nil {
+		return checkScale(*p.Value)
 	}
 	return nil
 }

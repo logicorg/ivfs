@@ -62,6 +62,10 @@ func (s *UnitTestSuite) Test_UpdateAssetValue() {
 			params:  avt.UpdateAssetValueParams{AssetID: asset.ID, CurrencyID: new(int64(999999))},
 			wantErr: "resource Currency not found",
 		},
+		"more decimal places than the column keeps": {
+			params:  avt.UpdateAssetValueParams{AssetID: asset.ID, Value: new(decimal.RequireFromString("0.123456789"))},
+			wantErr: "invalid parameter: value 0.123456789 has more than 8 decimal places",
+		},
 		"no asset": {
 			params:  avt.UpdateAssetValueParams{Value: new(decimal.NewFromInt(200))},
 			wantErr: "AssetID",

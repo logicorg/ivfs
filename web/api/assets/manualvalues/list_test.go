@@ -30,9 +30,9 @@ func TestList(t *testing.T) {
 			Call: list(
 				&model.AssetValue{ID: 1, AssetID: 7, CurrencyID: 2, Value: decimal.RequireFromString("231.45000000"),
 					ObservedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)},
-				// Observed late on 2 December in UTC, the 3rd in Rome: its day is the UTC one.
+				// Observed late on 2 December in UTC, already the 3rd at UTC+2: its day is the UTC one.
 				&model.AssetValue{ID: 2, AssetID: 7, CurrencyID: 1, Value: decimal.RequireFromString("0.00012345"),
-					ObservedAt: time.Date(2026, 12, 3, 0, 30, 0, 0, time.FixedZone("CET+1", 2*60*60))},
+					ObservedAt: time.Date(2026, 12, 3, 0, 30, 0, 0, time.FixedZone("UTC+2", 2*60*60))},
 			),
 			WantStatus: http.StatusOK,
 			WantBody: `{"values":[{"id":1,"date":"2026-12-01","value":"231.45","currencyId":2},` +

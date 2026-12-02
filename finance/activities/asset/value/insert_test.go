@@ -55,9 +55,16 @@ func (s *UnitTestSuite) Test_InsertAssetValue() {
 			existing: &model.AssetValue{AssetID: asset.ID, CurrencyID: s.eur.ID, Value: hundred, ObservedAt: dec1},
 			params: avt.InsertAssetValueParams{
 				AssetID: asset.ID, CurrencyID: s.eur.ID, Value: decimal.NewFromInt(99),
-				Date: time.Date(2026, 12, 2, 0, 30, 0, 0, time.FixedZone("CET+1", 2*60*60)),
+				Date: time.Date(2026, 12, 2, 0, 30, 0, 0, time.FixedZone("UTC+2", 2*60*60)),
 			},
 			wantErr: "a value for 2026-12-01 already exists",
+		},
+		"the most decimal places the column keeps": {
+			params: avt.InsertAssetValueParams{AssetID: asset.ID, CurrencyID: s.eur.ID, Date: dec1, Value: decimal.RequireFromString("0.12345678")},
+		},
+		"more decimal places than the column keeps": {
+			params:  avt.InsertAssetValueParams{AssetID: asset.ID, CurrencyID: s.eur.ID, Date: dec1, Value: decimal.RequireFromString("0.123456789")},
+			wantErr: "invalid parameter: value 0.123456789 has more than 8 decimal places",
 		},
 		"no asset": {
 			params:  avt.InsertAssetValueParams{CurrencyID: s.eur.ID, Date: dec1, Value: hundred},
