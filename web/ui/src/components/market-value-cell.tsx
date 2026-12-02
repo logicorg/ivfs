@@ -1,20 +1,14 @@
 import type { UseQueryResult } from "@tanstack/react-query"
 
 import type { AssetValues, Currency, ErrorModel } from "@/api"
+import { useFormatAmount } from "@/components/privacy-provider"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { marketValue } from "@/lib/asset-values"
 import { formatDate } from "@/lib/dates"
 import type { Money } from "@/lib/holdings"
-import { formatAmount } from "@/lib/money"
 import { problemMessages } from "@/lib/problem"
-
-// format shows a cost at its currency's precision, so an average cost is
-// rounded for reading; the exact one stays in the ledger.
-function format({ amount, currencyCode, precision }: Money): string {
-  return formatAmount(amount, currencyCode, precision)
-}
 
 // MarketValueCell shows what units are worth today by the chosen provider,
 // a holding's units or one for an asset's price, with a pick of the providers
@@ -32,6 +26,10 @@ export function MarketValueCell({
   onChoose: (provider: string) => void
   currencies: Currency[]
 }) {
+  // format shows a cost at its currency's precision, so an average cost is
+  // rounded for reading; the exact one stays in the ledger.
+  const formatAmount = useFormatAmount()
+  const format = ({ amount, currencyCode, precision }: Money) => formatAmount(amount, currencyCode, precision)
   if (!values || values.isPending) {
     return <span className="text-muted-foreground">…</span>
   }

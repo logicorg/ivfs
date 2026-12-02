@@ -20,6 +20,7 @@ import { CloseDialog } from "@/components/close-dialog"
 import { DeleteDialog } from "@/components/delete-dialog"
 import { ProblemMessages } from "@/components/form-fields"
 import { OpenAccountDialog } from "@/components/open-account-dialog"
+import { useFormatAmount } from "@/components/privacy-provider"
 import { RecordTransactionDialog } from "@/components/record-transaction-dialog"
 import { RenameDialog } from "@/components/rename-dialog"
 import { Button } from "@/components/ui/button"
@@ -28,7 +29,6 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
-import { formatAmount } from "@/lib/money"
 
 // AccountsSearch is the screen's filter, kept in the URL.
 type AccountsSearch = { includeClosed?: boolean }
@@ -159,6 +159,7 @@ function AccountCard({ account, precisions }: { account: FinancialAccount; preci
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const path = { id: account.id }
+  const formatAmount = useFormatAmount()
 
   return (
     <Card className={account.closed ? "opacity-60" : undefined}>

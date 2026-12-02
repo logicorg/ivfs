@@ -12,11 +12,11 @@ import {
 } from "@/api/@tanstack/react-query.gen"
 import { ProblemMessages } from "@/components/form-fields"
 import { PresetCard } from "@/components/preset-card"
+import { useFormatAmount } from "@/components/privacy-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { formatAmount } from "@/lib/money"
 import { netWorth } from "@/lib/net-worth"
 import { offersPreset } from "@/lib/preset"
 import { addMonths, formatMonth, isMonth, monthOf, monthRange, periodTotals, type Month } from "@/lib/period-totals"
@@ -61,6 +61,7 @@ function NetWorth() {
   })
 
   const precisions = new Map(currencies.data?.currencies.map((currency) => [currency.code, currency.precision]))
+  const formatAmount = useFormatAmount()
   const failed = balances.find((query) => query.isError)
   const totals = netWorth(balances.flatMap((query) => query.data?.balances ?? []))
 
@@ -124,6 +125,7 @@ function IncomeAndExpenses() {
   const currencies = useQuery(listCurrenciesOptions())
 
   const precisions = new Map(currencies.data?.currencies.map((currency) => [currency.code, currency.precision]))
+  const formatAmount = useFormatAmount()
   const periods = periodTotals(totals.data?.totals ?? [], categories.data?.categories ?? [])
   const show = (next: Month) => navigate({ search: next === thisMonth ? {} : { month: next } })
 

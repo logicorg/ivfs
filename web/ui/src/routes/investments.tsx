@@ -13,6 +13,7 @@ import {
 import { BuyDialog } from "@/components/buy-dialog"
 import { ProblemMessages } from "@/components/form-fields"
 import { MarketValueCell } from "@/components/market-value-cell"
+import { useFormatAmount } from "@/components/privacy-provider"
 import { SellDialog } from "@/components/sell-dialog"
 import { TransferInDialog } from "@/components/transfer-in-dialog"
 import { VestDialog } from "@/components/vest-dialog"
@@ -24,7 +25,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useProviderChoices, type Choices } from "@/hooks/use-provider-choices"
 import { localDate } from "@/lib/dates"
 import { formatUnits, holdingRows, type HoldingRow, type Money } from "@/lib/holdings"
-import { formatAmount } from "@/lib/money"
 
 // InvestmentsSearch is the screen's filter, kept in the URL.
 type InvestmentsSearch = { includeSold?: boolean }
@@ -115,6 +115,10 @@ function HoldingTable({
   choices: Choices
 }) {
   // Today's value, asked once per asset however many accounts hold it.
+  // format shows a cost at its currency's precision, so an average cost is
+  // rounded for reading; the exact one stays in the ledger.
+  const formatAmount = useFormatAmount()
+  const format = ({ amount, currencyCode, precision }: Money) => formatAmount(amount, currencyCode, precision)
   const today = localDate(new Date())
   const assetIds = [...new Set(rows.map((row) => row.assetId))]
   const values = useQueries({
@@ -174,10 +178,4 @@ function HoldingTable({
       </TableBody>
     </Table>
   )
-}
-
-// format shows a cost at its currency's precision, so an average cost is
-// rounded for reading; the exact one stays in the ledger.
-function format({ amount, currencyCode, precision }: Money): string {
-  return formatAmount(amount, currencyCode, precision)
 }

@@ -12,12 +12,12 @@ import {
 } from "@/api/@tanstack/react-query.gen"
 import { DeleteAssetDialog, EditAssetDialog } from "@/components/asset-dialogs"
 import { ProblemMessages } from "@/components/form-fields"
+import { useFormatAmount } from "@/components/privacy-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { assetKindLabel } from "@/lib/assets"
 import { formatUnits, holdingRows, type HoldingRow, type Money } from "@/lib/holdings"
-import { formatAmount } from "@/lib/money"
 
 export const Route = createFileRoute("/assets/$id")({
   component: AssetDetail,
@@ -114,6 +114,10 @@ function AssetFacts({ asset }: { asset: Asset }) {
 }
 
 function HoldingTable({ rows }: { rows: HoldingRow[] }) {
+  // format shows a cost at its currency's precision, so an average cost is
+  // rounded for reading; the exact one stays in the ledger.
+  const formatAmount = useFormatAmount()
+  const format = ({ amount, currencyCode, precision }: Money) => formatAmount(amount, currencyCode, precision)
   if (rows.length === 0) {
     return <p className="text-muted-foreground">No account holds this asset.</p>
   }
@@ -156,10 +160,4 @@ function HoldingTable({ rows }: { rows: HoldingRow[] }) {
       </TableBody>
     </Table>
   )
-}
-
-// format shows a cost at its currency's precision, so an average cost is
-// rounded for reading; the exact one stays in the ledger.
-function format({ amount, currencyCode, precision }: Money): string {
-  return formatAmount(amount, currencyCode, precision)
 }

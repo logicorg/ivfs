@@ -1,10 +1,11 @@
 import type { AccountDeletionPreview } from "@/api"
-import { formatAmount } from "@/lib/money"
+import type { AmountFormat } from "@/lib/money"
 
 // describeDeletionPreview says what deleting an account would do, a sentence
 // a line, such as "Deletes 2 journal entries." The conflicts that would
-// refuse it are not among them.
-export function describeDeletionPreview(preview: AccountDeletionPreview, locale?: string): string[] {
+// refuse it are not among them. Amounts are shown with format, so privacy
+// mode reaches them too.
+export function describeDeletionPreview(preview: AccountDeletionPreview, format: AmountFormat): string[] {
   const deleted = countOf(preview.deletedEntries, preview.deletedMovementGroups)
   const kept = countOf(preview.keptEntries, preview.keptMovementGroups)
   if (!deleted && !kept) {
@@ -19,7 +20,7 @@ export function describeDeletionPreview(preview: AccountDeletionPreview, locale?
     lines.push(`Keeps ${kept}: each also touches an account that stays, so only this side moves to the untracked accounts.`)
   }
   for (const amount of preview.strayAmounts ?? []) {
-    lines.push(`Untracked accounts receives ${formatAmount(amount.amount, amount.currencyCode, undefined, locale)}.`)
+    lines.push(`Untracked accounts receives ${format(amount.amount, amount.currencyCode)}.`)
   }
   for (const units of preview.strayUnits ?? []) {
     lines.push(`Untracked accounts receives ${units.units} ${units.assetName}.`)

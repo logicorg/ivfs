@@ -18,12 +18,12 @@ import { DeleteDialog } from "@/components/delete-dialog"
 import { ProblemMessages } from "@/components/form-fields"
 import { JournalEntrySheet } from "@/components/journal-entry-sheet"
 import { OpeningBalanceDialog } from "@/components/opening-balance-dialog"
+import { useFormatAmount } from "@/components/privacy-provider"
 import { RenameDialog } from "@/components/rename-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDate } from "@/lib/dates"
-import { formatAmount } from "@/lib/money"
 import { canHaveOpeningBalance } from "@/lib/opening-balance"
 import { statementLines } from "@/lib/statement"
 
@@ -88,6 +88,7 @@ function StatementHeader({ balance }: { balance: Balance }) {
   const [deleting, setDeleting] = useState(false)
   const navigate = useNavigate()
   const path = { id: balance.ledgerAccountId }
+  const formatAmount = useFormatAmount()
 
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
@@ -153,6 +154,7 @@ function OpeningBalanceLine({ balance }: { balance: Balance }) {
   const currencies = useQuery(listCurrenciesOptions())
   const precision = currencies.data?.currencies.find((currency) => currency.id === balance.currencyId)?.precision
   const [setting, setSetting] = useState(false)
+  const formatAmount = useFormatAmount()
 
   if (!canHaveOpeningBalance(balance)) {
     return null
@@ -182,6 +184,7 @@ function OpeningBalanceLine({ balance }: { balance: Balance }) {
 
 // Entries lists the account's posted entries, a page at a time.
 function Entries({ account, onSelect }: { account: Balance; onSelect: (entryId: number) => void }) {
+  const formatAmount = useFormatAmount()
   const currencies = useQuery(listCurrenciesOptions())
   const precision = currencies.data?.currencies.find((currency) => currency.id === account.currencyId)?.precision
   const entries = useInfiniteQuery({
