@@ -7,7 +7,6 @@ import {
   Coins,
   Gem,
   LayoutDashboard,
-  LogOut,
   Tag,
   Tags,
   TrendingUp,
@@ -19,7 +18,6 @@ import {
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -28,10 +26,10 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { logoutPath } from "@/lib/session"
 
 // The screens, in the order the sidebar lists them. Each later batch adds
-// its own. Settings and system status live in the user menu instead.
+// its own. Settings, system status, and signing out live in the user menu
+// instead.
 const screens = [
   { to: "/", label: "Overview", icon: LayoutDashboard },
   { to: "/net-worth", label: "Net worth", icon: TrendingUp },
@@ -69,20 +67,6 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
-        {/* A form, not a fetch: the gateway answers with a redirect to the
-            provider's sign-out, which only a navigation follows. */}
-        <form method="post" action={logoutPath}>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton type="submit" tooltip="Sign out">
-                <LogOut />
-                <span>Sign out</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </form>
-      </SidebarFooter>
     </Sidebar>
   )
 }
