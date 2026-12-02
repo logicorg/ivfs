@@ -335,6 +335,10 @@ export type CreatedCounterparty = {
     id: number;
 };
 
+export type CreatedManualValue = {
+    id: number;
+};
+
 export type CreatedTag = {
     id: number;
 };
@@ -668,6 +672,50 @@ export type InsertCurrencyParams = {
 
 export type InsertCurrencyResult = {
     currencyId: number;
+};
+
+export type ManualValue = {
+    currencyId: number;
+    /**
+     * the UTC day the value was observed on
+     */
+    date: string;
+    id: number;
+    /**
+     * a decimal amount, as a string so it stays exact
+     */
+    value: string;
+};
+
+export type ManualValueChanges = {
+    currencyId?: number;
+    /**
+     * another day, which must have no value of its own
+     */
+    date?: string;
+    /**
+     * a decimal amount, as a string so it stays exact
+     */
+    value?: string;
+};
+
+export type ManualValueForm = {
+    currencyId: number;
+    /**
+     * the day the value is for; the asset can have one value a day
+     */
+    date: string;
+    /**
+     * what one unit was worth
+     */
+    value: string;
+};
+
+export type ManualValueList = {
+    /**
+     * oldest first
+     */
+    values: Array<ManualValue>;
 };
 
 export type Movement = {
@@ -1370,6 +1418,148 @@ export type UpdateAssetResponses = {
 };
 
 export type UpdateAssetResponse = UpdateAssetResponses[keyof UpdateAssetResponses];
+
+export type ListManualAssetValuesData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/assets/{id}/manual-values';
+};
+
+export type ListManualAssetValuesErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type ListManualAssetValuesError = ListManualAssetValuesErrors[keyof ListManualAssetValuesErrors];
+
+export type ListManualAssetValuesResponses = {
+    /**
+     * OK
+     */
+    200: ManualValueList;
+};
+
+export type ListManualAssetValuesResponse = ListManualAssetValuesResponses[keyof ListManualAssetValuesResponses];
+
+export type CreateManualAssetValueData = {
+    body: ManualValueForm;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/api/assets/{id}/manual-values';
+};
+
+export type CreateManualAssetValueErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type CreateManualAssetValueError = CreateManualAssetValueErrors[keyof CreateManualAssetValueErrors];
+
+export type CreateManualAssetValueResponses = {
+    /**
+     * OK
+     */
+    200: CreatedManualValue;
+};
+
+export type CreateManualAssetValueResponse = CreateManualAssetValueResponses[keyof CreateManualAssetValueResponses];
+
+export type DeleteManualAssetValueData = {
+    body?: never;
+    path: {
+        id: number;
+        valueId: number;
+    };
+    query?: never;
+    url: '/api/assets/{id}/manual-values/{valueId}';
+};
+
+export type DeleteManualAssetValueErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type DeleteManualAssetValueError = DeleteManualAssetValueErrors[keyof DeleteManualAssetValueErrors];
+
+export type DeleteManualAssetValueResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteManualAssetValueResponse = DeleteManualAssetValueResponses[keyof DeleteManualAssetValueResponses];
+
+export type UpdateManualAssetValueData = {
+    body: ManualValueChanges;
+    path: {
+        id: number;
+        valueId: number;
+    };
+    query?: never;
+    url: '/api/assets/{id}/manual-values/{valueId}';
+};
+
+export type UpdateManualAssetValueErrors = {
+    /**
+     * Not Found
+     */
+    404: ErrorModel;
+    /**
+     * Conflict
+     */
+    409: ErrorModel;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type UpdateManualAssetValueError = UpdateManualAssetValueErrors[keyof UpdateManualAssetValueErrors];
+
+export type UpdateManualAssetValueResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UpdateManualAssetValueResponse = UpdateManualAssetValueResponses[keyof UpdateManualAssetValueResponses];
 
 export type ListAssetValuesData = {
     body?: never;

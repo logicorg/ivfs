@@ -173,6 +173,10 @@ export const zCreatedCounterparty = z.object({
     id: z.int()
 });
 
+export const zCreatedManualValue = z.object({
+    id: z.int()
+});
+
 export const zCreatedTag = z.object({
     id: z.int()
 });
@@ -287,6 +291,29 @@ export const zInsertCurrencyParams = z.object({
 
 export const zInsertCurrencyResult = z.object({
     currencyId: z.int()
+});
+
+export const zManualValue = z.object({
+    currencyId: z.int(),
+    date: z.iso.date(),
+    id: z.int(),
+    value: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/)
+});
+
+export const zManualValueChanges = z.object({
+    currencyId: z.int().gte(1).optional(),
+    date: z.iso.date().optional(),
+    value: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/).optional()
+});
+
+export const zManualValueForm = z.object({
+    currencyId: z.int().gte(1),
+    date: z.iso.date(),
+    value: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/)
+});
+
+export const zManualValueList = z.object({
+    values: z.array(zManualValue)
 });
 
 export const zMovement = z.object({
@@ -734,6 +761,48 @@ export const zUpdateAssetPath = z.object({
  * No Content
  */
 export const zUpdateAssetResponse = z.void();
+
+export const zListManualAssetValuesPath = z.object({
+    id: z.int().gte(1)
+});
+
+/**
+ * OK
+ */
+export const zListManualAssetValuesResponse = zManualValueList;
+
+export const zCreateManualAssetValueBody = zManualValueForm;
+
+export const zCreateManualAssetValuePath = z.object({
+    id: z.int().gte(1)
+});
+
+/**
+ * OK
+ */
+export const zCreateManualAssetValueResponse = zCreatedManualValue;
+
+export const zDeleteManualAssetValuePath = z.object({
+    id: z.int().gte(1),
+    valueId: z.int().gte(1)
+});
+
+/**
+ * No Content
+ */
+export const zDeleteManualAssetValueResponse = z.void();
+
+export const zUpdateManualAssetValueBody = zManualValueChanges;
+
+export const zUpdateManualAssetValuePath = z.object({
+    id: z.int().gte(1),
+    valueId: z.int().gte(1)
+});
+
+/**
+ * No Content
+ */
+export const zUpdateManualAssetValueResponse = z.void();
 
 export const zListAssetValuesPath = z.object({
     id: z.int().gte(1)

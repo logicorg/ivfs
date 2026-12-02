@@ -18,10 +18,27 @@ func (s *UnitTestSuite) Test_DeleteAssetValue() {
 	}
 	s.InsertAsset(s.T(), asset)
 
+	other := &model.Asset{Name: "other asset", Ticker: new("OTHR"), Kind: model.AssetKindStock}
+	s.InsertAsset(s.T(), other)
+
 	tcs := map[string]struct {
 		params func(assetValue *model.AssetValue) avt.DeleteAssetValueParams
-		expErr bool
+		// wantKept is whether the value is still there after a delete that
+		// does not reach it.
+		wantKept bool
+		expErr   bool
 	}{
+		"by ID and its asset": {
+			params: func(assetValue *model.AssetValue) avt.DeleteAssetValueParams {
+				return avt.DeleteAssetValueParams{ID: assetValue.ID, AssetID: assetValue.AssetID}
+			},
+		},
+		"by ID through another asset": {
+			params: func(assetValue *model.AssetValue) avt.DeleteAssetValueParams {
+				return avt.DeleteAssetValueParams{ID: assetValue.ID, AssetID: other.ID}
+			},
+			wantKept: true,
+		},
 		"nominal by ID": {
 			params: func(assetValue *model.AssetValue) avt.DeleteAssetValueParams {
 				return avt.DeleteAssetValueParams{ID: assetValue.ID}
@@ -57,7 +74,7 @@ func (s *UnitTestSuite) Test_DeleteAssetValue() {
 
 			exists, err := s.DB.NewSelect().Model((*model.AssetValue)(nil)).Where("id = ?", assetValue.ID).Exists(s.T().Context())
 			require.NoError(s.T(), err)
-			require.False(s.T(), exists)
+			require.Equal(s.T(), tc.wantKept, exists)
 		})
 
 		temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.AssetValue)(nil), assetValue.ID)
