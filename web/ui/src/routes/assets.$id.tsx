@@ -253,9 +253,3 @@ function ManualValueTable({
     </Table>
   )
 }
-
-// format shows a cost at its currency's precision, so an average cost is
-// rounded for reading; the exact one stays in the ledger.
-function format({ amount, currencyCode, precision }: Money): string {
-  return formatAmount(amount, currencyCode, precision)
-}
