@@ -832,6 +832,18 @@
         ],
         "type": "object"
       },
+      "CreatedManualValue": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "CreatedTag": {
         "additionalProperties": false,
         "properties": {
@@ -1561,6 +1573,104 @@
         },
         "required": [
           "currencyId"
+        ],
+        "type": "object"
+      },
+      "ManualValue": {
+        "additionalProperties": false,
+        "properties": {
+          "currencyId": {
+            "type": "integer"
+          },
+          "date": {
+            "description": "the UTC day the value was observed on",
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "value": {
+            "description": "a decimal amount, as a string so it stays exact",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "value",
+          "currencyId"
+        ],
+        "type": "object"
+      },
+      "ManualValueChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "currencyId": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "date": {
+            "description": "another day, which must have no value of its own",
+            "format": "date",
+            "type": "string"
+          },
+          "value": {
+            "description": "a decimal amount, as a string so it stays exact",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ManualValueForm": {
+        "additionalProperties": false,
+        "properties": {
+          "currencyId": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "date": {
+            "description": "the day the value is for; the asset can have one value a day",
+            "format": "date",
+            "type": "string"
+          },
+          "value": {
+            "description": "what one unit was worth",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "value",
+          "currencyId"
+        ],
+        "type": "object"
+      },
+      "ManualValueList": {
+        "additionalProperties": false,
+        "properties": {
+          "values": {
+            "description": "oldest first",
+            "items": {
+              "$ref": "#/components/schemas/ManualValue"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "values"
         ],
         "type": "object"
       },
@@ -3075,6 +3185,277 @@
           }
         },
         "summary": "Change an asset's name, ticker, ISIN, or description",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/assets/{id}/manual-values": {
+      "get": {
+        "operationId": "list-manual-asset-values",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualValueList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the values of an asset entered by hand",
+        "tags": [
+          "assets"
+        ]
+      },
+      "post": {
+        "description": "An asset has one value a day, in any currency. Entering the same value again returns it; another one on a day that has a value is a conflict, and changes nothing.",
+        "operationId": "create-manual-asset-value",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualValueForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedManualValue"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Enter the value of an asset on a day",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/assets/{id}/manual-values/{valueId}": {
+      "delete": {
+        "description": "Deleting a value that does not exist, or is another asset's, changes nothing.",
+        "operationId": "delete-manual-asset-value",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "valueId",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a value entered by hand",
+        "tags": [
+          "assets"
+        ]
+      },
+      "patch": {
+        "description": "A value of another asset is not found. Moving it to a day that has another value is a conflict, and changes nothing.",
+        "operationId": "update-manual-asset-value",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "valueId",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualValueChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change the day, value, or currency of a value entered by hand",
         "tags": [
           "assets"
         ]

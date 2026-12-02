@@ -16,12 +16,14 @@ type InsertAssetValueParams struct {
 	Value      decimal.Decimal
 }
 
+// Validate checks the asset, currency, and date are set, and the value fits
+// the column.
 func (p *InsertAssetValueParams) Validate() error {
 	err := cuego.Validate(p)
 	if err != nil {
 		return errors.ValidationError{Err: err}
 	}
-	return nil
+	return checkScale(p.Value)
 }
 
 // InsertAssetValueResult is the result of an insert asset value operation

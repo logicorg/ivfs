@@ -10,7 +10,9 @@ import (
 	"github.com/logicorg/ivfs/pkg/model"
 )
 
-// DeleteAssetValue is the activity to delete an AssetValue
+// DeleteAssetValue deletes the value with ID, or every value of the asset
+// with AssetID. Deleting what is not there changes nothing, so a retry is
+// harmless.
 func (a *AssetValueActivity) DeleteAssetValue(ctx context.Context, params avt.DeleteAssetValueParams) (*avt.DeleteAssetValueResult, error) {
 	db, err := a.Pools.For(ctx)
 	if err != nil {
@@ -21,11 +23,14 @@ func (a *AssetValueActivity) DeleteAssetValue(ctx context.Context, params avt.De
 		return nil, errors.ErrMissingRequiredParameter{Parameters: []string{"ID", "AssetID"}}
 	}
 
+	// With both, the value has to be one of the asset's, so a caller cannot
+	// reach it through the wrong asset.
 	query := db.NewDelete().Model((*model.AssetValue)(nil))
 	if params.ID > 0 {
 		query.Where("id = ?", params.ID)
-	} else {
-		query = query.Where("asset_id = ?", params.AssetID)
+	}
+	if params.AssetID > 0 {
+		query.Where("asset_id = ?", params.AssetID)
 	}
 
 	_, err = query.Exec(ctx)

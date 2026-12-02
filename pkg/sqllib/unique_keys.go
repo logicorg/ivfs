@@ -38,6 +38,11 @@ var uniqueKeys = []string{
 	`CREATE UNIQUE INDEX IF NOT EXISTS counterparty_name_lower_key ON ledger.counterparty (lower(name))`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS tag_name_lower_key ON tag.tag (lower(name))`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS asset_name_lower_key ON asset.asset (lower(name))`,
+	// The value of a day is the latest observed before it ends, whatever its
+	// currency, so two on one day would tie. The expression must match the
+	// one value.valueOnDay queries with.
+	`CREATE UNIQUE INDEX IF NOT EXISTS asset_value_asset_utc_day_key
+		ON asset.asset_value (asset_id, ((observed_at AT TIME ZONE 'UTC')::date))`,
 }
 
 func ensureUniqueKeys(ctx context.Context, db *bun.DB) error {
