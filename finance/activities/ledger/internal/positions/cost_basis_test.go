@@ -79,6 +79,10 @@ func Test_ReplayCostBasis(t *testing.T) {
 			steps: []step{{units: "-5"}, {units: "10", basis: "100", currency: eur}},
 			want:  map[int64]replayed{1: {units: "5", amounts: map[int64]string{eur: "100"}, unknown: true}},
 		},
+		"selling more than held makes it unknown": {
+			steps: []step{{units: "10", basis: "100", currency: eur}, {units: "-15"}, {units: "10", basis: "200", currency: eur}},
+			want:  map[int64]replayed{1: {units: "5", amounts: map[int64]string{eur: "300"}, unknown: true}},
+		},
 		"a sale of a holding that cost nothing stays known": {
 			steps: []step{{units: "10", basis: "0", currency: eur}, {units: "-4"}},
 			want:  map[int64]replayed{1: {units: "6", amounts: map[int64]string{}}},
@@ -194,27 +198,31 @@ func Test_ReplayRemovals(t *testing.T) {
 		},
 		"a sale while the basis is unknown removes an unknown": {
 			steps: []step{{units: "10", basis: "100", currency: eur}, {units: "5"}, {units: "-3"}},
-			want:  map[int64]removed{3: {unknown: true}},
+			want:  map[int64]removed{3: {amount: "0", unknown: true}},
 		},
 		"selling every unit of an unknown basis removes an unknown, and the next sale is known": {
 			steps: []step{{units: "10", basis: "100", currency: eur}, {units: "5"}, {units: "-15"}, {units: "4", basis: "40", currency: eur}, {units: "-2"}},
-			want:  map[int64]removed{3: {unknown: true}, 5: {currency: eur, amount: "20"}},
+			want:  map[int64]removed{3: {amount: "0", unknown: true}, 5: {currency: eur, amount: "20"}},
 		},
 		"a sale of a basis in two currencies removes an unknown": {
 			steps: []step{{units: "10", basis: "100", currency: eur}, {units: "10", basis: "50", currency: usd}, {units: "-5"}},
-			want:  map[int64]removed{3: {unknown: true}},
+			want:  map[int64]removed{3: {amount: "0", unknown: true}},
 		},
 		"selling every unit of a basis in two currencies removes an unknown": {
 			steps: []step{{units: "10", basis: "100", currency: eur}, {units: "10", basis: "50", currency: usd}, {units: "-20"}},
-			want:  map[int64]removed{3: {unknown: true}},
+			want:  map[int64]removed{3: {amount: "0", unknown: true}},
 		},
 		"a sale of units not held removes an unknown": {
 			steps: []step{{units: "-5"}},
-			want:  map[int64]removed{1: {unknown: true}},
+			want:  map[int64]removed{1: {amount: "0", unknown: true}},
 		},
 		"selling more than held removes an unknown": {
 			steps: []step{{units: "10", basis: "100", currency: eur}, {units: "-15"}},
-			want:  map[int64]removed{2: {unknown: true}},
+			want:  map[int64]removed{2: {amount: "0", unknown: true}},
+		},
+		"after selling more than held, the next sale is unknown until every unit is sold": {
+			steps: []step{{units: "10", basis: "100", currency: eur}, {units: "-15"}, {units: "10", basis: "200", currency: eur}, {units: "-2"}, {units: "-3"}, {units: "4", basis: "40", currency: eur}, {units: "-1"}},
+			want:  map[int64]removed{2: {amount: "0", unknown: true}, 4: {amount: "0", unknown: true}, 5: {amount: "0", unknown: true}, 7: {currency: eur, amount: "10"}},
 		},
 		"a reverse split removes nothing": {
 			steps: []step{{units: "10", basis: "100", currency: eur}, {units: "-5", kind: model.PositionMovementSplit}},
@@ -226,7 +234,7 @@ func Test_ReplayRemovals(t *testing.T) {
 		},
 		"positions are replayed apart": {
 			steps: []step{{units: "10", basis: "100", currency: eur}, {asset: 2, units: "5"}, {units: "-5"}, {asset: 2, units: "-1"}},
-			want:  map[int64]removed{3: {currency: eur, amount: "50"}, 4: {unknown: true}},
+			want:  map[int64]removed{3: {currency: eur, amount: "50"}, 4: {amount: "0", unknown: true}},
 		},
 	}
 
@@ -237,9 +245,6 @@ func Test_ReplayRemovals(t *testing.T) {
 			got := make(map[int64]removed, len(removals))
 			for id, removal := range removals {
 				got[id] = removed{currency: removal.CurrencyID, amount: removal.Amount.String(), unknown: removal.Unknown}
-				if removal.Unknown {
-					got[id] = removed{unknown: true}
-				}
 			}
 			require.Equal(t, tc.want, got)
 		})
