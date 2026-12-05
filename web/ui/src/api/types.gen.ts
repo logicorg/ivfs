@@ -382,7 +382,7 @@ export type CurrencyFlows = {
     currencyCode: string;
     currencyId: number;
     /**
-     * a sale had a cost that cannot be told, so it counts at cost, without a gain or a loss
+     * a sale had a cost that cannot be told, so it has no gain or loss and lowers invested by what it received
      */
     gainUnknown: boolean;
     /**

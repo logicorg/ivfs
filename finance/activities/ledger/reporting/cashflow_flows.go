@@ -35,14 +35,6 @@ type flowRow struct {
 	Debits             decimal.Decimal `bun:"debits"`
 }
 
-// sale is a trade movement that decreased the units, in an entry the period
-// counts.
-type sale struct {
-	ID                 int64 `bun:"id"`
-	JournalEntryID     int64 `bun:"journal_entry_id"`
-	FinancialAccountID int64 `bun:"financial_account_id"`
-}
-
 // CashflowFlows reports, by currency, what moved into and out of investments,
 // other currencies, and debts over the posted entries of a period, besides
 // the income and expenses CategoryTotals reports. An entry with a posting to
@@ -62,63 +54,53 @@ func (a *Activities) CashflowFlows(ctx context.Context, params rpt.CashflowFlows
 	if err := flowRowsQuery(db, params).Scan(ctx, &rows); err != nil {
 		return nil, fmt.Errorf("net cashflow balances: %w", err)
 	}
-	var sales []sale
-	if err := salesQuery(db, params).Scan(ctx, &sales); err != nil {
-		return nil, fmt.Errorf("load sales: %w", err)
+	var brokerages []int64
+	for _, row := range rows {
+		if row.Class == flowInvestments && !slices.Contains(brokerages, *row.FinancialAccountID) {
+			brokerages = append(brokerages, *row.FinancialAccountID)
+		}
 	}
-	removals := map[int64]positions.Removal{}
-	if len(sales) > 0 {
-		// A sale's removal depends only on the movements before it, so the
-		// history is replayed without an end.
-		var movements []model.PositionMovement
-		if err := positions.CostBasisMovementsQuery(db, positions.Filter{}).Scan(ctx, &movements); err != nil {
+	var movements []model.PositionMovement
+	if len(brokerages) > 0 {
+		// A sale's removal depends only on the movements of its position before
+		// it, and a movement of an entry occurs when the entry does.
+		query := positions.CostBasisMovementsQuery(db, positions.Filter{}).
+			Where("pm.financial_account_id IN (?)", bun.List(brokerages)).
+			Where("pm.occurred_at < ?", params.To)
+		if err := query.Scan(ctx, &movements); err != nil {
 			return nil, fmt.Errorf("load position movements: %w", err)
 		}
-		_, removals = positions.ReplayRemovals(movements)
 	}
 
-	return &rpt.CashflowFlowsResult{Flows: sumFlows(rows, sales, removals)}, nil
+	return &rpt.CashflowFlowsResult{Flows: sumFlows(rows, movements)}, nil
 }
 
 // flowRowsQuery nets each counted entry's postings to "Investments", to
 // "FX clearing", and to liabilities.
 func flowRowsQuery(db bun.IDB, params rpt.CashflowFlowsParams) *bun.SelectQuery {
-	class := bun.Safe(fmt.Sprintf(`CASE
-		WHEN la.kind = '%s' THEN '%s'
-		WHEN la.financial_account_id IS NULL THEN '%s'
-		ELSE '%s' END`, model.LedgerAccountLiability, flowLiability, flowFXClearing, flowInvestments))
+	class := db.NewRaw(`CASE WHEN la.kind = ? THEN ? WHEN la.financial_account_id IS NULL THEN ? ELSE ? END`,
+		model.LedgerAccountLiability, flowLiability, flowFXClearing, flowInvestments)
+	// Only investments are told apart by financial account, to match a sale's
+	// proceeds to its own brokerage.
+	financialAccount := db.NewRaw("CASE WHEN la.kind = ? THEN NULL ELSE la.financial_account_id END", model.LedgerAccountLiability)
 	query := db.NewSelect().
 		TableExpr("ledger.posting AS p").
 		Join("JOIN ledger.journal_entry AS je ON je.id = p.journal_entry_id").
 		Join("JOIN ledger.ledger_account AS la ON la.id = p.ledger_account_id").
 		Join("JOIN currency.currency AS c ON c.id = la.currency_id").
 		ColumnExpr("p.journal_entry_id").
-		ColumnExpr("? AS class", class).
-		// Only investments are told apart by financial account, to match a
-		// sale's proceeds to its own brokerage.
-		ColumnExpr("CASE WHEN la.kind = ? THEN NULL ELSE la.financial_account_id END AS financial_account_id", model.LedgerAccountLiability).
+		ColumnExpr("(?) AS class", class).
+		ColumnExpr("(?) AS financial_account_id", financialAccount).
 		ColumnExpr("la.currency_id").
 		ColumnExpr("c.code AS currency_code").
-		ColumnExpr("SUM(CASE WHEN p.side = 'debit' THEN p.amount ELSE -p.amount END) AS debits").
+		ColumnExpr("SUM(CASE WHEN p.side = ? THEN p.amount ELSE -p.amount END) AS debits", model.PostingDebit).
 		WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 			return q.
 				Where("la.kind = ?", model.LedgerAccountLiability).
 				WhereOr("la.kind = ? AND la.financial_account_id IS NULL AND lower(la.name) = lower(?)", model.LedgerAccountAsset, lt.FXClearingAccountName).
 				WhereOr("la.kind = ? AND la.financial_account_id IS NOT NULL AND lower(la.name) = lower(?)", model.LedgerAccountAsset, model.BrokerageInvestmentsBalance)
 		}).
-		GroupExpr("p.journal_entry_id, 2, 3, la.currency_id, c.code")
-	return whereCountedEntry(query, params)
-}
-
-// salesQuery selects the sales of the counted entries.
-func salesQuery(db bun.IDB, params rpt.CashflowFlowsParams) *bun.SelectQuery {
-	query := db.NewSelect().
-		Model((*model.PositionMovement)(nil)).
-		Join("JOIN ledger.journal_entry AS je ON je.id = pm.journal_entry_id").
-		ColumnExpr("pm.id, pm.journal_entry_id, pm.financial_account_id").
-		Where("pm.kind = ?", model.PositionMovementTrade).
-		Where("pm.units_delta < 0").
-		OrderExpr("pm.id")
+		GroupExpr("p.journal_entry_id, (?), (?), la.currency_id, c.code", class, financialAccount)
 	return whereCountedEntry(query, params)
 }
 
@@ -138,7 +120,9 @@ func whereCountedEntry(query *bun.SelectQuery, params rpt.CashflowFlowsParams) *
 // proceedsKey is a sale's entry and brokerage, which find its proceeds.
 type proceedsKey struct{ journalEntryID, financialAccountID int64 }
 
-func sumFlows(rows []flowRow, sales []sale, removals map[int64]positions.Removal) []rpt.CashflowFlows {
+// sumFlows sums the rows by currency, and measures the gain of each sale among
+// the replayed movements whose entry and brokerage have a row of investments.
+func sumFlows(rows []flowRow, movements []model.PositionMovement) []rpt.CashflowFlows {
 	byCurrency := map[int64]*rpt.CashflowFlows{}
 	flowsOf := func(currencyID int64, code string) *rpt.CashflowFlows {
 		flows, ok := byCurrency[currencyID]
@@ -176,20 +160,24 @@ func sumFlows(rows []flowRow, sales []sale, removals map[int64]positions.Removal
 		}
 	}
 
+	_, removals := positions.ReplayRemovals(movements)
+	var sales []model.PositionMovement
 	salesPerEntry := map[proceedsKey]int{}
-	for _, s := range sales {
-		salesPerEntry[proceedsKey{s.JournalEntryID, s.FinancialAccountID}]++
-	}
-	for _, s := range sales {
-		key := proceedsKey{s.JournalEntryID, s.FinancialAccountID}
-		received := proceeds[key]
-		if len(received) == 0 {
-			// Nothing reached "Investments", so there is no currency to
-			// report a gain in.
+	for _, m := range movements {
+		if m.Kind != model.PositionMovementTrade || !m.UnitsDelta.IsNegative() || m.JournalEntryID == nil {
 			continue
 		}
-		removal, replayed := removals[s.ID]
-		known := replayed && !removal.Unknown && len(received) == 1 && salesPerEntry[key] == 1 &&
+		key := proceedsKey{*m.JournalEntryID, m.FinancialAccountID}
+		if _, counted := proceeds[key]; counted {
+			sales = append(sales, m)
+			salesPerEntry[key]++
+		}
+	}
+	for _, sale := range sales {
+		key := proceedsKey{*sale.JournalEntryID, sale.FinancialAccountID}
+		received := proceeds[key]
+		removal := removals[sale.ID]
+		known := !removal.Unknown && len(received) == 1 && salesPerEntry[key] == 1 &&
 			(removal.CurrencyID == 0 || removal.CurrencyID == received[0].CurrencyID)
 		if !known {
 			for _, row := range received {

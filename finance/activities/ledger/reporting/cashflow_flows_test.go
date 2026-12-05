@@ -26,12 +26,13 @@ type units struct {
 	currency *model.Currency
 }
 
-// booking is an entry with its legs and at most one movement, or, without
-// legs, a movement of its own.
+// booking is an entry with its legs and movements, posted unless a draft, or,
+// without legs, a movement of its own.
 type booking struct {
-	at   time.Time
-	legs []leg
-	move *units
+	at    time.Time
+	legs  []leg
+	moves []units
+	draft bool
 }
 
 // flows is a CashflowFlows wanted, its zero amounts left empty.
@@ -63,12 +64,15 @@ func (s *UnitTestSuite) Test_CashflowFlows() {
 	income := account(euro, nil, lt.IncomeAccountName, model.LedgerAccountIncome)
 	expenses := account(euro, nil, lt.ExpensesAccountName, model.LedgerAccountExpense)
 	dollarExpenses := account(dollar, nil, lt.ExpensesAccountName, model.LedgerAccountExpense)
+	dollarBrokerCash := account(dollar, broker, model.BrokerageCashBalance, model.LedgerAccountAsset)
+	dollarInvestments := account(dollar, broker, model.BrokerageInvestmentsBalance, model.LedgerAccountAsset)
 	fxEuro := account(euro, nil, lt.FXClearingAccountName, model.LedgerAccountAsset)
 	fxDollar := account(dollar, nil, lt.FXClearingAccountName, model.LedgerAccountAsset)
 	opening := account(euro, nil, lt.OpeningBalancesAccountName, model.LedgerAccountEquity)
 	amex := account(euro, bank, "Amex card balance", model.LedgerAccountLiability)
 	visa := account(euro, bank, "Visa card balance", model.LedgerAccountLiability)
 	principal := account(euro, bank, "Principal", model.LedgerAccountLiability)
+	dollarCard := account(dollar, bank, "Dollar card balance", model.LedgerAccountLiability)
 
 	december := time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)
 	january := december.AddDate(0, 1, 0)
@@ -76,14 +80,14 @@ func (s *UnitTestSuite) Test_CashflowFlows() {
 
 	// vest is 100 units vested at 10 with 40 withheld for 400 of tax.
 	vest := booking{at: january,
-		legs: []leg{{investments, "1000"}, {income, "-1000"}, {expenses, "400"}, {investments, "-400"}},
-		move: &units{kind: model.PositionMovementVest, delta: 60, basis: "600", currency: euro},
+		legs:  []leg{{investments, "1000"}, {income, "-1000"}, {expenses, "400"}, {investments, "-400"}},
+		moves: []units{{kind: model.PositionMovementVest, delta: 60, basis: "600", currency: euro}},
 	}
 	// sell sells units for proceeds, net of fees.
 	sell := func(at time.Time, delta int64, proceeds string) booking {
 		return booking{at: at,
-			legs: []leg{{brokerCash, proceeds}, {investments, "-" + proceeds}},
-			move: &units{kind: model.PositionMovementTrade, delta: delta},
+			legs:  []leg{{brokerCash, proceeds}, {investments, "-" + proceeds}},
+			moves: []units{{kind: model.PositionMovementTrade, delta: delta}},
 		}
 	}
 
@@ -143,7 +147,7 @@ func (s *UnitTestSuite) Test_CashflowFlows() {
 		},
 		"a sale removes the average cost of the whole holding": {
 			bookings: []booking{
-				{at: december, legs: []leg{{investments, "300"}, {brokerCash, "-300"}}, move: &units{kind: model.PositionMovementTrade, delta: 60, basis: "300", currency: euro}},
+				{at: december, legs: []leg{{investments, "300"}, {brokerCash, "-300"}}, moves: []units{{kind: model.PositionMovementTrade, delta: 60, basis: "300", currency: euro}}},
 				vest,
 				sell(january.AddDate(0, 0, 1), -60, "600"),
 			},
@@ -151,28 +155,71 @@ func (s *UnitTestSuite) Test_CashflowFlows() {
 		},
 		"a sale in the period of a vest before it": {
 			bookings: []booking{
-				{at: december, legs: vest.legs, move: vest.move},
+				{at: december, legs: vest.legs, moves: vest.moves},
 				sell(january, -60, "900"),
 			},
 			want: map[string]flows{"EUR": {invested: "-600", gain: "300"}},
 		},
-		"a sale of units with an unknown cost counts at cost": {
+		"a sale of units with an unknown cost lowers invested by what it received": {
 			bookings: []booking{
-				{at: december, move: &units{kind: model.PositionMovementTransferIn, delta: 10}},
+				{at: december, moves: []units{{kind: model.PositionMovementTransferIn, delta: 10}}},
 				sell(january, -10, "100"),
 			},
 			want: map[string]flows{"EUR": {invested: "-100", unknown: true}},
 		},
 		"a sale with a cost in another currency is unknown": {
 			bookings: []booking{
-				{at: december, legs: []leg{{investments, "100"}, {brokerCash, "-100"}}, move: &units{kind: model.PositionMovementTrade, delta: 10, basis: "110", currency: dollar}},
+				{at: december, legs: []leg{{investments, "100"}, {brokerCash, "-100"}}, moves: []units{{kind: model.PositionMovementTrade, delta: 10, basis: "110", currency: dollar}}},
 				sell(january, -10, "150"),
 			},
 			want: map[string]flows{"EUR": {invested: "-150", unknown: true}},
 		},
+		"a draft is left out": {
+			bookings: []booking{
+				{at: january, legs: []leg{{expenses, "45"}, {amex, "-45"}}, draft: true},
+				{at: january, legs: vest.legs, moves: vest.moves, draft: true},
+			},
+			want: map[string]flows{},
+		},
+		"the units left after a sale keep its average cost": {
+			bookings: []booking{
+				{at: december, legs: vest.legs, moves: vest.moves},
+				sell(january, -20, "250"),
+				sell(january.AddDate(0, 0, 1), -40, "360"),
+			},
+			want: map[string]flows{"EUR": {invested: "-600", gain: "50", loss: "40"}},
+		},
+		"two sales in one entry are unknown": {
+			bookings: []booking{
+				{at: december, legs: vest.legs, moves: vest.moves},
+				{at: january,
+					legs:  []leg{{brokerCash, "700"}, {investments, "-700"}},
+					moves: []units{{kind: model.PositionMovementTrade, delta: -20}, {kind: model.PositionMovementTrade, delta: -40}},
+				},
+			},
+			want: map[string]flows{"EUR": {invested: "-700", unknown: true}},
+		},
+		"a sale with proceeds in two currencies is unknown in both": {
+			bookings: []booking{
+				{at: december, legs: vest.legs, moves: vest.moves},
+				{at: january,
+					legs:  []leg{{brokerCash, "300"}, {investments, "-300"}, {dollarBrokerCash, "350"}, {dollarInvestments, "-350"}},
+					moves: []units{{kind: model.PositionMovementTrade, delta: -60}},
+				},
+			},
+			want: map[string]flows{"EUR": {invested: "-300", unknown: true}, "USD": {invested: "-350", unknown: true}},
+		},
+		"debts in two currencies are reported apart": {
+			bookings: []booking{
+				{at: january, legs: []leg{{expenses, "45"}, {amex, "-45"}}},
+				{at: january, legs: []leg{{dollarExpenses, "60"}, {dollarCard, "-60"}}},
+				{at: january, legs: []leg{{dollarCard, "20"}, {dollarCash, "-20"}}},
+			},
+			want: map[string]flows{"EUR": {borrowed: "45"}, "USD": {borrowed: "60", repaid: "20"}},
+		},
 		"opening balances, transfers between own accounts and other periods are left out": {
 			bookings: []booking{
-				{at: january, legs: []leg{{investments, "500"}, {opening, "-500"}}, move: &units{kind: model.PositionMovementTransferIn, delta: 5, basis: "500", currency: euro}},
+				{at: january, legs: []leg{{investments, "500"}, {opening, "-500"}}, moves: []units{{kind: model.PositionMovementTransferIn, delta: 5, basis: "500", currency: euro}}},
 				{at: january, legs: []leg{{brokerCash, "100"}, {cash, "-100"}}},
 				{at: december, legs: []leg{{amex, "-50"}, {expenses, "50"}}},
 				{at: february, legs: []leg{{amex, "-50"}, {expenses, "50"}}},
@@ -210,10 +257,10 @@ func (s *UnitTestSuite) Test_CashflowFlows() {
 		var entryIDs, movementIDs []int64
 		for _, b := range tc.bookings {
 			var movements []*model.PositionMovement
-			if b.move != nil {
-				m := &model.PositionMovement{Kind: b.move.kind, FinancialAccountID: *broker, AssetID: asset.ID, UnitsDelta: decimal.NewFromInt(b.move.delta), OccurredAt: b.at}
-				if b.move.currency != nil {
-					m.CostBasisAmount, m.CostBasisCurrencyID = new(decimal.RequireFromString(b.move.basis)), &b.move.currency.ID
+			for _, u := range b.moves {
+				m := &model.PositionMovement{Kind: u.kind, FinancialAccountID: *broker, AssetID: asset.ID, UnitsDelta: decimal.NewFromInt(u.delta), OccurredAt: b.at}
+				if u.currency != nil {
+					m.CostBasisAmount, m.CostBasisCurrencyID = new(decimal.RequireFromString(u.basis)), &u.currency.ID
 				}
 				movements = append(movements, m)
 			}
@@ -231,7 +278,11 @@ func (s *UnitTestSuite) Test_CashflowFlows() {
 				postings[n] = model.Posting{LedgerAccountID: l.account.ID, Amount: amount, Side: side}
 			}
 			entry := &model.JournalEntry{OccurredAt: b.at}
-			temporaltesting.InsertPostedJournalEntryWithMovements(s.T(), s.DB, entry, postings, movements)
+			if b.draft {
+				temporaltesting.InsertDraftJournalEntryWithMovements(s.T(), s.DB, entry, postings, movements)
+			} else {
+				temporaltesting.InsertPostedJournalEntryWithMovements(s.T(), s.DB, entry, postings, movements)
+			}
 			entryIDs = append(entryIDs, entry.ID)
 		}
 

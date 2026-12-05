@@ -20,7 +20,7 @@ type CurrencyFlows struct {
 	Invested     gateway.Amount `json:"invested" doc:"net put into investments at cost; negative when more came out at cost than went in"`
 	RealisedGain gateway.Amount `json:"realisedGain" doc:"what sales received above the average cost of the units sold"`
 	RealisedLoss gateway.Amount `json:"realisedLoss" doc:"what sales received below the average cost of the units sold, positive"`
-	GainUnknown  bool           `json:"gainUnknown" doc:"a sale had a cost that cannot be told, so it counts at cost, without a gain or a loss"`
+	GainUnknown  bool           `json:"gainUnknown" doc:"a sale had a cost that cannot be told, so it has no gain or loss and lowers invested by what it received"`
 	ConvertedIn  gateway.Amount `json:"convertedIn" doc:"what conversions brought into this currency, without their fees"`
 	ConvertedOut gateway.Amount `json:"convertedOut" doc:"what conversions took out of this currency, without their fees"`
 	Borrowed     gateway.Amount `json:"borrowed" doc:"the increase of debts, netted within each entry"`

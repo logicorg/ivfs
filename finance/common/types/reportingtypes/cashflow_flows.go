@@ -24,32 +24,39 @@ func (p *CashflowFlowsParams) Validate() error {
 // balances and transfers in, are left out, as they bring in money that was
 // already there.
 type CashflowFlows struct {
-	CurrencyID   int64  `json:"currencyId"`
+	// CurrencyID is the currency every amount is in.
+	CurrencyID int64 `json:"currencyId"`
+	// CurrencyCode is the code of the currency, such as EUR.
 	CurrencyCode string `json:"currencyCode"`
 	// Invested is the net put into investments at cost: what "Investments"
 	// took in, less what it gave out, plus the realised gain and less the
 	// realised loss. It is negative when more came out of investments, at
 	// cost, than went in.
 	Invested decimal.Decimal `json:"invested"`
-	// RealisedGain and RealisedLoss sum the sales in the currency whose
-	// proceeds were above, or below, the average cost of the units sold. They
-	// are not income or expenses, which the ledger does not book (ADR 0009).
+	// RealisedGain sums the sales in the currency whose proceeds were above the
+	// average cost of the units sold. It is not income, which the ledger does
+	// not book.
 	RealisedGain decimal.Decimal `json:"realisedGain"`
+	// RealisedLoss sums, as a positive amount, the sales in the currency whose
+	// proceeds were below the average cost of the units sold. It is not an
+	// expense, which the ledger does not book.
 	RealisedLoss decimal.Decimal `json:"realisedLoss"`
 	// GainUnknown is set when a sale in the period had a cost that cannot be
-	// told. Such a sale counts at cost: no gain or loss, and Invested is only
-	// the cash it moved.
+	// told. Such a sale has no gain or loss, and lowers Invested by what it
+	// received rather than by its cost.
 	GainUnknown bool `json:"gainUnknown"`
-	// ConvertedIn and ConvertedOut are what currency conversions brought into
-	// this currency and took out of it, without their fees, which are
-	// expenses.
-	ConvertedIn  decimal.Decimal `json:"convertedIn"`
+	// ConvertedIn is what currency conversions brought into this currency,
+	// without their fees, which are expenses.
+	ConvertedIn decimal.Decimal `json:"convertedIn"`
+	// ConvertedOut is what currency conversions took out of this currency,
+	// without their fees, which are expenses.
 	ConvertedOut decimal.Decimal `json:"convertedOut"`
-	// Borrowed and Repaid are the increases and decreases of debts, netted
-	// within each entry, so moving a debt from one lender to another is
-	// neither.
+	// Borrowed is the increase of debts, netted within each entry, so moving a
+	// debt from one lender to another is not borrowing.
 	Borrowed decimal.Decimal `json:"borrowed"`
-	Repaid   decimal.Decimal `json:"repaid"`
+	// Repaid is the decrease of debts, netted within each entry, so moving a
+	// debt from one lender to another is not repaying.
+	Repaid decimal.Decimal `json:"repaid"`
 }
 
 // CashflowFlowsResult is the flows of each currency with any in the period,

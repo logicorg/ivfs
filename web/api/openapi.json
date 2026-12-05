@@ -935,7 +935,7 @@
             "type": "integer"
           },
           "gainUnknown": {
-            "description": "a sale had a cost that cannot be told, so it counts at cost, without a gain or a loss",
+            "description": "a sale had a cost that cannot be told, so it has no gain or loss and lowers invested by what it received",
             "type": "boolean"
           },
           "invested": {
