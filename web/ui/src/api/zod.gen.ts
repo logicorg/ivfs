@@ -576,6 +576,17 @@ export const zSellForm = z.object({
     units: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/)
 });
 
+export const zSeriesPeriod = z.object({
+    flows: z.array(zCurrencyFlows),
+    from: z.iso.datetime(),
+    to: z.iso.datetime(),
+    totals: z.array(zCategoryTotal)
+});
+
+export const zSeriesList = z.object({
+    periods: z.array(zSeriesPeriod)
+});
+
 export const zSetOpeningBalance = z.object({
     journalEntryId: z.int().optional()
 });
@@ -849,6 +860,15 @@ export const zGetCashflowFlowsQuery = z.object({
  * OK
  */
 export const zGetCashflowFlowsResponse = zFlowList;
+
+export const zGetCashflowSeriesQuery = z.object({
+    bounds: z.array(z.string())
+});
+
+/**
+ * OK
+ */
+export const zGetCashflowSeriesResponse = zSeriesList;
 
 export const zListCategoriesQuery = z.object({
     includeClosed: z.boolean().optional()

@@ -11,4 +11,5 @@ var tags = []string{"cashflow"}
 // Register adds every cashflow endpoint to api.
 func Register(api huma.API, c client.Client) {
 	registerFlows(api, c)
+	registerSeries(api, c)
 }

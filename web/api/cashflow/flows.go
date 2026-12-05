@@ -30,15 +30,20 @@ func registerFlows(api huma.API, c client.Client) {
 		}
 		out := &FlowsOutput{Body: FlowList{Flows: make([]CurrencyFlows, 0, len(result.Flows))}}
 		for _, f := range result.Flows {
-			out.Body.Flows = append(out.Body.Flows, CurrencyFlows{
-				CurrencyID: f.CurrencyID, CurrencyCode: f.CurrencyCode,
-				Invested:     gateway.NewAmount(f.Invested),
-				RealisedGain: gateway.NewAmount(f.RealisedGain), RealisedLoss: gateway.NewAmount(f.RealisedLoss),
-				GainUnknown: f.GainUnknown,
-				ConvertedIn: gateway.NewAmount(f.ConvertedIn), ConvertedOut: gateway.NewAmount(f.ConvertedOut),
-				Borrowed: gateway.NewAmount(f.Borrowed), Repaid: gateway.NewAmount(f.Repaid),
-			})
+			out.Body.Flows = append(out.Body.Flows, newCurrencyFlows(f))
 		}
 		return out, nil
 	})
+}
+
+// newCurrencyFlows is a workflow's flows in one currency as the API answers them.
+func newCurrencyFlows(f rpt.CashflowFlows) CurrencyFlows {
+	return CurrencyFlows{
+		CurrencyID: f.CurrencyID, CurrencyCode: f.CurrencyCode,
+		Invested:     gateway.NewAmount(f.Invested),
+		RealisedGain: gateway.NewAmount(f.RealisedGain), RealisedLoss: gateway.NewAmount(f.RealisedLoss),
+		GainUnknown: f.GainUnknown,
+		ConvertedIn: gateway.NewAmount(f.ConvertedIn), ConvertedOut: gateway.NewAmount(f.ConvertedOut),
+		Borrowed: gateway.NewAmount(f.Borrowed), Repaid: gateway.NewAmount(f.Repaid),
+	}
 }

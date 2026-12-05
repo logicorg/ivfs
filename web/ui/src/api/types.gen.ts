@@ -1010,6 +1010,17 @@ export type SellForm = {
     units: string;
 };
 
+export type SeriesList = {
+    periods: Array<SeriesPeriod>;
+};
+
+export type SeriesPeriod = {
+    flows: Array<CurrencyFlows>;
+    from: string;
+    to: string;
+    totals: Array<CategoryTotal>;
+};
+
 export type SetOpeningBalance = {
     /**
      * none once the opening balance is removed
@@ -1687,6 +1698,40 @@ export type GetCashflowFlowsResponses = {
 };
 
 export type GetCashflowFlowsResponse = GetCashflowFlowsResponses[keyof GetCashflowFlowsResponses];
+
+export type GetCashflowSeriesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * the instants between periods, oldest first, one parameter each, such as bounds=2026-01-01T00:00:00Z&bounds=2026-02-01T00:00:00Z for January; at most 36 periods
+         */
+        bounds: Array<string>;
+    };
+    url: '/api/cashflow/series';
+};
+
+export type GetCashflowSeriesErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetCashflowSeriesError = GetCashflowSeriesErrors[keyof GetCashflowSeriesErrors];
+
+export type GetCashflowSeriesResponses = {
+    /**
+     * OK
+     */
+    200: SeriesList;
+};
+
+export type GetCashflowSeriesResponse = GetCashflowSeriesResponses[keyof GetCashflowSeriesResponses];
 
 export type ListCategoriesData = {
     body?: never;

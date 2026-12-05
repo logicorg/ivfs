@@ -2452,6 +2452,53 @@
         ],
         "type": "object"
       },
+      "SeriesList": {
+        "additionalProperties": false,
+        "properties": {
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesPeriod"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "periods"
+        ],
+        "type": "object"
+      },
+      "SeriesPeriod": {
+        "additionalProperties": false,
+        "properties": {
+          "flows": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyFlows"
+            },
+            "type": "array"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "to": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryTotal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "totals",
+          "flows"
+        ],
+        "type": "object"
+      },
       "SetOpeningBalance": {
         "additionalProperties": false,
         "properties": {
@@ -3726,6 +3773,64 @@
           }
         },
         "summary": "Report what moved into and out of investments, other currencies, and debts over a period",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/api/cashflow/series": {
+      "get": {
+        "description": "Each period answers what GET /api/categories/totals and GET /api/cashflow/flows answer for it alone. The caller gives the bounds, so a month can start at midnight in the reader's time zone.",
+        "operationId": "get-cashflow-series",
+        "parameters": [
+          {
+            "description": "the instants between periods, oldest first, one parameter each, such as bounds=2026-01-01T00:00:00Z\u0026bounds=2026-02-01T00:00:00Z for January; at most 36 periods",
+            "explode": true,
+            "in": "query",
+            "name": "bounds",
+            "required": true,
+            "schema": {
+              "description": "the instants between periods, oldest first, one parameter each, such as bounds=2026-01-01T00:00:00Z\u0026bounds=2026-02-01T00:00:00Z for January; at most 36 periods",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Report each period's category totals and flows over consecutive periods",
         "tags": [
           "cashflow"
         ]
