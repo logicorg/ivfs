@@ -8,7 +8,7 @@ import type { LinkProps, NodeProps } from "recharts/types/chart/Sankey"
 import type { CategoryTotal, CurrencyFlows } from "@/api"
 import { getCashflowFlowsOptions, getCategoryTotalsOptions, listCategoriesOptions, listCurrenciesOptions } from "@/api/@tanstack/react-query.gen"
 import { ProblemMessages } from "@/components/form-fields"
-import { useFormatAmount } from "@/components/privacy-provider"
+import { useFormatAmount, usePrivacy } from "@/components/privacy-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cashflows, sankeyData, type CashflowNode, type CurrencyCashflow } from "@/lib/cashflow"
 import { compareCashflows, type ComparisonLine, type CurrencyComparison } from "@/lib/cashflow-comparison"
 import { compareDecimals } from "@/lib/decimal"
+import { amountMask } from "@/lib/money"
 import {
   addPeriods,
   formatPeriod,
@@ -361,6 +362,7 @@ function ComparisonTable({
   period: Period
   format: (amount: string) => string
 }) {
+  const { hidden } = usePrivacy()
   return (
     <div className="flex flex-col gap-2">
       <Table>
@@ -384,8 +386,8 @@ function ComparisonTable({
               </TableCell>
               <TableCell className="text-right tabular-nums">{format(line.a)}</TableCell>
               <TableCell className="text-right tabular-nums">{format(line.b)}</TableCell>
-              <TableCell className="text-right tabular-nums">{formatChange(line.change, format)}</TableCell>
-              <TableCell className="text-right tabular-nums">{formatPercent(line.percent)}</TableCell>
+              <TableCell className="text-right tabular-nums">{hidden ? format(line.change) : formatChange(line.change, format)}</TableCell>
+              <TableCell className="text-right tabular-nums">{hidden ? `${amountMask}%` : formatPercent(line.percent)}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -401,7 +403,8 @@ function ComparisonTable({
   )
 }
 
-// formatChange shows a rise with a plus, as a fall shows with a minus.
+// formatChange shows a rise with a plus, as a fall shows with a minus. Privacy
+// mode skips it, and the percentage, since the mask hides which way it went.
 function formatChange(change: string, format: (amount: string) => string): string {
   return compareDecimals(change, "0") > 0 ? `+${format(change)}` : format(change)
 }
