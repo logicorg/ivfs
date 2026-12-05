@@ -21,11 +21,12 @@ export type CurrencyPeriod = {
   rows: PeriodRow[]
 }
 
-// periodTotals sums each category's total into its top-level category, and
+// periodTotals sums each category's total into its top-level category, or,
+// with leaves, keeps each category's own total in a row of its own, and sums
 // those by currency, sorted by code. A category whose parent is not listed is
 // its own top level, and one that is not listed at all is shown by its id.
 // What has no category is a row of its own in each kind.
-export function periodTotals(totals: CategoryTotal[], categories: Category[]): CurrencyPeriod[] {
+export function periodTotals(totals: CategoryTotal[], categories: Category[], leaves = false): CurrencyPeriod[] {
   const byID = new Map(categories.map((category) => [category.id, category]))
   const topLevel = (id: number | undefined): { id?: number; name: string } => {
     if (id === undefined) {
@@ -34,6 +35,9 @@ export function periodTotals(totals: CategoryTotal[], categories: Category[]): C
     let category = byID.get(id)
     if (!category) {
       return { id, name: `Category ${id}` }
+    }
+    if (leaves) {
+      return category
     }
     for (let parent = byID.get(category.parentId ?? -1); parent; parent = byID.get(parent.parentId ?? -1)) {
       category = parent
@@ -68,35 +72,120 @@ export function periodTotals(totals: CategoryTotal[], categories: Category[]): C
     })
 }
 
+// A Granularity is how long a period is.
+export type Granularity = "month" | "quarter" | "year"
+
 // A Month is a calendar month, such as "2026-01".
 export type Month = `${number}-${string}`
 
+// A Period is a calendar month, quarter or year, such as "2026-01", "2026-Q1"
+// or "2026".
+export type Period = string
+
+// A Span is a period as its first month, counted from 0 in its year, and its
+// number of months.
+type Span = { year: number; first: number; months: number }
+
+const monthPattern = /^(\d{4})-(0[1-9]|1[0-2])$/
+const quarterPattern = /^(\d{4})-Q([1-4])$/
+const yearPattern = /^(\d{4})$/
+
+function spanOf(period: Period): Span | undefined {
+  let match = monthPattern.exec(period)
+  if (match) {
+    return { year: Number(match[1]), first: Number(match[2]) - 1, months: 1 }
+  }
+  match = quarterPattern.exec(period)
+  if (match) {
+    return { year: Number(match[1]), first: (Number(match[2]) - 1) * 3, months: 3 }
+  }
+  match = yearPattern.exec(period)
+  return match ? { year: Number(match[1]), first: 0, months: 12 } : undefined
+}
+
+function granularityOfSpan({ months }: Span): Granularity {
+  return months === 1 ? "month" : months === 3 ? "quarter" : "year"
+}
+
+// granularityOf is how long period is, or undefined when it is not one.
+export function granularityOf(period: unknown): Granularity | undefined {
+  const span = typeof period === "string" ? spanOf(period) : undefined
+  return span && granularityOfSpan(span)
+}
+
+// periodOf is the period of granularity date falls in, in the browser's time
+// zone.
+export function periodOf(date: Date, granularity: Granularity): Period {
+  const year = date.getFullYear()
+  switch (granularity) {
+    case "month":
+      return `${year}-${String(date.getMonth() + 1).padStart(2, "0")}`
+    case "quarter":
+      return `${year}-Q${Math.floor(date.getMonth() / 3) + 1}`
+    case "year":
+      return String(year)
+  }
+}
+
+// addPeriods is period moved by count periods of its granularity, back when
+// count is negative.
+export function addPeriods(period: Period, count: number): Period {
+  const span = mustSpan(period)
+  return periodOf(new Date(span.year, span.first + count * span.months, 1), granularityOfSpan(span))
+}
+
+// periodRange is the half-open range a period covers, from the start of its
+// first day to the start of the next period's, in the browser's time zone.
+export function periodRange(period: Period): { from: string; to: string } {
+  const { year, first, months } = mustSpan(period)
+  return { from: new Date(year, first, 1).toISOString(), to: new Date(year, first + months, 1).toISOString() }
+}
+
+// formatPeriod shows a period, such as "January 2026", "Q1 2026" or "2026",
+// in the reader's locale unless one is given.
+export function formatPeriod(period: Period, locale?: string): string {
+  const span = mustSpan(period)
+  switch (granularityOfSpan(span)) {
+    case "month":
+      return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(new Date(span.year, span.first, 1))
+    case "quarter":
+      return `Q${span.first / 3 + 1} ${span.year}`
+    case "year":
+      return String(span.year)
+  }
+}
+
+function mustSpan(period: Period): Span {
+  const span = spanOf(period)
+  if (!span) {
+    throw new Error(`"${period}" is not a month, quarter or year, such as 2026-01, 2026-Q1 or 2026`)
+  }
+  return span
+}
+
 // monthOf is the month date falls in, in the browser's time zone.
 export function monthOf(date: Date): Month {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
+  return periodOf(date, "month") as Month
 }
 
 // isMonth is whether text is a month such as "2026-01".
 export function isMonth(text: unknown): text is Month {
-  return typeof text === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(text)
+  return granularityOf(text) === "month"
 }
 
 // addMonths is month moved by count months, back when count is negative.
 export function addMonths(month: Month, count: number): Month {
-  const [year, index] = month.split("-").map(Number)
-  return monthOf(new Date(year, index - 1 + count, 1))
+  return addPeriods(month, count) as Month
 }
 
 // monthRange is the period a month covers, from the start of its first day
 // to the start of the next month's, in the browser's time zone.
 export function monthRange(month: Month): { from: string; to: string } {
-  const [year, index] = month.split("-").map(Number)
-  return { from: new Date(year, index - 1, 1).toISOString(), to: new Date(year, index, 1).toISOString() }
+  return periodRange(month)
 }
 
 // formatMonth shows a month, such as "January 2026", in the reader's locale
 // unless one is given.
 export function formatMonth(month: Month, locale?: string): string {
-  const [year, index] = month.split("-").map(Number)
-  return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(new Date(year, index - 1, 1))
+  return formatPeriod(month, locale)
 }
