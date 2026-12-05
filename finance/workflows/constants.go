@@ -9,6 +9,8 @@ import (
 )
 
 var (
+	// NonRetryableErrorTypes are the domain failures a retry cannot fix, for
+	// workflows that set a retry policy of their own.
 	NonRetryableErrorTypes = []string{
 		"ValidationError",
 		"ErrInvalidParameter",

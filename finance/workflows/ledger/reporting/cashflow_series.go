@@ -11,17 +11,24 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
-// CashflowSeries reports each period's category totals and flows.
+// CashflowSeries reports each period's category totals and flows. It runs the
+// same activities as the single-period reports, so a month in the series
+// always matches the month on its own. A period that fails fails the series:
+// a chart with a hole in it would read as a month with nothing in it.
 func CashflowSeries(ctx workflow.Context, params rpt.CashflowSeriesParams) (*rpt.CashflowSeriesResult, error) {
 	if err := params.Validate(); err != nil {
 		return nil, err
 	}
 	var err error
 
+	// The gateway waits 30s for the whole workflow, so an attempt that hangs
+	// is cut short in time to retry, and the retries end before the gateway
+	// gives up, failing with the period at fault rather than a bare timeout.
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-		StartToCloseTimeout: 30 * time.Second,
+		StartToCloseTimeout:    8 * time.Second,
+		ScheduleToCloseTimeout: 25 * time.Second,
 		RetryPolicy: &temporal.RetryPolicy{
-			InitialInterval:        100 * time.Millisecond,
+			InitialInterval:        500 * time.Millisecond,
 			BackoffCoefficient:     2.0,
 			MaximumAttempts:        3,
 			NonRetryableErrorTypes: workflows.NonRetryableErrorTypes,
@@ -31,6 +38,8 @@ func CashflowSeries(ctx workflow.Context, params rpt.CashflowSeriesParams) (*rpt
 
 	selector := workflow.NewSelector(ctx)
 
+	// Cancelling spares the activities not started yet once one has failed;
+	// those running do not heartbeat, so they finish unseen.
 	actctx, cancel := workflow.WithCancel(ctx)
 	defer cancel()
 	pending := 0
