@@ -2,9 +2,9 @@ import type { Category, CategoryTotal } from "@/api"
 
 import { addDecimals, compareDecimals, negate } from "./decimal"
 
-// A PeriodRow is a top-level category's total, with the totals of every
-// category under it rolled up into it, or, without an id, the total of what
-// has no category.
+// A PeriodRow is a category's total, by default a top-level one's with the
+// totals of every category under it rolled up into it, or, without an id, the
+// total of what has no category.
 export type PeriodRow = { id?: number; name: string; kind: Category["kind"]; total: string }
 
 // uncategorizedName names the row of what has no category.
@@ -26,7 +26,7 @@ export type CurrencyPeriod = {
 // those by currency, sorted by code. A category whose parent is not listed is
 // its own top level, and one that is not listed at all is shown by its id.
 // What has no category is a row of its own in each kind.
-export function periodTotals(totals: CategoryTotal[], categories: Category[], leaves = false): CurrencyPeriod[] {
+export function periodTotals(totals: CategoryTotal[], categories: Category[], { leaves = false } = {}): CurrencyPeriod[] {
   const byID = new Map(categories.map((category) => [category.id, category]))
   const topLevel = (id: number | undefined): { id?: number; name: string } => {
     if (id === undefined) {
@@ -80,7 +80,7 @@ export type Month = `${number}-${string}`
 
 // A Period is a calendar month, quarter or year, such as "2026-01", "2026-Q1"
 // or "2026".
-export type Period = string
+export type Period = Month | `${number}-Q${1 | 2 | 3 | 4}` | `${number}`
 
 // A Span is a period as its first month, counted from 0 in its year, and its
 // number of months.
@@ -90,7 +90,7 @@ const monthPattern = /^(\d{4})-(0[1-9]|1[0-2])$/
 const quarterPattern = /^(\d{4})-Q([1-4])$/
 const yearPattern = /^(\d{4})$/
 
-function spanOf(period: Period): Span | undefined {
+function spanOf(period: string): Span | undefined {
   let match = monthPattern.exec(period)
   if (match) {
     return { year: Number(match[1]), first: Number(match[2]) - 1, months: 1 }
@@ -121,10 +121,16 @@ export function periodOf(date: Date, granularity: Granularity): Period {
     case "month":
       return `${year}-${String(date.getMonth() + 1).padStart(2, "0")}`
     case "quarter":
-      return `${year}-Q${Math.floor(date.getMonth() / 3) + 1}`
+      return `${year}-Q${(Math.floor(date.getMonth() / 3) + 1) as 1 | 2 | 3 | 4}`
     case "year":
-      return String(year)
+      return `${year}`
   }
+}
+
+// isPeriod is whether text is a month, quarter or year, such as "2026-01",
+// "2026-Q1" or "2026".
+export function isPeriod(text: unknown): text is Period {
+  return granularityOf(text) !== undefined
 }
 
 // addPeriods is period moved by count periods of its granularity, back when
