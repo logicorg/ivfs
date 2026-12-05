@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useId, type ReactElement, type SVGProps } from "react"
@@ -66,7 +66,9 @@ function CashflowScreen() {
   const navigate = Route.useNavigate()
   const period = search.period ?? periodOf(new Date(), "month")
   const granularity = granularityOf(period) ?? "month"
-  const show = (next: CashflowSearch) => navigate({ search: (previous) => ({ ...previous, ...next }) })
+  // Stepping through periods should keep the reader where they are on the
+  // page, not send them back to the top.
+  const show = (next: CashflowSearch) => navigate({ search: (previous) => ({ ...previous, ...next }), resetScroll: false })
 
   const categories = useQuery(listCategoriesOptions({ query: { includeClosed: true } }))
   const currencies = useQuery(listCurrenciesOptions())
@@ -171,11 +173,13 @@ type PeriodData = { totals: CategoryTotal[]; flows: CurrencyFlows[] }
 
 // usePeriodCashflow loads a period's category totals and flows, or nothing
 // without a period. The queries need a range even when off, so an unused one
-// stands in.
+// stands in. The last period stays on screen while the next loads, so the
+// page keeps its height.
 function usePeriodCashflow(period: Period | undefined): { data?: PeriodData; isPending: boolean; error: unknown } {
   const range = periodRange(period ?? "2000")
-  const totals = useQuery({ ...getCategoryTotalsOptions({ query: range }), enabled: period !== undefined })
-  const flows = useQuery({ ...getCashflowFlowsOptions({ query: range }), enabled: period !== undefined })
+  const keep = { enabled: period !== undefined, placeholderData: keepPreviousData }
+  const totals = useQuery({ ...getCategoryTotalsOptions({ query: range }), ...keep })
+  const flows = useQuery({ ...getCashflowFlowsOptions({ query: range }), ...keep })
   return {
     data: totals.data && flows.data ? { totals: totals.data.totals, flows: flows.data.flows } : undefined,
     isPending: totals.isPending || flows.isPending,
