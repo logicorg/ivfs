@@ -12,6 +12,7 @@ import {
   TrendingUp,
   Users,
   Wallet,
+  Split,
   type LucideIcon,
 } from "lucide-react"
 
@@ -27,12 +28,16 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 
+import logoDark from "@/assets/brand/logo-dark.svg"
+import logoLight from "@/assets/brand/logo-light.svg"
+
 // The screens, in the order the sidebar lists them. Each later batch adds
 // its own. Settings, system status, and signing out live in the user menu
 // instead.
 const screens = [
   { to: "/", label: "Overview", icon: LayoutDashboard },
   { to: "/net-worth", label: "Net worth", icon: TrendingUp },
+  { to: "/cashflow", label: "Cashflow", icon: Split },
   { to: "/accounts", label: "Accounts", icon: Wallet },
   { to: "/investments", label: "Investments", icon: ChartLine },
   { to: "/assets", label: "Assets", icon: Gem },
@@ -53,7 +58,12 @@ const recordings = [
 export function AppSidebar() {
   return (
     <Sidebar>
-      <SidebarHeader className="px-4 py-3 font-semibold">ivfs</SidebarHeader>
+      {/* The theme is a class on <html>, not the system setting, so the
+          variant is picked with dark: rather than a <picture> media query. */}
+      <SidebarHeader className="px-4 py-3">
+        <img src={logoLight} alt="ivfs" className="h-7 w-fit dark:hidden" />
+        <img src={logoDark} alt="ivfs" className="hidden h-7 w-fit dark:block" />
+      </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>

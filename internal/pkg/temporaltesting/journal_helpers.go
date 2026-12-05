@@ -26,11 +26,26 @@ func InsertPostedJournalEntry(t *testing.T, db *bun.DB, entry *model.JournalEntr
 func InsertPostedJournalEntryWithMovements(t *testing.T, db *bun.DB, entry *model.JournalEntry, postings []model.Posting, movements []*model.PositionMovement) {
 	t.Helper()
 
+	// PostgreSQL keeps microseconds and a Linux clock reads nanoseconds, so an
+	// untruncated time would not equal the one a test reads back.
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	entry.Status, entry.PostedAt = model.JournalEntryPosted, &now
+	insertJournalEntryWithMovements(t, db, entry, postings, movements)
+}
+
+// InsertDraftJournalEntryWithMovements is InsertPostedJournalEntryWithMovements
+// for a draft entry.
+func InsertDraftJournalEntryWithMovements(t *testing.T, db *bun.DB, entry *model.JournalEntry, postings []model.Posting, movements []*model.PositionMovement) {
+	t.Helper()
+
+	entry.Status, entry.PostedAt = model.JournalEntryDraft, nil
+	insertJournalEntryWithMovements(t, db, entry, postings, movements)
+}
+
+func insertJournalEntryWithMovements(t *testing.T, db *bun.DB, entry *model.JournalEntry, postings []model.Posting, movements []*model.PositionMovement) {
+	t.Helper()
+
 	err := db.RunInTx(t.Context(), nil, func(ctx context.Context, tx bun.Tx) error {
-		// PostgreSQL keeps microseconds and a Linux clock reads nanoseconds, so
-		// an untruncated time would not equal the one a test reads back.
-		now := time.Now().UTC().Truncate(time.Microsecond)
-		entry.Status, entry.PostedAt = model.JournalEntryPosted, &now
 		if _, err := tx.NewInsert().Model(entry).Returning("id").Exec(ctx); err != nil {
 			return err
 		}

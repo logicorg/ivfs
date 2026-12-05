@@ -9,23 +9,27 @@ import (
 )
 
 var (
+	// NonRetryableErrorTypes are the domain failures a retry cannot fix, for
+	// workflows that set a retry policy of their own.
+	NonRetryableErrorTypes = []string{
+		"ValidationError",
+		"ErrInvalidParameter",
+		"ErrMissingRequiredParameter",
+		"ErrNotFound",
+		"ErrResourceClosed",
+		"ErrResourceConflict",
+		"ErrUnauthenticated",
+	}
+
 	// DefaultActivityOptions are the default options for activity execution.
 	DefaultActivityOptions = workflow.ActivityOptions{
 		StartToCloseTimeout: time.Minute,
 		RetryPolicy: &temporal.RetryPolicy{
-			InitialInterval:    time.Second,
-			BackoffCoefficient: 2.0,
-			MaximumInterval:    10 * time.Second,
-			MaximumAttempts:    5,
-			NonRetryableErrorTypes: []string{
-				"ValidationError",
-				"ErrInvalidParameter",
-				"ErrMissingRequiredParameter",
-				"ErrNotFound",
-				"ErrResourceClosed",
-				"ErrResourceConflict",
-				"ErrUnauthenticated",
-			},
+			InitialInterval:        time.Second,
+			BackoffCoefficient:     2.0,
+			MaximumInterval:        10 * time.Second,
+			MaximumAttempts:        5,
+			NonRetryableErrorTypes: NonRetryableErrorTypes,
 		},
 	}
 )

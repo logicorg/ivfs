@@ -25,6 +25,7 @@ import (
 	"github.com/logicorg/ivfs/web/api/accounts"
 	"github.com/logicorg/ivfs/web/api/assets"
 	"github.com/logicorg/ivfs/web/api/assets/manualvalues"
+	"github.com/logicorg/ivfs/web/api/cashflow"
 	"github.com/logicorg/ivfs/web/api/categories"
 	"github.com/logicorg/ivfs/web/api/counterparties"
 	"github.com/logicorg/ivfs/web/api/currencies"
@@ -94,6 +95,7 @@ func newAPI(router chi.Router, c client.Client, sources assetvalue.Sources) huma
 	currencies.Register(api, c)
 	currencies.RegisterRates(api, c, sources)
 	categories.Register(api, c)
+	cashflow.Register(api, c)
 	counterparties.Register(api, c)
 	accounts.Register(api, c)
 	institutions.Register(api, c)

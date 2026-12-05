@@ -28,11 +28,16 @@ func registerTotals(api huma.API, c client.Client) {
 		}
 		out := &CategoryTotalsOutput{Body: CategoryTotalList{Totals: make([]CategoryTotal, 0, len(result.Totals))}}
 		for _, total := range result.Totals {
-			out.Body.Totals = append(out.Body.Totals, CategoryTotal{
-				CategoryID: total.CategoryID, Kind: string(total.Kind),
-				CurrencyID: total.CurrencyID, CurrencyCode: total.CurrencyCode, Total: gateway.NewAmount(total.Total),
-			})
+			out.Body.Totals = append(out.Body.Totals, NewCategoryTotal(total))
 		}
 		return out, nil
 	})
+}
+
+// NewCategoryTotal is a workflow's category total as the API answers it.
+func NewCategoryTotal(total rpt.CategoryTotal) CategoryTotal {
+	return CategoryTotal{
+		CategoryID: total.CategoryID, Kind: string(total.Kind),
+		CurrencyID: total.CurrencyID, CurrencyCode: total.CurrencyCode, Total: gateway.NewAmount(total.Total),
+	}
 }
