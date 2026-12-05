@@ -7,6 +7,7 @@ import type { LinkProps, NodeProps } from "recharts/types/chart/Sankey"
 
 import type { CategoryTotal, CurrencyFlows } from "@/api"
 import { getCashflowFlowsOptions, getCategoryTotalsOptions, listCategoriesOptions, listCurrenciesOptions } from "@/api/@tanstack/react-query.gen"
+import { CashflowTrends } from "@/components/cashflow-trends"
 import { ProblemMessages } from "@/components/form-fields"
 import { useFormatAmount, usePrivacy } from "@/components/privacy-provider"
 import { Badge } from "@/components/ui/badge"
@@ -23,18 +24,22 @@ import {
   addPeriods,
   formatPeriod,
   granularityOf,
+  isMonth,
   isPeriod,
+  monthOf,
   periodOf,
   periodRange,
   periodTotals,
   type Granularity,
+  type Month,
   type Period,
 } from "@/lib/period-totals"
 
 // CashflowSearch is the period shown, the period it is compared with, if any,
-// and whether categories are shown down to the leaves, kept in the URL; the
-// current month, no comparison and top-level categories if omitted.
-type CashflowSearch = { period?: Period; compare?: Period; leaves?: true }
+// whether categories are shown down to the leaves, and the last of the year
+// of months below, kept in the URL; the current month, no comparison,
+// top-level categories and a year up to the current month if omitted.
+type CashflowSearch = { period?: Period; compare?: Period; leaves?: true; until?: Month }
 
 export const Route = createFileRoute("/cashflow")({
   validateSearch: (search: Record<string, unknown>): CashflowSearch => {
@@ -50,6 +55,7 @@ export const Route = createFileRoute("/cashflow")({
       // A comparison is only of two periods of the same length.
       ...(isPeriod(searchCompare) && granularityOf(searchCompare) === granularity ? { compare: searchCompare } : {}),
       ...(search.leaves === true ? { leaves: true } : {}),
+      ...(isMonth(search.until) ? { until: search.until } : {}),
     }
   },
   component: CashflowScreen,
@@ -160,6 +166,16 @@ function CashflowScreen() {
             comparison={comparisons.find((c) => c.currencyCode === currencyCode)}
           />
         ))
+      )}
+
+      {categories.data && (
+        <CashflowTrends
+          last={search.until ?? monthOf(new Date())}
+          onLastChange={(until) => show({ until })}
+          categories={categoryList}
+          leaves={options.leaves}
+          precisions={precisions}
+        />
       )}
     </div>
   )
