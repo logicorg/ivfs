@@ -291,6 +291,6 @@ describe("periods", () => {
   }
 
   it("a text that is not a period is refused", () => {
-    expect(() => periodRange("2026-Q5" as Period)).toThrow("not a month, quarter or year")
+    expect(() => periodRange("2026-Q5")).toThrow("not a month, quarter or year")
   })
 })

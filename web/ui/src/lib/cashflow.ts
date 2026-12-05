@@ -20,12 +20,13 @@ export type FlowKind =
   | "fromSavings"
 
 // A CashflowNode is one side of a currency's cashflow: where money came from,
-// or where it went, as a positive exact decimal string.
+// or where it went, as a positive exact decimal string, or, in a Sankey chart,
+// the currency in the middle.
 export type CashflowNode = {
   // key tells nodes apart across periods: a category's row by its kind and
   // id, any other node by its kind.
   key: string
-  kind: FlowKind
+  kind: FlowKind | "currency"
   name: string
   amount: string
 }
@@ -74,15 +75,17 @@ export function cashflows(periods: CurrencyPeriod[], flows: CurrencyFlows[]): Cu
   return codes.map((currencyCode) => {
     const sources: CashflowNode[] = []
     const targets: CashflowNode[] = []
+    // put adds node to the side it belongs on, or to the other one, as a
+    // positive amount, when its amount is negative.
     const put = (node: CashflowNode, inflow: boolean) => {
-      if (isPositive(node.amount)) {
-        ;(inflow ? sources : targets).push(node)
-      } else if (isPositive(negate(node.amount))) {
-        ;(inflow ? targets : sources).push({ ...node, amount: negate(node.amount) })
+      const negative = isPositive(negate(node.amount))
+      if (negative || isPositive(node.amount)) {
+        const side = inflow !== negative ? sources : targets
+        side.push(negative ? { ...node, amount: negate(node.amount) } : node)
       }
     }
-    const putFlow = (kind: Exclude<FlowKind, "category">, amount: string) =>
-      put({ key: kind, kind, name: flowNames[kind], amount }, true)
+    const putFlow = (kind: Exclude<FlowKind, "category">, amount: string, inflow: boolean) =>
+      put({ key: kind, kind, name: flowNames[kind], amount }, inflow)
 
     const period = periods.find((p) => p.currencyCode === currencyCode)
     for (const row of period?.rows ?? []) {
@@ -94,26 +97,18 @@ export function cashflows(periods: CurrencyPeriod[], flows: CurrencyFlows[]): Cu
 
     const flow = flows.find((f) => f.currencyCode === currencyCode)
     if (flow) {
-      putFlow("realisedGain", flow.realisedGain)
-      putFlow("realisedLoss", negate(flow.realisedLoss))
-      if (isPositive(flow.invested)) {
-        putFlow("invested", negate(flow.invested))
-      } else {
-        putFlow("fromInvestments", negate(flow.invested))
-      }
-      putFlow("convertedIn", flow.convertedIn)
-      putFlow("convertedOut", negate(flow.convertedOut))
-      putFlow("borrowed", flow.borrowed)
-      putFlow("repaid", negate(flow.repaid))
+      putFlow("realisedGain", flow.realisedGain, true)
+      putFlow("realisedLoss", flow.realisedLoss, false)
+      putFlow(isPositive(flow.invested) ? "invested" : "fromInvestments", flow.invested, false)
+      putFlow("convertedIn", flow.convertedIn, true)
+      putFlow("convertedOut", flow.convertedOut, false)
+      putFlow("borrowed", flow.borrowed, true)
+      putFlow("repaid", flow.repaid, false)
     }
 
     const sum = (nodes: CashflowNode[]) => nodes.reduce((total, node) => addDecimals(total, node.amount), "0")
     const left = addDecimals(sum(sources), negate(sum(targets)))
-    if (isPositive(left)) {
-      putFlow("saved", negate(left))
-    } else {
-      putFlow("fromSavings", negate(left))
-    }
+    putFlow(isPositive(left) ? "saved" : "fromSavings", left, false)
     return { currencyCode, sources, targets, total: sum(sources), gainUnknown: flow?.gainUnknown ?? false }
   })
 }
@@ -123,12 +118,13 @@ export function cashflows(periods: CurrencyPeriod[], flows: CurrencyFlows[]): Cu
 // every target. Values are numbers, which the chart needs to size the links;
 // the exact amounts stay on the nodes.
 export type SankeyData = {
-  nodes: (CashflowNode | { key: string; kind: "currency"; name: string; amount: string })[]
+  nodes: CashflowNode[]
   links: { source: number; target: number; value: number }[]
 }
 
 // sankeyData lays out a currency's cashflow for a Sankey chart: the sources,
-// then the middle node, then the targets.
+// then the middle node, then the targets. A currency whose total is zero has
+// no links, so the page should not chart it.
 export function sankeyData({ currencyCode, sources, targets, total }: CurrencyCashflow): SankeyData {
   const middle = sources.length
   return {
