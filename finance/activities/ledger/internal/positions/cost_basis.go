@@ -35,31 +35,70 @@ func (b *CostBasis) Average() (currencyID int64, amount decimal.Decimal, ok bool
 	return 0, decimal.Zero, false
 }
 
-func (b *CostBasis) apply(m model.PositionMovement) {
+// Removal is the basis a movement that decreased the units, other than a split,
+// took out of its position: what the units that went had cost.
+type Removal struct {
+	// CurrencyID is the currency of Amount, or 0 when Amount is a zero that
+	// had none, such as the basis of units that cost nothing.
+	CurrencyID int64
+	Amount     decimal.Decimal
+	// Unknown is set when what the units cost cannot be told, so neither can a
+	// gain on them.
+	Unknown bool
+}
+
+func (b *CostBasis) apply(m model.PositionMovement) (Removal, bool) {
 	held := b.Units
 	b.Units = held.Add(m.UnitsDelta)
+	removes := m.UnitsDelta.IsNegative() && m.Kind != model.PositionMovementSplit
 
 	switch {
 	case m.CostBasisAmount != nil:
 		b.add(*m.CostBasisCurrencyID, *m.CostBasisAmount)
+		return Removal{CurrencyID: *m.CostBasisCurrencyID, Amount: m.CostBasisAmount.Neg()}, removes
 	case m.Kind == model.PositionMovementSplit:
 		// A split changes how many units the same cost is spread over.
+		return Removal{}, false
 	case m.UnitsDelta.IsPositive():
 		b.Unknown = true
+		return Removal{}, false
 	case b.Units.IsZero():
+		removal := b.removeAll()
 		// Selling everything removes the basis, whatever it was, so the holding
 		// starts again from a known zero.
 		b.Amounts = map[int64]decimal.Decimal{}
 		b.Unknown = false
+		return removal, true
 	case b.Unknown || !held.IsPositive() || len(b.Amounts) > 1:
 		b.Unknown = true
+		return Removal{Unknown: true}, true
 	default:
 		// The units left keep their share of the basis, which removes the
 		// average cost of the ones that went.
+		removal := Removal{}
 		for currencyID, amount := range b.Amounts {
-			b.Amounts[currencyID] = amount.Mul(b.Units).DivRound(held, basisPlaces)
+			kept := amount.Mul(b.Units).DivRound(held, basisPlaces)
+			b.Amounts[currencyID] = kept
+			removal = Removal{CurrencyID: currencyID, Amount: amount.Sub(kept)}
 		}
+		// Selling more than was held removes a cost the extra units never had.
+		if b.Units.IsNegative() {
+			return Removal{Unknown: true}, true
+		}
+		return removal, true
 	}
+}
+
+// removeAll is the removal of the whole basis, which is only known while it
+// is in at most one currency.
+func (b *CostBasis) removeAll() Removal {
+	if b.Unknown || len(b.Amounts) > 1 {
+		return Removal{Unknown: true}
+	}
+	for currencyID, amount := range b.Amounts {
+		return Removal{CurrencyID: currencyID, Amount: amount}
+	}
+	return Removal{}
 }
 
 func (b *CostBasis) add(currencyID int64, amount decimal.Decimal) {
@@ -94,7 +133,16 @@ func CostBasisMovementsQuery(db bun.IDB, filter Filter) *bun.SelectQuery {
 // A movement without a basis removes the average cost when it decreases the
 // units, and makes the basis unknown when it increases them, except a split.
 func ReplayCostBasis(movements []model.PositionMovement) map[Pair]*CostBasis {
+	bases, _ := ReplayRemovals(movements)
+	return bases
+}
+
+// ReplayRemovals replays like ReplayCostBasis and also returns, by movement
+// id, the basis each movement that decreased the units took out, which is what
+// a gain on a sale is measured against.
+func ReplayRemovals(movements []model.PositionMovement) (map[Pair]*CostBasis, map[int64]Removal) {
 	bases := make(map[Pair]*CostBasis)
+	removals := make(map[int64]Removal)
 	for _, m := range movements {
 		pair := Pair{FinancialAccountID: m.FinancialAccountID, AssetID: m.AssetID}
 		basis, ok := bases[pair]
@@ -102,7 +150,9 @@ func ReplayCostBasis(movements []model.PositionMovement) map[Pair]*CostBasis {
 			basis = &CostBasis{Amounts: map[int64]decimal.Decimal{}}
 			bases[pair] = basis
 		}
-		basis.apply(m)
+		if removal, ok := basis.apply(m); ok {
+			removals[m.ID] = removal
+		}
 	}
-	return bases
+	return bases, removals
 }
