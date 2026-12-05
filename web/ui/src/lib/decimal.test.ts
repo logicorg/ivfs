@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { addDecimals, compareDecimals, multiplyDecimals, negate } from "./decimal"
+import { addDecimals, compareDecimals, divideDecimals, multiplyDecimals, negate } from "./decimal"
 
 describe("addDecimals", () => {
   const cases: { name: string; a: string; b: string; want: string }[] = [
@@ -42,6 +42,7 @@ describe("negate", () => {
   const cases: { name: string; amount: string; want: string }[] = [
     { name: "a positive amount", amount: "1.5", want: "-1.5" },
     { name: "a negative amount", amount: "-1.5", want: "1.5" },
+    { name: "zero keeps no sign", amount: "0", want: "0" },
   ]
 
   for (const { name, amount, want } of cases) {
@@ -64,4 +65,29 @@ describe("compareDecimals", () => {
       expect(compareDecimals(a, b)).toBe(want)
     })
   }
+})
+
+describe("divideDecimals", () => {
+  const cases: { name: string; a: string; b: string; places: number; want: string }[] = [
+    { name: "an exact quotient", a: "10", b: "4", places: 2, want: "2.5" },
+    { name: "rounded down", a: "1", b: "3", places: 2, want: "0.33" },
+    { name: "rounded up", a: "2", b: "3", places: 2, want: "0.67" },
+    { name: "a half rounded away from zero", a: "1", b: "8", places: 2, want: "0.13" },
+    { name: "a negative half rounded away from zero", a: "-1", b: "8", places: 2, want: "-0.13" },
+    { name: "a negative divisor", a: "1", b: "-3", places: 1, want: "-0.3" },
+    { name: "fractions on both sides", a: "0.75", b: "0.5", places: 1, want: "1.5" },
+    { name: "no places", a: "7", b: "2", places: 0, want: "4" },
+    { name: "zero", a: "0", b: "-3", places: 2, want: "0" },
+    { name: "more digits than a JavaScript number keeps", a: "12345678901234567.89", b: "1", places: 2, want: "12345678901234567.89" },
+  ]
+
+  for (const { name, a, b, places, want } of cases) {
+    it(name, () => {
+      expect(divideDecimals(a, b, places)).toBe(want)
+    })
+  }
+
+  it("refuses a zero divisor", () => {
+    expect(() => divideDecimals("1", "0.00", 2)).toThrow("by zero")
+  })
 })

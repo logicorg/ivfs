@@ -901,6 +901,90 @@
         },
         "type": "object"
       },
+      "CurrencyFlows": {
+        "additionalProperties": false,
+        "properties": {
+          "borrowed": {
+            "description": "the increase of debts, netted within each entry",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "convertedIn": {
+            "description": "what conversions brought into this currency, without their fees",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "convertedOut": {
+            "description": "what conversions took out of this currency, without their fees",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "currencyId": {
+            "type": "integer"
+          },
+          "gainUnknown": {
+            "description": "a sale had a cost that cannot be told, so it has no gain or loss and lowers invested by what it received",
+            "type": "boolean"
+          },
+          "invested": {
+            "description": "net put into investments at cost; negative when more came out at cost than went in",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "realisedGain": {
+            "description": "what sales received above the average cost of the units sold",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "realisedLoss": {
+            "description": "what sales received below the average cost of the units sold, positive",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          },
+          "repaid": {
+            "description": "the decrease of debts, netted within each entry",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currencyId",
+          "currencyCode",
+          "invested",
+          "realisedGain",
+          "realisedLoss",
+          "gainUnknown",
+          "convertedIn",
+          "convertedOut",
+          "borrowed",
+          "repaid"
+        ],
+        "type": "object"
+      },
       "CurrencyList": {
         "additionalProperties": false,
         "properties": {
@@ -1360,6 +1444,21 @@
         },
         "required": [
           "financialAccounts"
+        ],
+        "type": "object"
+      },
+      "FlowList": {
+        "additionalProperties": false,
+        "properties": {
+          "flows": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyFlows"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "flows"
         ],
         "type": "object"
       },
@@ -2350,6 +2449,53 @@
           "amount",
           "currencyCode",
           "occurredAt"
+        ],
+        "type": "object"
+      },
+      "SeriesList": {
+        "additionalProperties": false,
+        "properties": {
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesPeriod"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "periods"
+        ],
+        "type": "object"
+      },
+      "SeriesPeriod": {
+        "additionalProperties": false,
+        "properties": {
+          "flows": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyFlows"
+            },
+            "type": "array"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "to": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryTotal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "totals",
+          "flows"
         ],
         "type": "object"
       },
@@ -3561,6 +3707,132 @@
         "summary": "List the asset's values over a range, from every provider",
         "tags": [
           "assets"
+        ]
+      }
+    },
+    "/api/cashflow/flows": {
+      "get": {
+        "description": "Flows are per currency, besides the income and expenses GET /api/categories/totals reports, over the same entries: the period is half-open and only posted entries count. An entry against an equity account, such as an opening balance or a transfer in, is left out.",
+        "operationId": "get-cashflow-flows",
+        "parameters": [
+          {
+            "description": "count entries that occurred at or after this instant",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "count entries that occurred at or after this instant",
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "count entries that occurred before this instant",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "count entries that occurred before this instant",
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Report what moved into and out of investments, other currencies, and debts over a period",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/api/cashflow/series": {
+      "get": {
+        "description": "Each period answers what GET /api/categories/totals and GET /api/cashflow/flows answer for it alone. The caller gives the bounds, so a month can start at midnight in the reader's time zone.",
+        "operationId": "get-cashflow-series",
+        "parameters": [
+          {
+            "description": "the instants between periods, oldest first, one parameter each, such as bounds=2026-01-01T00:00:00Z\u0026bounds=2026-02-01T00:00:00Z for January; at most 36 periods",
+            "explode": true,
+            "in": "query",
+            "name": "bounds",
+            "required": true,
+            "schema": {
+              "description": "the instants between periods, oldest first, one parameter each, such as bounds=2026-01-01T00:00:00Z\u0026bounds=2026-02-01T00:00:00Z for January; at most 36 periods",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Report each period's category totals and flows over consecutive periods",
+        "tags": [
+          "cashflow"
         ]
       }
     },

@@ -2,7 +2,23 @@ import { describe, expect, it } from "vitest"
 
 import type { Category, CategoryTotal } from "@/api"
 
-import { addMonths, formatMonth, isMonth, monthOf, monthRange, periodTotals, type CurrencyPeriod, type Month } from "./period-totals"
+import {
+  addMonths,
+  addPeriods,
+  formatMonth,
+  formatPeriod,
+  granularityOf,
+  isMonth,
+  monthOf,
+  monthRange,
+  periodOf,
+  periodRange,
+  periodTotals,
+  type CurrencyPeriod,
+  type Granularity,
+  type Month,
+  type Period,
+} from "./period-totals"
 
 const category = (id: number, name: string, fields: Partial<Category> = {}): Category => ({
   id,
@@ -30,7 +46,7 @@ const total = ({ id, kind }: Category, amount: string, dollars = false): Categor
 })
 
 describe("periodTotals", () => {
-  const cases: { name: string; totals: CategoryTotal[]; categories: Category[]; want: CurrencyPeriod[] }[] = [
+  const cases: { name: string; totals: CategoryTotal[]; categories: Category[]; leaves?: boolean; want: CurrencyPeriod[] }[] = [
     { name: "no totals", totals: [], categories, want: [] },
     {
       name: "subcategories rolled up into their top-level category",
@@ -43,6 +59,40 @@ describe("periodTotals", () => {
           expenses: "35",
           net: "-35",
           rows: [{ id: 1, name: "Food", kind: "expense", total: "35" }],
+        },
+      ],
+    },
+    {
+      name: "with leaves, each category keeps its own total",
+      totals: [total(food, "10"), total(groceries, "20.5"), total(bakery, "4.5")],
+      categories,
+      leaves: true,
+      want: [
+        {
+          currencyCode: "EUR",
+          income: "0",
+          expenses: "35",
+          net: "-35",
+          rows: [
+            { id: 2, name: "Groceries", kind: "expense", total: "20.5" },
+            { id: 1, name: "Food", kind: "expense", total: "10" },
+            { id: 3, name: "Bakery", kind: "expense", total: "4.5" },
+          ],
+        },
+      ],
+    },
+    {
+      name: "with leaves, an unlisted category is shown by its id",
+      totals: [total(category(9, "Gone"), "3")],
+      categories,
+      leaves: true,
+      want: [
+        {
+          currencyCode: "EUR",
+          income: "0",
+          expenses: "3",
+          net: "-3",
+          rows: [{ id: 9, name: "Category 9", kind: "expense", total: "3" }],
         },
       ],
     },
@@ -131,9 +181,9 @@ describe("periodTotals", () => {
     },
   ]
 
-  for (const { name, totals, categories, want } of cases) {
+  for (const { name, totals, categories, leaves, want } of cases) {
     it(name, () => {
-      expect(periodTotals(totals, categories)).toEqual(want)
+      expect(periodTotals(totals, categories, { leaves })).toEqual(want)
     })
   }
 })
@@ -176,5 +226,71 @@ describe("months", () => {
 
   it("formatMonth names the month", () => {
     expect(formatMonth("2026-01", "en-US")).toBe("January 2026")
+  })
+})
+
+describe("periods", () => {
+  const granularityCases: { period: unknown; want: Granularity | undefined }[] = [
+    { period: "2026-01", want: "month" },
+    { period: "2026-Q4", want: "quarter" },
+    { period: "2026", want: "year" },
+    { period: "2026-Q5", want: undefined },
+    { period: "2026-13", want: undefined },
+    { period: "26", want: undefined },
+    { period: 2026, want: undefined },
+  ]
+  for (const { period, want } of granularityCases) {
+    it(`granularityOf(${JSON.stringify(period)}) is ${want}`, () => {
+      expect(granularityOf(period)).toBe(want)
+    })
+  }
+
+  const periodOfCases: { granularity: Granularity; want: Period }[] = [
+    { granularity: "month", want: "2026-08" },
+    { granularity: "quarter", want: "2026-Q3" },
+    { granularity: "year", want: "2026" },
+  ]
+  for (const { granularity, want } of periodOfCases) {
+    it(`periodOf a day in August 2026 by ${granularity} is ${want}`, () => {
+      expect(periodOf(new Date(2026, 7, 31, 23, 59), granularity)).toBe(want)
+    })
+  }
+
+  const addCases: { period: Period; count: number; want: Period }[] = [
+    { period: "2026-Q4", count: 1, want: "2027-Q1" },
+    { period: "2026-Q1", count: -1, want: "2025-Q4" },
+    { period: "2026-Q2", count: 4, want: "2027-Q2" },
+    { period: "2026", count: -2, want: "2024" },
+  ]
+  for (const { period, count, want } of addCases) {
+    it(`addPeriods(${period}, ${count}) is ${want}`, () => {
+      expect(addPeriods(period, count)).toBe(want)
+    })
+  }
+
+  const rangeCases: { period: Period; from: Date; to: Date }[] = [
+    { period: "2026-02", from: new Date(2026, 1, 1), to: new Date(2026, 2, 1) },
+    { period: "2026-Q4", from: new Date(2026, 9, 1), to: new Date(2027, 0, 1) },
+    { period: "2026", from: new Date(2026, 0, 1), to: new Date(2027, 0, 1) },
+  ]
+  for (const { period, from, to } of rangeCases) {
+    it(`periodRange(${period}) runs from its first day to the next period's`, () => {
+      expect(periodRange(period)).toEqual({ from: from.toISOString(), to: to.toISOString() })
+    })
+  }
+
+  const formatCases: { period: Period; want: string }[] = [
+    { period: "2026-01", want: "January 2026" },
+    { period: "2026-Q2", want: "Q2 2026" },
+    { period: "2026", want: "2026" },
+  ]
+  for (const { period, want } of formatCases) {
+    it(`formatPeriod(${period}) is ${want}`, () => {
+      expect(formatPeriod(period, "en-US")).toBe(want)
+    })
+  }
+
+  it("a text that is not a period is refused", () => {
+    expect(() => periodRange("2026-Q5")).toThrow("not a month, quarter or year")
   })
 })

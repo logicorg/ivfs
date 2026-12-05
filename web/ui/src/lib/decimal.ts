@@ -15,8 +15,30 @@ export function multiplyDecimals(a: string, b: string): string {
   return fromScaled(toScaled(a, scaleA) * toScaled(b, scaleB), scaleA + scaleB)
 }
 
+// divideDecimals divides a by b exactly, rounded half away from zero to
+// places fraction digits. It throws when b is zero.
+export function divideDecimals(a: string, b: string, places: number): string {
+  const scaleA = fractionDigits(a)
+  const scaleB = fractionDigits(b)
+  const divisor = toScaled(b, scaleB) * 10n ** BigInt(scaleA)
+  if (divisor === 0n) {
+    throw new RangeError(`cannot divide ${a} by zero`)
+  }
+  const dividend = toScaled(a, scaleA) * 10n ** BigInt(scaleB + places)
+  let quotient = dividend / divisor
+  const remainder = dividend % divisor
+  const abs = (n: bigint) => (n < 0n ? -n : n)
+  if (2n * abs(remainder) >= abs(divisor)) {
+    quotient += (dividend < 0n) === (divisor < 0n) ? 1n : -1n
+  }
+  return fromScaled(quotient, places)
+}
+
 // negate is amount with its sign flipped.
 export function negate(amount: string): string {
+  if (amount === "0") {
+    return amount
+  }
   return amount.startsWith("-") ? amount.slice(1) : `-${amount}`
 }
 
