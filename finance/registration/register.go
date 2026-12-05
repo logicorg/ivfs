@@ -173,5 +173,6 @@ func Register(r worker.Registry, pools tenancy.Pools) {
 	r.RegisterWorkflow(ledgerreportingwf.ListPostings)
 	r.RegisterWorkflow(ledgerreportingwf.TrialBalanceAt)
 	r.RegisterWorkflow(ledgerreportingwf.CategoryTotals)
+	r.RegisterWorkflow(ledgerreportingwf.CashflowFlows)
 	r.RegisterWorkflow(ledgerreportingwf.NetWorthSeries)
 }

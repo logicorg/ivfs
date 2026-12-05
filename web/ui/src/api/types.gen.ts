@@ -366,6 +366,43 @@ export type CurrencyChanges = {
     symbol?: string;
 };
 
+export type CurrencyFlows = {
+    /**
+     * the increase of debts, netted within each entry
+     */
+    borrowed: string;
+    /**
+     * what conversions brought into this currency, without their fees
+     */
+    convertedIn: string;
+    /**
+     * what conversions took out of this currency, without their fees
+     */
+    convertedOut: string;
+    currencyCode: string;
+    currencyId: number;
+    /**
+     * a sale had a cost that cannot be told, so it counts at cost, without a gain or a loss
+     */
+    gainUnknown: boolean;
+    /**
+     * net put into investments at cost; negative when more came out at cost than went in
+     */
+    invested: string;
+    /**
+     * what sales received above the average cost of the units sold
+     */
+    realisedGain: string;
+    /**
+     * what sales received below the average cost of the units sold, positive
+     */
+    realisedLoss: string;
+    /**
+     * the decrease of debts, netted within each entry
+     */
+    repaid: string;
+};
+
 export type CurrencyList = {
     currencies: Array<Currency>;
 };
@@ -563,6 +600,10 @@ export type FinancialAccount = {
 
 export type FinancialAccountList = {
     financialAccounts: Array<FinancialAccount>;
+};
+
+export type FlowList = {
+    flows: Array<CurrencyFlows>;
 };
 
 export type Health = {
@@ -1608,6 +1649,44 @@ export type ListAssetValuesResponses = {
 };
 
 export type ListAssetValuesResponse = ListAssetValuesResponses[keyof ListAssetValuesResponses];
+
+export type GetCashflowFlowsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * count entries that occurred at or after this instant
+         */
+        from: string;
+        /**
+         * count entries that occurred before this instant
+         */
+        to: string;
+    };
+    url: '/api/cashflow/flows';
+};
+
+export type GetCashflowFlowsErrors = {
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorModel;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorModel;
+};
+
+export type GetCashflowFlowsError = GetCashflowFlowsErrors[keyof GetCashflowFlowsErrors];
+
+export type GetCashflowFlowsResponses = {
+    /**
+     * OK
+     */
+    200: FlowList;
+};
+
+export type GetCashflowFlowsResponse = GetCashflowFlowsResponses[keyof GetCashflowFlowsResponses];
 
 export type ListCategoriesData = {
     body?: never;

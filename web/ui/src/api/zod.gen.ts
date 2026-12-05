@@ -195,6 +195,19 @@ export const zCurrencyChanges = z.object({
     symbol: z.string().optional()
 });
 
+export const zCurrencyFlows = z.object({
+    borrowed: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
+    convertedIn: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
+    convertedOut: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
+    currencyCode: z.string(),
+    currencyId: z.int(),
+    gainUnknown: z.boolean(),
+    invested: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
+    realisedGain: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
+    realisedLoss: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
+    repaid: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/)
+});
+
 export const zCurrencyList = z.object({
     currencies: z.array(zCurrency)
 });
@@ -242,6 +255,10 @@ export const zFinancialAccount = z.object({
 
 export const zFinancialAccountList = z.object({
     financialAccounts: z.array(zFinancialAccount)
+});
+
+export const zFlowList = z.object({
+    flows: z.array(zCurrencyFlows)
 });
 
 export const zHealth = z.object({
@@ -822,6 +839,16 @@ export const zListAssetValuesQuery = z.object({
  * OK
  */
 export const zListAssetValuesResponse = zAssetValues;
+
+export const zGetCashflowFlowsQuery = z.object({
+    from: z.iso.datetime(),
+    to: z.iso.datetime()
+});
+
+/**
+ * OK
+ */
+export const zGetCashflowFlowsResponse = zFlowList;
 
 export const zListCategoriesQuery = z.object({
     includeClosed: z.boolean().optional()
