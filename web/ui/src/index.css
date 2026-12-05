@@ -80,6 +80,11 @@
     --viz-balances: #2a78d6;
     --viz-investments: #1baf7a;
     --viz-liabilities: #eb6834;
+    /* Cashflow Sankey: money in, out, and kept. Light mode takes a darker
+       emerald so it still clears 3:1 against white. */
+    --viz-flow-in: #059669;
+    --viz-flow-out: #dc2626;
+    --viz-flow-kept: #6366f1;
     --radius: 0.625rem;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
@@ -120,6 +125,9 @@
     --viz-balances: #3987e5;
     --viz-investments: #199e70;
     --viz-liabilities: #d95926;
+    --viz-flow-in: #10b981;
+    --viz-flow-out: #dc2626;
+    --viz-flow-kept: #6366f1;
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-primary: oklch(0.488 0.243 264.376);

@@ -12,6 +12,7 @@ import {
   TrendingUp,
   Users,
   Wallet,
+  Split,
   type LucideIcon,
 } from "lucide-react"
 
@@ -33,6 +34,7 @@ import {
 const screens = [
   { to: "/", label: "Overview", icon: LayoutDashboard },
   { to: "/net-worth", label: "Net worth", icon: TrendingUp },
+  { to: "/cashflow", label: "Cashflow", icon: Split },
   { to: "/accounts", label: "Accounts", icon: Wallet },
   { to: "/investments", label: "Investments", icon: ChartLine },
   { to: "/assets", label: "Assets", icon: Gem },

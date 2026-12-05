@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsRouteImport } from './routes/accounts'
+import { Route as CashflowRouteImport } from './routes/cashflow'
 import { Route as CategoriesRouteImport } from './routes/categories'
 import { Route as CurrenciesRouteImport } from './routes/currencies'
 import { Route as InvestmentsRouteImport } from './routes/investments'
@@ -36,6 +37,11 @@ const IndexRoute = IndexRouteImport.update({
 const AccountsRoute = AccountsRouteImport.update({
   id: '/accounts',
   path: '/accounts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CashflowRoute = CashflowRouteImport.update({
+  id: '/cashflow',
+  path: '/cashflow',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CategoriesRoute = CategoriesRouteImport.update({
@@ -123,6 +129,7 @@ const HoldingsFinancialAccountIdAssetIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
+  '/cashflow': typeof CashflowRoute
   '/categories': typeof CategoriesRoute
   '/currencies': typeof CurrenciesRoute
   '/investments': typeof InvestmentsRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
+  '/cashflow': typeof CashflowRoute
   '/categories': typeof CategoriesRoute
   '/currencies': typeof CurrenciesRoute
   '/investments': typeof InvestmentsRoute
@@ -164,6 +172,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
+  '/cashflow': typeof CashflowRoute
   '/categories': typeof CategoriesRoute
   '/currencies': typeof CurrenciesRoute
   '/investments': typeof InvestmentsRoute
@@ -186,6 +195,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/accounts'
+    | '/cashflow'
     | '/categories'
     | '/currencies'
     | '/investments'
@@ -206,6 +216,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/accounts'
+    | '/cashflow'
     | '/categories'
     | '/currencies'
     | '/investments'
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/accounts'
+    | '/cashflow'
     | '/categories'
     | '/currencies'
     | '/investments'
@@ -247,6 +259,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountsRoute: typeof AccountsRoute
+  CashflowRoute: typeof CashflowRoute
   CategoriesRoute: typeof CategoriesRoute
   CurrenciesRoute: typeof CurrenciesRoute
   InvestmentsRoute: typeof InvestmentsRoute
@@ -279,6 +292,13 @@ declare module '@tanstack/react-router' {
       path: '/accounts'
       fullPath: '/accounts'
       preLoaderRoute: typeof AccountsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cashflow': {
+      id: '/cashflow'
+      path: '/cashflow'
+      fullPath: '/cashflow'
+      preLoaderRoute: typeof CashflowRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/categories': {
@@ -399,6 +419,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountsRoute: AccountsRoute,
+  CashflowRoute: CashflowRoute,
   CategoriesRoute: CategoriesRoute,
   CurrenciesRoute: CurrenciesRoute,
   InvestmentsRoute: InvestmentsRoute,
