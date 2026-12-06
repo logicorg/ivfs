@@ -491,8 +491,15 @@ export const zPosting = z.object({
 });
 
 export const zEntry = z.object({
+    counterpartyId: z.int().optional(),
+    counterpartyName: z.string().optional(),
     description: z.string().optional(),
     externalId: z.string().optional(),
+    flow: z.enum([
+        'expense',
+        'income',
+        'transfer'
+    ]).optional(),
     id: z.int(),
     occurredAt: z.iso.datetime(),
     postings: z.array(zPosting),
@@ -678,6 +685,11 @@ export const zEntryDetail = z.object({
     createdAt: z.iso.datetime(),
     description: z.string().optional(),
     externalId: z.string().optional(),
+    flow: z.enum([
+        'expense',
+        'income',
+        'transfer'
+    ]).optional(),
     id: z.int(),
     occurredAt: z.iso.datetime(),
     postedAt: z.iso.datetime().optional(),
@@ -1209,6 +1221,13 @@ export const zListJournalEntriesQuery = z.object({
     ledgerAccountId: z.int().gte(1).optional(),
     categoryId: z.array(z.int()).optional(),
     counterpartyId: z.int().gte(1).optional(),
+    q: z.string().optional(),
+    tagId: z.array(z.int()).optional(),
+    flow: z.enum([
+        'expense',
+        'income',
+        'transfer'
+    ]).optional(),
     status: z.array(z.enum(['draft', 'posted'])).optional(),
     from: z.iso.datetime().optional(),
     to: z.iso.datetime().optional(),

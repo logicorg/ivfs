@@ -19,6 +19,7 @@ import { Route as NetWorthRouteImport } from './routes/net-worth'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as TagsRouteImport } from './routes/tags'
+import { Route as TransactionsRouteImport } from './routes/transactions'
 import { Route as AssetsIndexRouteImport } from './routes/assets.index'
 import { Route as AssetsIdRouteImport } from './routes/assets.$id'
 import { Route as CounterpartiesIndexRouteImport } from './routes/counterparties.index'
@@ -79,6 +80,11 @@ const TagsRoute = TagsRouteImport.update({
   path: '/tags',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TransactionsRoute = TransactionsRouteImport.update({
+  id: '/transactions',
+  path: '/transactions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AssetsIndexRoute = AssetsIndexRouteImport.update({
   id: '/assets/',
   path: '/assets/',
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/tags': typeof TagsRoute
+  '/transactions': typeof TransactionsRoute
   '/assets/$id': typeof AssetsIdRoute
   '/counterparties/$id': typeof CounterpartiesIdRoute
   '/ledger-accounts/$id': typeof LedgerAccountsIdRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/tags': typeof TagsRoute
+  '/transactions': typeof TransactionsRoute
   '/assets/$id': typeof AssetsIdRoute
   '/counterparties/$id': typeof CounterpartiesIdRoute
   '/ledger-accounts/$id': typeof LedgerAccountsIdRoute
@@ -180,6 +188,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/status': typeof StatusRoute
   '/tags': typeof TagsRoute
+  '/transactions': typeof TransactionsRoute
   '/assets/$id': typeof AssetsIdRoute
   '/counterparties/$id': typeof CounterpartiesIdRoute
   '/ledger-accounts/$id': typeof LedgerAccountsIdRoute
@@ -203,6 +212,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/status'
     | '/tags'
+    | '/transactions'
     | '/assets/$id'
     | '/counterparties/$id'
     | '/ledger-accounts/$id'
@@ -224,6 +234,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/status'
     | '/tags'
+    | '/transactions'
     | '/assets/$id'
     | '/counterparties/$id'
     | '/ledger-accounts/$id'
@@ -245,6 +256,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/status'
     | '/tags'
+    | '/transactions'
     | '/assets/$id'
     | '/counterparties/$id'
     | '/ledger-accounts/$id'
@@ -267,6 +279,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   StatusRoute: typeof StatusRoute
   TagsRoute: typeof TagsRoute
+  TransactionsRoute: typeof TransactionsRoute
   AssetsIdRoute: typeof AssetsIdRoute
   CounterpartiesIdRoute: typeof CounterpartiesIdRoute
   LedgerAccountsIdRoute: typeof LedgerAccountsIdRoute
@@ -350,6 +363,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TagsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/transactions': {
+      id: '/transactions'
+      path: '/transactions'
+      fullPath: '/transactions'
+      preLoaderRoute: typeof TransactionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/assets/': {
       id: '/assets/'
       path: '/assets'
@@ -427,6 +447,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   StatusRoute: StatusRoute,
   TagsRoute: TagsRoute,
+  TransactionsRoute: TransactionsRoute,
   AssetsIdRoute: AssetsIdRoute,
   CounterpartiesIdRoute: CounterpartiesIdRoute,
   LedgerAccountsIdRoute: LedgerAccountsIdRoute,

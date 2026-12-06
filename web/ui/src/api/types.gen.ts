@@ -419,8 +419,11 @@ export type Deletion = {
 };
 
 export type Entry = {
+    counterpartyId?: number;
+    counterpartyName?: string;
     description?: string;
     externalId?: string;
+    flow?: 'expense' | 'income' | 'transfer';
     id: number;
     occurredAt: string;
     postings: Array<Posting>;
@@ -434,6 +437,7 @@ export type EntryDetail = {
     createdAt: string;
     description?: string;
     externalId?: string;
+    flow?: 'expense' | 'income' | 'transfer';
     id: number;
     occurredAt: string;
     postedAt?: string;
@@ -3018,6 +3022,18 @@ export type ListJournalEntriesData = {
          * only entries with this counterparty
          */
         counterpartyId?: number;
+        /**
+         * only entries whose description or counterparty's name contains this text, ignoring case
+         */
+        q?: string;
+        /**
+         * only entries with any of these tags
+         */
+        tagId?: Array<number>;
+        /**
+         * only entries with this flow
+         */
+        flow?: 'expense' | 'income' | 'transfer';
         /**
          * only entries in any of these states; every state if omitted
          */

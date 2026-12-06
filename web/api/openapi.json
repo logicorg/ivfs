@@ -1028,10 +1028,24 @@
       "Entry": {
         "additionalProperties": false,
         "properties": {
+          "counterpartyId": {
+            "type": "integer"
+          },
+          "counterpartyName": {
+            "type": "string"
+          },
           "description": {
             "type": "string"
           },
           "externalId": {
+            "type": "string"
+          },
+          "flow": {
+            "enum": [
+              "expense",
+              "income",
+              "transfer"
+            ],
             "type": "string"
           },
           "id": {
@@ -1087,6 +1101,14 @@
             "type": "string"
           },
           "externalId": {
+            "type": "string"
+          },
+          "flow": {
+            "enum": [
+              "expense",
+              "income",
+              "transfer"
+            ],
             "type": "string"
           },
           "id": {
@@ -6182,6 +6204,44 @@
               "description": "only entries with this counterparty",
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "only entries whose description or counterparty's name contains this text, ignoring case",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "only entries whose description or counterparty's name contains this text, ignoring case",
+              "type": "string"
+            }
+          },
+          {
+            "description": "only entries with any of these tags",
+            "explode": true,
+            "in": "query",
+            "name": "tagId",
+            "schema": {
+              "description": "only entries with any of these tags",
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only entries with this flow",
+            "explode": false,
+            "in": "query",
+            "name": "flow",
+            "schema": {
+              "description": "only entries with this flow",
+              "enum": [
+                "expense",
+                "income",
+                "transfer"
+              ],
+              "type": "string"
             }
           },
           {

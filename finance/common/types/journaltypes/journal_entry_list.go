@@ -38,6 +38,14 @@ type ListJournalEntriesParams struct {
 	// categories or in one under them.
 	CategoryIDs    []int64 `json:"categoryIds,omitempty"`
 	CounterpartyID int64   `json:"counterpartyId" cue:">=0"`
+	// Query selects the entries whose description or counterparty's name
+	// contains it, whatever the case. Every character matches itself.
+	Query string `json:"query,omitempty"`
+	// TagIDs selects the entries with any of these tags.
+	TagIDs []int64 `json:"tagIds,omitempty"`
+	// Flow selects the entries with this flow, as model.JournalEntry.Flow reads
+	// it. An entry with no flow matches none.
+	Flow model.JournalEntryFlow `json:"flow,omitempty"`
 	// ExternalID has to match the external id of the entry exactly.
 	ExternalID string `json:"externalId"`
 	// Statuses selects the entries in any of these states, and every entry when
@@ -82,6 +90,14 @@ func (p *ListJournalEntriesParams) Validate() error {
 		if id <= 0 {
 			return internalerrors.ErrInvalidParameter{Description: "category ids must be positive"}
 		}
+	}
+	for _, id := range p.TagIDs {
+		if id <= 0 {
+			return internalerrors.ErrInvalidParameter{Description: "tag ids must be positive"}
+		}
+	}
+	if p.Flow != "" && !model.IsValidJournalEntryFlow(p.Flow) {
+		return internalerrors.ErrInvalidParameter{Description: "flow must be expense, income, or transfer"}
 	}
 	for _, status := range p.Statuses {
 		if !model.IsValidJournalEntryStatus(status) {

@@ -29,10 +29,12 @@ const isDate = (value: unknown): value is string => typeof value === "string" &&
 export const Route = createFileRoute("/net-worth")({
   validateSearch: (search: Record<string, unknown>): NetWorthSearch => {
     const currencyId = Number(search.currencyId)
+    // Every key is returned, a dropped one as undefined: the router lays the
+    // result over the raw search, so a key left out would keep its raw value.
     return {
-      ...(isDate(search.from) ? { from: search.from } : {}),
-      ...(isDate(search.to) ? { to: search.to } : {}),
-      ...(Number.isInteger(currencyId) && currencyId > 0 ? { currencyId } : {}),
+      from: isDate(search.from) ? search.from : undefined,
+      to: isDate(search.to) ? search.to : undefined,
+      currencyId: Number.isInteger(currencyId) && currencyId > 0 ? currencyId : undefined,
     }
   },
   component: NetWorthScreen,
