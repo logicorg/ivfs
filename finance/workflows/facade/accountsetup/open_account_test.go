@@ -144,6 +144,15 @@ func balance(id int64, financialAccount *model.FinancialAccount, currency *model
 	}
 }
 
+// shareBalance is the share balance of the counterparty named, under
+// financialAccount.
+func shareBalance(id int64, financialAccount *model.FinancialAccount, currency *model.Currency, name string) expectedLedgerAccount {
+	expected := balance(id, financialAccount, currency, "Share: "+name, model.LedgerAccountLiability)
+	expected.input.CounterpartyID = ptr.Int64(counterparties[name].ID)
+	expected.account.CounterpartyID = ptr.Int64(counterparties[name].ID)
+	return expected
+}
+
 // shared are the shared accounts of currency, "Opening balances" with the id
 // given and "FX clearing" with the next.
 func shared(id int64, currency *model.Currency) []expectedLedgerAccount {
@@ -222,16 +231,16 @@ func (s *WorkflowUnitTestSuite) TestOpenAccount() {
 	joint := &model.FinancialAccount{ID: 16, InstitutionID: 2, Name: "Revolut Joint"}
 	jointLedger := concat([]expectedLedgerAccount{
 		balance(160, joint, euro, "Cash", model.LedgerAccountAsset),
-		balance(161, joint, euro, "Share: Anna", model.LedgerAccountLiability),
-		balance(162, joint, euro, "Share: Ben", model.LedgerAccountLiability),
+		shareBalance(161, joint, euro, "Anna"),
+		shareBalance(162, joint, euro, "Ben"),
 	}, shared(200, euro))
 	jointDollarLedger := concat([]expectedLedgerAccount{
 		balance(163, joint, dollar, "Cash", model.LedgerAccountAsset),
-		balance(164, joint, dollar, "Share: Anna", model.LedgerAccountLiability),
+		shareBalance(164, joint, dollar, "Anna"),
 	}, shared(210, dollar))
 	halfJointLedger := concat([]expectedLedgerAccount{
 		balance(160, joint, euro, "Cash", model.LedgerAccountAsset),
-		balance(161, joint, euro, "Share: Anna", model.LedgerAccountLiability),
+		shareBalance(161, joint, euro, "Anna"),
 	}, shared(200, euro))
 
 	tests := map[string]openAccountCase{

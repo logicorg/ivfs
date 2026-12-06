@@ -7,6 +7,7 @@ import (
 
 	"github.com/logicorg/ivfs/internal/pkg/temporaltesting"
 	"github.com/logicorg/ivfs/pkg/model"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
 	"github.com/uptrace/bun"
 )
@@ -144,5 +145,114 @@ func (s *UnitTestSuite) Test_CoOwners() {
 		temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.Counterparty)(nil), anna.ID)
 		temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.Counterparty)(nil), ben.ID)
 		temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.Institution)(nil), institution.ID)
+	}
+}
+
+// Test_ShareBalances checks that a ledger account names a counterparty only as
+// the share balance of a co-owner of its own account: a liability, one per
+// co-owner and currency. Each case starts from a joint account, of which Anna
+// is a co-owner and Ben is not, and from a currency.
+//
+// The statements name their rows with :account, :anna, :ben, and :eur.
+func (s *UnitTestSuite) Test_ShareBalances() {
+	tests := []struct {
+		name       string
+		statements []string
+		wantErr    string
+		// wantShareBalances is the number of share balances left afterwards.
+		wantShareBalances int
+	}{
+		{
+			name: "a co-owner's share balance",
+			statements: []string{
+				`INSERT INTO ledger.ledger_account (financial_account_id, currency_id, name, kind, counterparty_id) VALUES (:account, :eur, 'Share: Anna', 'liability', :anna)`,
+			},
+			wantShareBalances: 1,
+		},
+		{
+			name: "renaming the co-owner keeps the share balance theirs",
+			statements: []string{
+				`INSERT INTO ledger.ledger_account (financial_account_id, currency_id, name, kind, counterparty_id) VALUES (:account, :eur, 'Share: Anna', 'liability', :anna)`,
+				`UPDATE ledger.counterparty SET name = 'Annie' WHERE id = :anna`,
+			},
+			wantShareBalances: 1,
+		},
+		{
+			name: "a share balance of a counterparty that is not a co-owner",
+			statements: []string{
+				`INSERT INTO ledger.ledger_account (financial_account_id, currency_id, name, kind, counterparty_id) VALUES (:account, :eur, 'Share: Ben', 'liability', :ben)`,
+			},
+			wantErr: "ledger_account_co_owner_fkey",
+		},
+		{
+			name: "a second share balance of a co-owner in a currency",
+			statements: []string{
+				`INSERT INTO ledger.ledger_account (financial_account_id, currency_id, name, kind, counterparty_id) VALUES (:account, :eur, 'Share: Anna', 'liability', :anna)`,
+				`INSERT INTO ledger.ledger_account (financial_account_id, currency_id, name, kind, counterparty_id) VALUES (:account, :eur, 'Anna''s share', 'liability', :anna)`,
+			},
+			wantErr: "ledger_account_share_balance_key",
+		},
+		{
+			name: "an asset as a share balance",
+			statements: []string{
+				`INSERT INTO ledger.ledger_account (financial_account_id, currency_id, name, kind, counterparty_id) VALUES (:account, :eur, 'Share: Anna', 'asset', :anna)`,
+			},
+			wantErr: "ledger_account_share_balance_check",
+		},
+		{
+			name: "a shared account as a share balance",
+			statements: []string{
+				`INSERT INTO ledger.ledger_account (currency_id, name, kind, counterparty_id) VALUES (:eur, 'Share: Anna', 'liability', :anna)`,
+			},
+			wantErr: "ledger_account_share_balance_check",
+		},
+	}
+
+	for _, tt := range tests {
+		s.Run(tt.name, func() {
+			institution := &model.Institution{Name: "Revolut", Kind: "bank"}
+			temporaltesting.Insert(s.T(), s.DB, institution)
+			account := &model.FinancialAccount{InstitutionID: institution.ID, Name: "Joint"}
+			anna := &model.Counterparty{Name: "Anna"}
+			ben := &model.Counterparty{Name: "Ben"}
+			eur := &model.Currency{Code: "EUR", Name: "Euro", Precision: 2}
+			temporaltesting.Insert(s.T(), s.DB, account)
+			temporaltesting.Insert(s.T(), s.DB, anna)
+			temporaltesting.Insert(s.T(), s.DB, ben)
+			temporaltesting.Insert(s.T(), s.DB, eur)
+			temporaltesting.InsertCoOwners(s.T(), s.DB, model.FinancialAccountCoOwner{FinancialAccountID: account.ID, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.5")})
+			defer func() {
+				// The share balances first: they hold the co-owner, which the
+				// financial account's deletion would cascade to.
+				_, err := s.DB.NewDelete().Model((*model.LedgerAccount)(nil)).Where("currency_id = ?", eur.ID).Exec(s.T().Context())
+				require.NoError(s.T(), err)
+				temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.FinancialAccount)(nil), account.ID)
+				temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.Counterparty)(nil), anna.ID)
+				temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.Counterparty)(nil), ben.ID)
+				temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.Currency)(nil), eur.ID)
+				temporaltesting.DeleteIgnoreNotFound(s.T(), s.DB, (*model.Institution)(nil), institution.ID)
+			}()
+
+			names := strings.NewReplacer(
+				":account", strconv.FormatInt(account.ID, 10),
+				":anna", strconv.FormatInt(anna.ID, 10),
+				":ben", strconv.FormatInt(ben.ID, 10),
+				":eur", strconv.FormatInt(eur.ID, 10),
+			)
+			err := s.DB.RunInTx(s.T().Context(), nil, func(ctx context.Context, tx bun.Tx) error {
+				for _, statement := range tt.statements {
+					if _, err := tx.ExecContext(ctx, names.Replace(statement)); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			if tt.wantErr != "" {
+				require.ErrorContains(s.T(), err, tt.wantErr)
+				return
+			}
+			require.NoError(s.T(), err)
+			require.Equal(s.T(), tt.wantShareBalances, s.CountWhere[model.LedgerAccount]("counterparty_id = ?", anna.ID))
+		})
 	}
 }

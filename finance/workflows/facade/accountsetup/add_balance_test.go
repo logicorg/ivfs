@@ -43,7 +43,7 @@ func (f addBalanceFixtures) joint() addBalanceFixtures {
 	f.coOwners = []model.FinancialAccountCoOwner{{
 		FinancialAccountID: f.account.ID, CounterpartyID: 7, Share: decimal.RequireFromString("0.5"), Counterparty: &model.Counterparty{ID: 7, Name: "Anna"},
 	}}
-	f.shares = []*model.LedgerAccount{{ID: 101, FinancialAccountID: ptr.Int64(10), CurrencyID: 1, Currency: f.euro, Name: "Share: Anna", Kind: model.LedgerAccountLiability}}
+	f.shares = []*model.LedgerAccount{{ID: 101, FinancialAccountID: ptr.Int64(10), CurrencyID: 1, Currency: f.euro, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CounterpartyID: ptr.Int64(7)}}
 	return f
 }
 
@@ -85,7 +85,7 @@ func (f addBalanceFixtures) mockLedgerAccounts(env *testsuite.TestWorkflowEnviro
 	}).Return(&act.CreateLedgerAccountResult{LedgerAccountID: f.vault.ID}, nil)
 	for _, share := range f.shares {
 		env.OnWorkflow(ledgeraccountswf.CreateLedgerAccount, mock.Anything, act.CreateLedgerAccountInput{
-			FinancialAccountID: ptr.Int64(f.account.ID), CurrencyID: 1, Name: share.Name, Kind: model.LedgerAccountLiability,
+			FinancialAccountID: ptr.Int64(f.account.ID), CurrencyID: 1, Name: share.Name, Kind: model.LedgerAccountLiability, CounterpartyID: share.CounterpartyID,
 		}).Return(&act.CreateLedgerAccountResult{LedgerAccountID: share.ID}, nil)
 	}
 	for _, account := range append([]*model.LedgerAccount{f.vault, f.openingBalances, f.fxClearing}, f.shares...) {

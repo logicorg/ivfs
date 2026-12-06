@@ -131,6 +131,9 @@ type CreateLedgerAccountInput struct {
 	CurrencyID         int64                   `json:"currencyId"`
 	Name               string                  `json:"name"`
 	Kind               model.LedgerAccountKind `json:"kind" jsonschema:"one of asset, liability, equity, income, expense"`
+	// CounterpartyID makes the account the share balance of that co-owner of
+	// the financial account: a liability holding what the account owes them.
+	CounterpartyID *int64 `json:"counterpartyId,omitempty" jsonschema:"the co-owner whose share balance this is, for a liability of a joint account only"`
 }
 
 type CreateLedgerAccountResult struct {

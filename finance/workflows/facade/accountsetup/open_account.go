@@ -85,7 +85,6 @@ func OpenAccount(ctx workflow.Context, input ast.OpenAccountInput) (*ast.OpenAcc
 		return nil, internalerrors.ErrInvalidParameter{Description: fmt.Sprintf(
 			"%s is a joint account, which cannot hold %s balances (only %q can)", account.name, input.Type, ast.JointAccountTypes)}
 	}
-	specs := append(scaffold(input.Type), shareBalances(coOwners)...)
 
 	at := input.OpeningBalancesAt
 	if at.IsZero() {
@@ -102,7 +101,7 @@ func OpenAccount(ctx workflow.Context, input ast.OpenAccountInput) (*ast.OpenAcc
 		result.CoOwners = append(result.CoOwners, ast.CoOwner{Name: coOwner.Counterparty.Name, Share: coOwner.Share})
 	}
 	for i, currency := range currencies {
-		balances, err := openBalances(ctx, *account, currency, specs, input.Currencies[i].OpeningBalance, at)
+		balances, err := openBalances(ctx, *account, currency, scaffold(input.Type), coOwners, input.Currencies[i].OpeningBalance, at)
 		if err != nil {
 			return nil, err
 		}

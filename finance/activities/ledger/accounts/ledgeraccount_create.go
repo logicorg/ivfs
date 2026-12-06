@@ -16,8 +16,9 @@ import (
 
 // CreateLedgerAccount returns the ledger account with the input's key,
 // creating it when there is none (ADR 0005). Under a financial account the key
-// is the financial account, the currency, and the name; for the shared
-// accounts, which have none, it is the kind, the currency, and the name.
+// is the financial account, the currency, and the name, or the co-owner for a
+// share balance; for the shared accounts, which have none, it is the kind,
+// the currency, and the name.
 // Names are compared case-insensitively and stored trimmed, in the casing
 // they were first given. An account that already
 // exists is returned unchanged, closed or not, whatever the rest of the input
@@ -44,6 +45,11 @@ func (a *Activities) CreateLedgerAccount(ctx context.Context, input act.CreateLe
 	if err := refuseReservedName(input); err != nil {
 		return nil, err
 	}
+	if input.CounterpartyID != nil && (input.FinancialAccountID == nil || input.Kind != model.LedgerAccountLiability) {
+		return nil, internalerrors.ErrInvalidParameter{
+			Description: fmt.Sprintf("%q names a co-owner, so it must be a liability of their joint account: what the account owes them", input.Name),
+		}
+	}
 
 	existing, err := findLedgerAccount(ctx, db, input)
 	if err != nil {
@@ -63,10 +69,16 @@ func (a *Activities) CreateLedgerAccount(ctx context.Context, input act.CreateLe
 				return err
 			}
 		}
+		if input.CounterpartyID != nil {
+			if err := ensureCoOwner(ctx, tx, *input.FinancialAccountID, *input.CounterpartyID); err != nil {
+				return err
+			}
+		}
 
 		account := &model.LedgerAccount{
 			FinancialAccountID: input.FinancialAccountID,
 			CurrencyID:         input.CurrencyID, Name: input.Name, Kind: input.Kind,
+			CounterpartyID: input.CounterpartyID,
 		}
 		if _, err := tx.NewInsert().Model(account).Returning("id").Exec(ctx); err != nil {
 			return fmt.Errorf("insert ledger account: %w", err)
@@ -124,17 +136,35 @@ func refuseReservedName(input act.CreateLedgerAccountInput) error {
 	}
 }
 
+// ensureCoOwner fails unless the counterparty co-owns the financial account,
+// which the database would refuse with an error that says less.
+func ensureCoOwner(ctx context.Context, tx bun.Tx, financialAccountID, counterpartyID int64) error {
+	exists, err := tx.NewSelect().Model((*model.FinancialAccountCoOwner)(nil)).
+		Where("fco.financial_account_id = ? AND fco.counterparty_id = ?", financialAccountID, counterpartyID).Exists(ctx)
+	if err != nil {
+		return fmt.Errorf("find co-owner %d of financial account %d: %w", counterpartyID, financialAccountID, err)
+	}
+	if !exists {
+		return internalerrors.ErrInvalidParameter{Description: fmt.Sprintf(
+			"counterparty %d is not a co-owner of financial account %d, so it has no share balance there", counterpartyID, financialAccountID)}
+	}
+	return nil
+}
+
 // findLedgerAccount returns the ledger account with the input's key, or nil
-// when there is none.
+// when there is none. A share balance's key is its co-owner, not its name,
+// so a retry finds it after either was renamed; another account that only
+// has its name is not it, and the insert then fails on the name.
 func findLedgerAccount(ctx context.Context, db bun.IDB, input act.CreateLedgerAccountInput) (*model.LedgerAccount, error) {
 	account := new(model.LedgerAccount)
-	query := db.NewSelect().Model(account).
-		Where("la.currency_id = ?", input.CurrencyID).
-		Where("lower(la.name) = lower(?)", input.Name)
-	if input.FinancialAccountID != nil {
-		query = query.Where("la.financial_account_id = ?", *input.FinancialAccountID)
-	} else {
-		query = query.Where("la.financial_account_id IS NULL AND la.kind = ?", input.Kind)
+	query := db.NewSelect().Model(account).Where("la.currency_id = ?", input.CurrencyID)
+	switch {
+	case input.CounterpartyID != nil:
+		query = query.Where("la.financial_account_id = ? AND la.counterparty_id = ?", *input.FinancialAccountID, *input.CounterpartyID)
+	case input.FinancialAccountID != nil:
+		query = query.Where("la.financial_account_id = ? AND lower(la.name) = lower(?)", *input.FinancialAccountID, input.Name)
+	default:
+		query = query.Where("la.financial_account_id IS NULL AND la.kind = ? AND lower(la.name) = lower(?)", input.Kind, input.Name)
 	}
 
 	err := query.Scan(ctx)

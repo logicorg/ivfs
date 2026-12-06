@@ -9,6 +9,7 @@ import (
 	act "github.com/logicorg/ivfs/finance/common/types/accounttypes"
 	ct "github.com/logicorg/ivfs/finance/common/types/currencytypes"
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
+	lt "github.com/logicorg/ivfs/finance/common/types/ledgertypes"
 	currencieswf "github.com/logicorg/ivfs/finance/workflows/currencies"
 	ledgeraccountswf "github.com/logicorg/ivfs/finance/workflows/ledger/accounts"
 	journalwf "github.com/logicorg/ivfs/finance/workflows/ledger/journal"
@@ -42,21 +43,32 @@ func retrieveCurrency(ctx workflow.Context, code string) (*model.Currency, error
 	return &currency, nil
 }
 
-// openBalances creates the balances in specs under account, in currency, and
-// the shared accounts of currency, then books opening on the first of specs.
-// The opening entry's idempotency key is derived from its balance, so a
-// balance has at most one opening entry however often this runs.
+// openBalances creates the balances in specs under account, in currency, the
+// share balance of each co-owner, and the shared accounts of currency, then
+// books opening on the first of specs. The opening entry's idempotency key is
+// derived from its balance, so a balance has at most one opening entry however
+// often this runs.
 func openBalances(
 	ctx workflow.Context, account financialAccountRef, currency *model.Currency,
-	specs []balanceSpec, opening decimal.Decimal, at time.Time,
+	specs []balanceSpec, coOwners []model.FinancialAccountCoOwner, opening decimal.Decimal, at time.Time,
 ) (*ast.Balances, error) {
 	result := &ast.Balances{}
 
-	balances := make([]*model.LedgerAccount, 0, len(specs))
+	inputs := make([]act.CreateLedgerAccountInput, 0, len(specs)+len(coOwners))
 	for _, spec := range specs {
-		balance, err := ensureLedgerAccount(ctx, act.CreateLedgerAccountInput{
+		inputs = append(inputs, act.CreateLedgerAccountInput{
 			FinancialAccountID: &account.id, CurrencyID: currency.ID, Name: spec.name, Kind: spec.kind,
 		})
+	}
+	for _, coOwner := range coOwners {
+		inputs = append(inputs, act.CreateLedgerAccountInput{
+			FinancialAccountID: &account.id, CurrencyID: currency.ID, Name: lt.ShareBalancePrefix + coOwner.Counterparty.Name,
+			Kind: model.LedgerAccountLiability, CounterpartyID: &coOwner.CounterpartyID,
+		})
+	}
+	balances := make([]*model.LedgerAccount, 0, len(inputs))
+	for _, input := range inputs {
+		balance, err := ensureLedgerAccount(ctx, input)
 		if err != nil {
 			return nil, err
 		}

@@ -35,6 +35,9 @@ func (s *UnitTestSuite) Test_ForeignKeysAreDeclared() {
 		"account.financial_account.institution_id -> institution.institution",
 		"ledger.ledger_account.financial_account_id -> account.financial_account",
 		"ledger.ledger_account.currency_id -> currency.currency",
+		// A share balance's key on its account and co-owner, listed here by its
+		// first column.
+		"ledger.ledger_account.financial_account_id -> account.financial_account_co_owner",
 		"ledger.category.parent_id -> ledger.category",
 		"ledger.journal_entry.counterparty_id -> ledger.counterparty",
 		"account.financial_account_co_owner.financial_account_id -> account.financial_account",

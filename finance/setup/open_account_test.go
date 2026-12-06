@@ -138,7 +138,7 @@ func (s *UnitTestSuite) Test_OpenAccount_Joint() {
 
 	joint := ast.OpenAccountInput{
 		Type: ast.AccountTypeBank, InstitutionName: "Revolut", AccountName: "Revolut Joint", CreateInstitution: true,
-		Currencies: []ast.CurrencyBalance{{Code: "EUR"}},
+		Currencies: []ast.CurrencyBalance{{Code: "EUR", OpeningBalance: decimal.NewFromInt(1000)}},
 		CoOwners:   anna,
 	}
 	var opened ast.OpenAccountResult
@@ -151,6 +151,12 @@ func (s *UnitTestSuite) Test_OpenAccount_Joint() {
 		"FX clearing EUR",
 	}, describe(opened.Balances.Balances))
 	require.Equal(s.T(), 1, s.Count[model.Counterparty]())
+
+	// Half of the opening balance was Anna's, so half of it is the person's.
+
+	s.requireBalance(opened.Balances.Balances[0].LedgerAccountID, 1000)
+	s.requireBalance(opened.Balances.Balances[1].LedgerAccountID, 500)
+	s.requireBalance(opened.Balances.Balances[2].LedgerAccountID, 500)
 
 	// Another ratio is not taken: the account keeps the one it was opened with.
 

@@ -10,7 +10,8 @@ import (
 // ensureCoOwnerConstraints keeps the co-owners of a joint account to a ratio
 // that leaves the person a share, and fixes it once written: entries are split
 // when they are posted, so a ratio that changed afterwards would no longer
-// match them. It is safe to call repeatedly.
+// match them. It also ties each share balance to a co-owner of its account.
+// It is safe to call repeatedly.
 func ensureCoOwnerConstraints(ctx context.Context, db *bun.DB) error {
 	if _, err := db.ExecContext(ctx,
 		`ALTER TABLE account.financial_account_co_owner ADD CONSTRAINT financial_account_co_owner_share_check CHECK (share > 0 AND share < 1)`,
@@ -54,6 +55,26 @@ func ensureCoOwnerConstraints(ctx context.Context, db *bun.DB) error {
 		END;
 		$$ LANGUAGE plpgsql`); err != nil {
 		return fmt.Errorf("install co-owner immutability function: %w", err)
+	}
+
+	// A share balance belongs to a co-owner of its own account, which the key
+	// on both columns checks; it is skipped for every other ledger account,
+	// whose counterparty is NULL. Each co-owner has one per currency, and only
+	// a liability, what the account owes them, can be one.
+	for _, statement := range []string{
+		`ALTER TABLE ledger.ledger_account ADD CONSTRAINT ledger_account_share_balance_check
+			CHECK (counterparty_id IS NULL OR (financial_account_id IS NOT NULL AND kind = 'liability'))`,
+		`ALTER TABLE ledger.ledger_account ADD CONSTRAINT ledger_account_co_owner_fkey
+			FOREIGN KEY (financial_account_id, counterparty_id)
+			REFERENCES account.financial_account_co_owner (financial_account_id, counterparty_id) ON DELETE RESTRICT`,
+	} {
+		if _, err := db.ExecContext(ctx, statement); err != nil && !isDuplicateConstraintError(err) {
+			return fmt.Errorf("install share balance constraint: %w", err)
+		}
+	}
+	if _, err := db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS ledger_account_share_balance_key
+		ON ledger.ledger_account (financial_account_id, currency_id, counterparty_id) WHERE counterparty_id IS NOT NULL`); err != nil {
+		return fmt.Errorf("install share balance key: %w", err)
 	}
 
 	if _, err := db.ExecContext(ctx, `

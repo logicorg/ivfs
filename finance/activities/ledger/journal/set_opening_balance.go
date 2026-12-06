@@ -9,12 +9,15 @@ import (
 	"time"
 
 	"github.com/logicorg/ivfs/finance/activities/ledger/internal/deletion"
+	"github.com/logicorg/ivfs/finance/activities/ledger/internal/joint"
 	"github.com/logicorg/ivfs/finance/activities/ledger/internal/posting"
+	cot "github.com/logicorg/ivfs/finance/common/types/coownertypes"
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
 	lt "github.com/logicorg/ivfs/finance/common/types/ledgertypes"
 	internalerrors "github.com/logicorg/ivfs/internal/pkg/errors"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/logicorg/ivfs/pkg/ptr"
+	"github.com/shopspring/decimal"
 	"github.com/uptrace/bun"
 )
 
@@ -23,7 +26,8 @@ import (
 // place when there is one (same id and key), and deletes it for zero, which
 // frees the key. With IfAbsent it only posts a missing one, as opening a
 // balance does. The other side books on the shared "Opening balances"
-// account of the balance's currency.
+// account of the balance's currency, less each co-owner's part on a joint
+// account, which books on their share balance instead.
 //
 // The date must come before every other posting on the balance, or the
 // running balance before it would be wrong. The balance is locked first, so a
@@ -49,9 +53,18 @@ func (a *Activities) SetOpeningBalance(ctx context.Context, input jt.SetOpeningB
 		if err != nil {
 			return err
 		}
+		shares, err := joint.ShareBalancesTx(ctx, tx, input.LedgerAccountID)
+		if err != nil {
+			return err
+		}
 		lockedLedgerIDs := []int64{input.LedgerAccountID}
 		if openingID != 0 {
 			lockedLedgerIDs = append(lockedLedgerIDs, openingID)
+		}
+		for _, share := range shares {
+			if share.LedgerAccountID != 0 {
+				lockedLedgerIDs = append(lockedLedgerIDs, share.LedgerAccountID)
+			}
 		}
 		if existing != nil {
 			_, entryLedgerIDs, err := deletion.AccountsOfTx(ctx, tx, []int64{existing.ID})
@@ -114,11 +127,15 @@ func (a *Activities) SetOpeningBalance(ctx context.Context, input jt.SetOpeningB
 			return err
 		}
 
+		split, err := splitOpeningTx(ctx, tx, balance, jt.OpeningBalancePostings(balance.ID, balance.Kind, openingID, input.Amount), shares)
+		if err != nil {
+			return err
+		}
 		post := jt.PostJournalEntryInput{
 			IdempotencyKey: key,
 			OccurredAt:     input.At,
 			Description:    ptr.NewPtr(jt.OpeningBalanceDescription),
-			Postings:       jt.OpeningBalancePostings(balance.ID, balance.Kind, openingID, input.Amount),
+			Postings:       split,
 		}
 		if entry == nil {
 			id, err := posting.PostJournalEntryTx(ctx, tx, post)
@@ -151,6 +168,42 @@ func (a *Activities) SetOpeningBalance(ctx context.Context, input jt.SetOpeningB
 		return nil, err
 	}
 	return result, nil
+}
+
+// splitOpeningTx moves each co-owner's part of a joint account's opening
+// balance from "Opening balances", the second of postings, to their share
+// balance on the same side: the money held, or owed, was partly theirs before
+// tracking started. A part that rounds to zero posts nothing, and so does
+// "Opening balances" when the parts leave it nothing.
+func splitOpeningTx(ctx context.Context, tx bun.Tx, balance *model.LedgerAccount, postings []jt.PostingInput, shares []joint.ShareBalance) ([]jt.PostingInput, error) {
+	if len(shares) == 0 {
+		return postings, nil
+	}
+	if err := joint.RequireAll(shares, balance.ID); err != nil {
+		return nil, err
+	}
+	var precision int32
+	if err := tx.NewSelect().Model((*model.Currency)(nil)).Column("precision").Where("id = ?", balance.CurrencyID).Scan(ctx, &precision); err != nil {
+		return nil, fmt.Errorf("load the precision of currency %d: %w", balance.CurrencyID, err)
+	}
+
+	ratios := make([]decimal.Decimal, len(shares))
+	for i, share := range shares {
+		ratios[i] = share.Share
+	}
+	opening := postings[1]
+	split := []jt.PostingInput{postings[0]}
+	for i, part := range cot.Split(opening.Amount, precision, ratios) {
+		if part.IsZero() {
+			continue
+		}
+		split = append(split, jt.PostingInput{LedgerAccountID: shares[i].LedgerAccountID, Amount: part, Side: opening.Side})
+		opening.Amount = opening.Amount.Sub(part)
+	}
+	if !opening.Amount.IsZero() {
+		split = append(split, opening)
+	}
+	return split, nil
 }
 
 // openingBalancesAccountIDTx finds the shared "Opening balances" account in

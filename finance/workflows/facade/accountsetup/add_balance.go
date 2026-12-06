@@ -45,7 +45,7 @@ func AddBalance(ctx workflow.Context, input ast.AddBalanceInput) (*ast.AddBalanc
 		at = workflow.Now(ctx)
 	}
 	balances, err := openBalances(ctx, *account, currency,
-		append([]balanceSpec{{input.Name, model.LedgerAccountAsset}}, shareBalances(coOwners)...), input.OpeningBalance, at)
+		[]balanceSpec{{input.Name, model.LedgerAccountAsset}}, coOwners, input.OpeningBalance, at)
 	if err != nil {
 		return nil, err
 	}

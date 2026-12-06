@@ -12,10 +12,6 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
-// shareBalancePrefix starts the name of a co-owner's share balance, which
-// holds what a joint account owes them.
-const shareBalancePrefix = "Share: "
-
 // createCoOwners makes the account joint with the co-owners given, creating
 // the counterparties none of which has their name yet. An account that is
 // already joint keeps its co-owners, which are returned.
@@ -48,14 +44,4 @@ func listCoOwners(ctx workflow.Context, accountID int64) ([]model.FinancialAccou
 		return nil, fmt.Errorf("list the co-owners of financial account %d: %w", accountID, err)
 	}
 	return listed.CoOwners, nil
-}
-
-// shareBalances are the share balances the co-owners get in each currency of
-// the account.
-func shareBalances(coOwners []model.FinancialAccountCoOwner) []balanceSpec {
-	specs := make([]balanceSpec, len(coOwners))
-	for i, coOwner := range coOwners {
-		specs[i] = balanceSpec{shareBalancePrefix + coOwner.Counterparty.Name, model.LedgerAccountLiability}
-	}
-	return specs
 }
