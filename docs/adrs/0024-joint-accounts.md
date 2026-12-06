@@ -1,0 +1,151 @@
+# ADR 0024: Joint accounts
+
+- Status: Proposed
+- Date: 2026-12-06
+- Depends on: [ADR 0006](0006-intent-level-account-setup.md) (account setup),
+  [ADR 0008](0008-intent-level-transactions.md) (recording transactions), and
+  [ADR 0013](0013-users-and-per-user-databases.md) (one database per user)
+- Amends: ADR 0006 (co-owners and their share balances), ADR 0008 (expenses
+  and incomes on a joint account are split), ADR 0016 (a co-owner cannot be
+  deleted), and ADR 0017 (an edit splits again)
+- Related: Issue: logicorg/ivfs#116
+
+## Context
+
+A joint account holds money that is only partly the person's. Today the only
+way to keep it out of their net worth and cashflow is to record a share of
+every expense by hand, which leaves the account's balance different from the
+bank's.
+
+Each user has their own database (ADR 0013), so a joint account is never
+shared between users: each co-owner tracks it in their own books, if at all.
+
+## Decision
+
+### The model
+
+A joint account is recorded at the full amounts the bank shows. Each co-owner
+has a **share balance** under it: a liability holding what the account owes
+them. It is their contributions, minus their part of shared spending, minus
+what they spent alone, as a partner's capital account does. The person's own
+part is what is left: the account's balances minus the share balances.
+
+The account is settled on those balances, not by halving what is in it. A
+refund a co-owner owes and the person waives is recorded as a gift (example 4),
+so nothing is lost silently.
+
+### Co-owners and the ratio
+
+`OpenAccount` takes an optional list of co-owners, each a counterparty name
+(retrieved or created, as in ADR 0008) and a share, such as `0.5`:
+
+- each share is above 0, and together they are below 1: the person's share is
+  the rest;
+- the list is fixed when the account is created and never updated. A different
+  ratio means settling the account and opening a new one;
+- the types `bank`, `card`, and `cash` may have co-owners. The others are
+  refused with `ErrInvalidParameter`.
+
+Co-owners live in `ledger.financial_account_co_owner` (`financial_account_id`,
+`counterparty_id`, `share`), keyed on the first two. A trigger refuses
+updates, the rows are deleted with their financial account, and the reference
+to the counterparty is `RESTRICT`, so a co-owner cannot be deleted.
+
+### Share balances
+
+`OpenAccount` and `AddBalance` create, in each currency of the account and for
+each co-owner, a liability ledger account named "Share: <counterparty>". An
+opening balance is split by the ratio, like an income.
+
+### Splitting
+
+`RecordExpense` and `RecordIncome` on a balance of a joint account take an
+optional `ownedBy`:
+
+| `ownedBy` | Postings, besides the balance |
+| --- | --- |
+| omitted | each co-owner's share balance gets their part, and "Expenses" or "Income" the rest, with the category |
+| `me` | "Expenses" or "Income" the full amount, as today |
+| a co-owner | that co-owner's share balance the full amount. No category, refused if given |
+
+So a co-owner's deposit is an income owned by them, and their withdrawal an
+expense owned by them: neither is the person's income or expense. A co-owner's
+part is rounded half-even to the currency's precision, and the person's part
+takes the remainder, so the entry balances.
+
+`RecordTransfer` is unchanged. Money the person moves in or out of a joint
+account is theirs, so it moves their part only. A share balance is never split:
+an expense recorded on it, such as a gift, is the person's.
+
+Editing an entry (ADR 0017) splits it again with the account's ratio, which
+never changes. The edit form reads `ownedBy` back from the postings.
+
+### Reports
+
+Share balances are liabilities and carry no category, so net worth (ADR 0015)
+and cashflow count only the person's part with no change. The transactions
+page shows the full amount and the person's part: "Groceries −100.00 (yours
+−50.00)".
+
+## Examples
+
+Revolut Joint, a `bank` account in EUR, with Anna at `0.5`. Its balances are
+"Cash" and "Share: Anna".
+
+1. Anna puts in 500, and the person moves 500 from their own account.
+
+   ```text
+   RecordIncome{balance: Joint/Cash, ownedBy: Anna, amount: 500}
+     Dr Joint/Cash 500             Cr Share: Anna 500
+   RecordTransfer{from: Personal/Cash, to: Joint/Cash, amount: 500}
+     Dr Joint/Cash 500             Cr Personal/Cash 500
+   ```
+
+2. Groceries for 100, shared.
+
+   ```text
+   RecordExpense{balance: Joint/Cash, category: Groceries, amount: 100}
+     Dr Expenses 50 (Groceries)
+     Dr Share: Anna 50             Cr Joint/Cash 100
+   ```
+
+   Cash 900, Anna's share 450, the person's part 450. Cashflow shows 50.
+
+3. Anna buys herself shoes for 80.
+
+   ```text
+   RecordExpense{balance: Joint/Cash, ownedBy: Anna, amount: 80}
+     Dr Share: Anna 80             Cr Joint/Cash 80
+   ```
+
+   Cash 820, Anna's share 370, the person's part 450.
+
+4. They close the account and split the cash in half, 410 each. The person
+   waives the 40 Anna owes for the shoes, then each takes their money out.
+
+   ```text
+   RecordExpense{balance: Share: Anna, category: Gifts, amount: 40}
+     Dr Expenses 40 (Gifts)        Cr Share: Anna 40
+   RecordExpense{balance: Joint/Cash, ownedBy: Anna, amount: 410}
+     Dr Share: Anna 410            Cr Joint/Cash 410
+   RecordTransfer{from: Joint/Cash, to: Personal/Cash, amount: 410}
+     Dr Personal/Cash 410          Cr Joint/Cash 410
+   ```
+
+   Every balance of the joint account is zero, and it can be closed.
+
+## Consequences
+
+- An existing account cannot become joint, and a joint one cannot change its
+  ratio: either is a new account, with the old one settled and closed.
+- Deleting a joint account (ADR 0012) deletes its share balances and its
+  co-owner rows with it.
+- A share balance's sign shows who owes whom: below zero, the co-owner has
+  spent more than they put in, and owes the person.
+
+## Not covered
+
+- Joint `brokerage`, `loan`, and `real_asset` accounts: splitting units and
+  cost basis is a separate problem.
+- Shared costs paid from the person's own account, which a co-owner owes back.
+- Keeping a co-owner's books in step with the person's: each tracks their own.
