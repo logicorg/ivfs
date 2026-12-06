@@ -23,8 +23,9 @@ func (s *UnitTestSuite) AfterTest(_, _ string)  { s.DropAllTables() }
 func Test_UnitTestSuite(t *testing.T) { suite.Run(t, new(UnitTestSuite)) }
 
 // Test_ForeignKeysAreDeclared checks that every reference between the tables is
-// a foreign key, that only the links of a tag to an entry cascade and the rest
-// restrict deletion, and that there are no others.
+// a foreign key, that only the links of a tag to an entry and the co-owners of
+// a financial account cascade and the rest restrict deletion, and that there
+// are no others.
 func (s *UnitTestSuite) Test_ForeignKeysAreDeclared() {
 	expected := []string{
 		"asset.asset_value.asset_id -> asset.asset",
@@ -36,6 +37,8 @@ func (s *UnitTestSuite) Test_ForeignKeysAreDeclared() {
 		"ledger.ledger_account.currency_id -> currency.currency",
 		"ledger.category.parent_id -> ledger.category",
 		"ledger.journal_entry.counterparty_id -> ledger.counterparty",
+		"account.financial_account_co_owner.financial_account_id -> account.financial_account",
+		"account.financial_account_co_owner.counterparty_id -> ledger.counterparty",
 		"ledger.posting.journal_entry_id -> ledger.journal_entry",
 		"ledger.posting.ledger_account_id -> ledger.ledger_account",
 		"ledger.posting.category_id -> ledger.category",
@@ -52,6 +55,7 @@ func (s *UnitTestSuite) Test_ForeignKeysAreDeclared() {
 	cascading := map[string]bool{
 		"ledger.journal_entry_tag.journal_entry_id -> ledger.journal_entry": true,
 		"ledger.journal_entry_tag.tag_id -> tag.tag":                        true,
+		"account.financial_account_co_owner.financial_account_id -> account.financial_account": true,
 	}
 
 	var declared []struct {

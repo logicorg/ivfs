@@ -46,7 +46,7 @@ so nothing is lost silently.
 - the types `bank`, `card`, and `cash` may have co-owners. The others are
   refused with `ErrInvalidParameter`.
 
-Co-owners live in `ledger.financial_account_co_owner` (`financial_account_id`,
+Co-owners live in `account.financial_account_co_owner` (`financial_account_id`,
 `counterparty_id`, `share`), keyed on the first two. A trigger refuses
 updates, the rows are deleted with their financial account, and the reference
 to the counterparty is `RESTRICT`, so a co-owner cannot be deleted.
