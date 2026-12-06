@@ -26,6 +26,11 @@ describe("transactionsSearch", () => {
       expect(transactionsSearch(search)).toEqual(want)
     })
   }
+
+  it("sets every key, so the router's raw value of a dropped one does not survive", () => {
+    const keys = ["from", "to", "q", "tagId", "category", "flow", "entry"]
+    expect(Object.keys(transactionsSearch({})).sort()).toEqual(keys.sort())
+  })
 })
 
 describe("shownDates", () => {

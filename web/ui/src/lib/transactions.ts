@@ -30,20 +30,21 @@ export type TransactionsSearch = {
 
 // transactionsSearch keeps the filters of search that are well formed and
 // drops the rest, so a hand-edited URL shows a page rather than an error.
+// Every key is returned, a dropped one as undefined: the router lays the
+// result over the raw search, so a key left out would keep its raw value.
 export function transactionsSearch(search: Record<string, unknown>): TransactionsSearch {
   // The router JSON-parses search values, so a search for "2026" arrives as a
   // number, and a single tag may arrive as one rather than in a list.
   const q = typeof search.q === "number" ? String(search.q) : search.q
   const tagIds = (Array.isArray(search.tagId) ? search.tagId : [search.tagId]).filter(isId)
-  const flow = flows.find(({ value }) => value === search.flow)?.value
   return {
-    ...(isDate(search.from) ? { from: search.from } : {}),
-    ...(isDate(search.to) ? { to: search.to } : {}),
-    ...(typeof q === "string" && q.trim() !== "" ? { q } : {}),
-    ...(tagIds.length > 0 ? { tagId: [...new Set(tagIds)] } : {}),
-    ...(isId(search.category) ? { category: search.category } : {}),
-    ...(flow ? { flow } : {}),
-    ...(isId(search.entry) ? { entry: search.entry } : {}),
+    from: isDate(search.from) ? search.from : undefined,
+    to: isDate(search.to) ? search.to : undefined,
+    q: typeof q === "string" && q.trim() !== "" ? q : undefined,
+    tagId: tagIds.length > 0 ? [...new Set(tagIds)] : undefined,
+    category: isId(search.category) ? search.category : undefined,
+    flow: flows.find(({ value }) => value === search.flow)?.value,
+    entry: isId(search.entry) ? search.entry : undefined,
   }
 }
 

@@ -164,7 +164,8 @@ function Filters({ search, filter, onClear }: FiltersProps) {
 }
 
 // Entries lists the entries search keeps, loading the next page as the end
-// of the list scrolls into view.
+// of the list scrolls into view. Narrow screens drop the type and the
+// accounts, which the sheet shows, so the amount stays in view.
 function Entries({ search, onSelect }: { search: TransactionsSearch; onSelect: (entryId: number) => void }) {
   const currencies = useQuery(listCurrenciesOptions())
   const byID = new Map(currencies.data?.currencies.map((currency) => [currency.id, currency]))
@@ -211,8 +212,8 @@ function Entries({ search, onSelect }: { search: TransactionsSearch; onSelect: (
           <TableRow>
             <TableHead className="w-32">Date</TableHead>
             <TableHead>Description</TableHead>
-            <TableHead className="w-28">Type</TableHead>
-            <TableHead>Accounts</TableHead>
+            <TableHead className="hidden w-28 sm:table-cell">Type</TableHead>
+            <TableHead className="hidden md:table-cell">Accounts</TableHead>
             <TableHead className="text-right">Amount</TableHead>
           </TableRow>
         </TableHeader>
@@ -242,13 +243,13 @@ function Entries({ search, onSelect }: { search: TransactionsSearch; onSelect: (
                   </div>
                 )}
               </TableCell>
-              <TableCell>
+              <TableCell className="hidden sm:table-cell">
                 <div className="flex flex-wrap gap-1">
                   {item.flow && <Badge variant="secondary">{flows.find(({ value }) => value === item.flow)?.label}</Badge>}
                   {item.status === "draft" && <Badge variant="outline">Draft</Badge>}
                 </div>
               </TableCell>
-              <TableCell className="text-muted-foreground">
+              <TableCell className="hidden text-muted-foreground md:table-cell">
                 {[...new Set(item.postings.map(postingName))].join(", ")}
               </TableCell>
               <TableCell className="text-right tabular-nums">
