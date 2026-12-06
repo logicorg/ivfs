@@ -53,8 +53,8 @@ func (s *UnitTestSuite) Test_ForeignKeysAreDeclared() {
 		"ledger.journal_entry_tag.tag_id -> tag.tag",
 	}
 	cascading := map[string]bool{
-		"ledger.journal_entry_tag.journal_entry_id -> ledger.journal_entry": true,
-		"ledger.journal_entry_tag.tag_id -> tag.tag":                        true,
+		"ledger.journal_entry_tag.journal_entry_id -> ledger.journal_entry":                    true,
+		"ledger.journal_entry_tag.tag_id -> tag.tag":                                           true,
 		"account.financial_account_co_owner.financial_account_id -> account.financial_account": true,
 	}
 

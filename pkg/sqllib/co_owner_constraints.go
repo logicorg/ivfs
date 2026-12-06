@@ -20,13 +20,14 @@ func ensureCoOwnerConstraints(ctx context.Context, db *bun.DB) error {
 
 	// Locking the account before adding up its shares serialises two
 	// transactions adding co-owners to it, which would otherwise each see only
-	// their own rows. Rows inserted earlier by the same statement are visible
+	// their own rows. NO KEY UPDATE does not conflict with the key locks that
+	// inserting the account's balances takes, so it cannot deadlock with them. Rows inserted earlier by the same statement are visible
 	// here, so a list inserted at once is checked as a whole.
 	if _, err := db.ExecContext(ctx, `
 		CREATE OR REPLACE FUNCTION account.check_co_owner_shares() RETURNS trigger AS $$
 		DECLARE total numeric;
 		BEGIN
-			PERFORM 1 FROM account.financial_account WHERE id = NEW.financial_account_id FOR UPDATE;
+			PERFORM 1 FROM account.financial_account WHERE id = NEW.financial_account_id FOR NO KEY UPDATE;
 			SELECT COALESCE(SUM(share), 0) + NEW.share INTO total
 			FROM account.financial_account_co_owner WHERE financial_account_id = NEW.financial_account_id;
 			IF total >= 1 THEN
@@ -38,8 +39,11 @@ func ensureCoOwnerConstraints(ctx context.Context, db *bun.DB) error {
 		return fmt.Errorf("install co-owner share function: %w", err)
 	}
 
-	// A delete is refused only while the account exists, so deleting the
-	// account still cascades to its co-owners.
+	// No code path changes or removes a co-owner: this is a backstop against a
+	// manual fix that would leave split entries disagreeing with the ratio.
+	// Adding a co-owner later is refused by CreateCoOwners, not here. A delete
+	// is refused only while the account exists, so deleting the account still
+	// cascades to its co-owners.
 	if _, err := db.ExecContext(ctx, `
 		CREATE OR REPLACE FUNCTION account.prevent_co_owner_change() RETURNS trigger AS $$
 		BEGIN
