@@ -23,23 +23,26 @@ func (s *UnitTestSuite) TestRetrieveJournalEntryWithRelationships() {
 	vacation, reimbursable := &model.Tag{Name: "vacation"}, &model.Tag{Name: "Reimbursable"}
 	temporaltesting.Insert(s.T(), s.DB, vacation)
 	temporaltesting.Insert(s.T(), s.DB, reimbursable)
+	counterparty := &model.Counterparty{Name: "Coffee Shop"}
+	temporaltesting.Insert(s.T(), s.DB, counterparty)
 
-	posted, err := s.Env.ExecuteActivity(s.ja.PostJournalEntry, jt.PostJournalEntryInput{
-		IdempotencyKey: "retrieve-entry", OccurredAt: time.Now().UTC(), TagIDs: []int64{vacation.ID, reimbursable.ID},
-		Postings: []jt.PostingInput{
-			{LedgerAccountID: debit.ID, Amount: decimal.NewFromInt(12), Side: model.PostingDebit},
-			{LedgerAccountID: credit.ID, Amount: decimal.NewFromInt(12), Side: model.PostingCredit, CategoryID: &refunds.ID},
-		},
-	})
+	entry := &model.JournalEntry{OccurredAt: time.Now().UTC(), CounterpartyID: &counterparty.ID}
+	temporaltesting.InsertPostedJournalEntry(s.T(), s.DB, entry,
+		model.Posting{LedgerAccountID: debit.ID, Amount: decimal.NewFromInt(12), Side: model.PostingDebit},
+		model.Posting{LedgerAccountID: credit.ID, Amount: decimal.NewFromInt(12), Side: model.PostingCredit, CategoryID: &refunds.ID},
+	)
+	links := []model.JournalEntryTag{
+		{JournalEntryID: entry.ID, TagID: vacation.ID},
+		{JournalEntryID: entry.ID, TagID: reimbursable.ID},
+	}
+	_, err := s.DB.NewInsert().Model(&links).Exec(s.T().Context())
 	require.NoError(s.T(), err)
-	var postedResult jt.PostJournalEntryResult
-	require.NoError(s.T(), posted.Get(&postedResult))
 
-	activityResult, err := s.Env.ExecuteActivity(s.ja.RetrieveJournalEntry, jt.RetrieveJournalEntryParams{ID: postedResult.JournalEntryID})
+	activityResult, err := s.Env.ExecuteActivity(s.ja.RetrieveJournalEntry, jt.RetrieveJournalEntryParams{ID: entry.ID})
 	require.NoError(s.T(), err)
 	var result jt.RetrieveJournalEntryResult
 	require.NoError(s.T(), activityResult.Get(&result))
-	require.Equal(s.T(), postedResult.JournalEntryID, result.JournalEntry.ID)
+	require.Equal(s.T(), entry.ID, result.JournalEntry.ID)
 	require.Equal(s.T(), model.JournalEntryPosted, result.JournalEntry.Status)
 	require.Len(s.T(), result.JournalEntry.Postings, 2)
 
@@ -53,4 +56,8 @@ func (s *UnitTestSuite) TestRetrieveJournalEntryWithRelationships() {
 	require.Len(s.T(), result.JournalEntry.Tags, 2)
 	require.Equal(s.T(), "Reimbursable", result.JournalEntry.Tags[0].Name, "tags are ordered by name whatever the casing")
 	require.Equal(s.T(), vacation.ID, result.JournalEntry.Tags[1].ID)
+
+	require.NotNil(s.T(), result.JournalEntry.Counterparty)
+	require.Equal(s.T(), counterparty.ID, result.JournalEntry.Counterparty.ID)
+	require.Equal(s.T(), "Coffee Shop", result.JournalEntry.Counterparty.Name)
 }
