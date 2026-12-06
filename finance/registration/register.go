@@ -12,6 +12,7 @@ import (
 	ledgeraccounts "github.com/logicorg/ivfs/finance/activities/ledger/accounts"
 	ledgeraccountdeletion "github.com/logicorg/ivfs/finance/activities/ledger/accounts/deletion"
 	ledgercategories "github.com/logicorg/ivfs/finance/activities/ledger/categories"
+	ledgercoowners "github.com/logicorg/ivfs/finance/activities/ledger/coowners"
 	ledgercounterparties "github.com/logicorg/ivfs/finance/activities/ledger/counterparties"
 	ledgerfx "github.com/logicorg/ivfs/finance/activities/ledger/fx"
 	ledgerjournal "github.com/logicorg/ivfs/finance/activities/ledger/journal"
@@ -29,6 +30,7 @@ import (
 	institutionwf "github.com/logicorg/ivfs/finance/workflows/institution"
 	ledgeraccountswf "github.com/logicorg/ivfs/finance/workflows/ledger/accounts"
 	"github.com/logicorg/ivfs/finance/workflows/ledger/categories"
+	ledgercoownerswf "github.com/logicorg/ivfs/finance/workflows/ledger/coowners"
 	ledgercounterpartieswf "github.com/logicorg/ivfs/finance/workflows/ledger/counterparties"
 	ledgerfxwf "github.com/logicorg/ivfs/finance/workflows/ledger/fx"
 	ledgerjournalwf "github.com/logicorg/ivfs/finance/workflows/ledger/journal"
@@ -51,6 +53,7 @@ func Register(r worker.Registry, pools tenancy.Pools) {
 	tagActivity := tag.Tag{Pools: pools}
 	ledgerAccountsActivity := ledgeraccounts.Activities{Pools: pools}
 	ledgerAccountDeletionActivity := ledgeraccountdeletion.Activities{Pools: pools}
+	ledgerCoOwnersActivity := ledgercoowners.Activities{Pools: pools}
 	ledgerCounterpartiesActivity := ledgercounterparties.Activities{Pools: pools}
 	ledgerCategoriesActivity := ledgercategories.Activities{Pools: pools}
 	ledgerFXActivity := ledgerfx.Activities{Pools: pools}
@@ -67,6 +70,7 @@ func Register(r worker.Registry, pools tenancy.Pools) {
 	r.RegisterActivity(&tagActivity)
 	r.RegisterActivity(&ledgerAccountsActivity)
 	r.RegisterActivity(&ledgerAccountDeletionActivity)
+	r.RegisterActivity(&ledgerCoOwnersActivity)
 	r.RegisterActivity(&ledgerCounterpartiesActivity)
 	r.RegisterActivity(&ledgerCategoriesActivity)
 	r.RegisterActivity(&ledgerFXActivity)
@@ -149,6 +153,8 @@ func Register(r worker.Registry, pools tenancy.Pools) {
 	r.RegisterWorkflow(ledgeraccountswf.UpdateFinancialAccountMetadata)
 	r.RegisterWorkflow(ledgeraccountswf.CloseFinancialAccount)
 	r.RegisterWorkflow(ledgeraccountswf.CreateLedgerAccount)
+	r.RegisterWorkflow(ledgercoownerswf.CreateCoOwners)
+	r.RegisterWorkflow(ledgercoownerswf.ListCoOwners)
 	r.RegisterWorkflow(ledgercounterpartieswf.CreateCounterparty)
 	r.RegisterWorkflow(ledgercounterpartieswf.RetrieveCounterparty)
 	r.RegisterWorkflow(ledgercounterpartieswf.ListCounterparties)
