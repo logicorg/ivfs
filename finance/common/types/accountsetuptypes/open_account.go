@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"cuelang.org/go/cuego"
+	cot "github.com/logicorg/ivfs/finance/common/types/coownertypes"
 	errs "github.com/logicorg/ivfs/internal/pkg/errors"
 	"github.com/shopspring/decimal"
 )
@@ -29,7 +30,23 @@ type OpenAccountInput struct {
 	// OpeningBalancesAt is when tracking starts; the time of the request if
 	// omitted.
 	OpeningBalancesAt time.Time `json:"openingBalancesAt,omitzero" jsonschema:"the instant the opening balances hold at, such as 2026-01-01T00:00:00Z; now if omitted"`
+	// CoOwners make the account joint. They are fixed once it is: an account
+	// that already has co-owners keeps them, whatever a later request gives.
+	CoOwners []CoOwner `json:"coOwners,omitempty" jsonschema:"everyone besides the person who owns a share of a joint bank, card or cash account; fixed once the account is opened"`
 }
+
+// CoOwner is someone besides the person who owns a share of a joint account.
+type CoOwner struct {
+	// Name is the co-owner's counterparty, created if none has the name.
+	Name string `json:"name" cue:"!~\"^[[:space:]]*$\"" jsonschema:"the co-owner's name, such as Anna"`
+	// Share is the fraction of the account they own: above 0, and below 1
+	// with the others', which leaves the person the rest.
+	Share decimal.Decimal `json:"share" jsonschema:"the fraction of the account they own, such as 0.5"`
+}
+
+// JointAccountTypes are the account types that may have co-owners. Splitting
+// the units and cost basis of the others is not supported.
+var JointAccountTypes = []AccountType{AccountTypeBank, AccountTypeCard, AccountTypeCash}
 
 // CurrencyBalance is one currency of an account, with its opening balance.
 type CurrencyBalance struct {
@@ -71,6 +88,35 @@ func (i *OpenAccountInput) Validate() error {
 		}
 		seen[code] = true
 	}
+	return i.validateCoOwners()
+}
+
+// validateCoOwners checks the ratio before anything is written, which the
+// co-owners would otherwise be refused after the account is.
+func (i *OpenAccountInput) validateCoOwners() error {
+	if len(i.CoOwners) == 0 {
+		return nil
+	}
+	if !slices.Contains(JointAccountTypes, i.Type) {
+		return errs.ValidationError{Err: errs.ErrInvalidParameter{Description: fmt.Sprintf("a %s account cannot have co-owners (only %q can)", i.Type, JointAccountTypes)}}
+	}
+
+	seen := make(map[string]bool, len(i.CoOwners))
+	total := decimal.Zero
+	for _, coOwner := range i.CoOwners {
+		name := strings.ToLower(strings.TrimSpace(coOwner.Name))
+		if seen[name] {
+			return errs.ValidationError{Err: errs.ErrInvalidParameter{Description: fmt.Sprintf("%s is a co-owner twice: give each co-owner once", coOwner.Name)}}
+		}
+		seen[name] = true
+		if err := cot.ValidateShare(coOwner.Name, coOwner.Share); err != nil {
+			return errs.ValidationError{Err: err}
+		}
+		total = total.Add(coOwner.Share)
+	}
+	if err := cot.ValidateTotal(total); err != nil {
+		return errs.ValidationError{Err: err}
+	}
 	return nil
 }
 
@@ -82,5 +128,8 @@ type OpenAccountResult struct {
 	InstitutionName      string  `json:"institutionName"`
 	FinancialAccountID   int64   `json:"financialAccountId,omitempty"`
 	FinancialAccountName string  `json:"financialAccountName,omitempty"`
+	// CoOwners are the account's co-owners as stored, by name, which are the
+	// earlier ones when the account already had some.
+	CoOwners []CoOwner `json:"coOwners,omitempty"`
 	Balances
 }

@@ -33,12 +33,19 @@ func AddBalance(ctx workflow.Context, input ast.AddBalanceInput) (*ast.AddBalanc
 		return nil, err
 	}
 
+	// A joint account's co-owners get share balances in the currency, which
+	// may be new to the account.
+	coOwners, err := listCoOwners(ctx, account.id)
+	if err != nil {
+		return nil, err
+	}
+
 	at := input.OpeningBalanceAt
 	if at.IsZero() {
 		at = workflow.Now(ctx)
 	}
 	balances, err := openBalances(ctx, *account, currency,
-		[]balanceSpec{{input.Name, model.LedgerAccountAsset}}, input.OpeningBalance, at)
+		append([]balanceSpec{{input.Name, model.LedgerAccountAsset}}, shareBalances(coOwners)...), input.OpeningBalance, at)
 	if err != nil {
 		return nil, err
 	}

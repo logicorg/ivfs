@@ -45,7 +45,6 @@ func (i *CreateCoOwnersInput) Validate() error {
 		return internalerrors.ErrMissingRequiredParameter{Parameters: missing}
 	}
 
-	one := decimal.NewFromInt(1)
 	seen := make(map[int64]bool, len(i.CoOwners))
 	total := decimal.Zero
 	for _, coOwner := range i.CoOwners {
@@ -56,15 +55,29 @@ func (i *CreateCoOwnersInput) Validate() error {
 			return internalerrors.ErrInvalidParameter{Description: fmt.Sprintf("counterparty %d is a co-owner twice: give each co-owner once", coOwner.CounterpartyID)}
 		}
 		seen[coOwner.CounterpartyID] = true
-		if !coOwner.Share.IsPositive() || coOwner.Share.GreaterThanOrEqual(one) {
-			return internalerrors.ErrInvalidParameter{Description: fmt.Sprintf("share %s of counterparty %d must be above 0 and below 1", coOwner.Share, coOwner.CounterpartyID)}
-		}
-		if coOwner.Share.Exponent() < -shareDecimals {
-			return internalerrors.ErrInvalidParameter{Description: fmt.Sprintf("share %s of counterparty %d has more than %d decimals", coOwner.Share, coOwner.CounterpartyID, shareDecimals)}
+		if err := ValidateShare(fmt.Sprintf("counterparty %d", coOwner.CounterpartyID), coOwner.Share); err != nil {
+			return err
 		}
 		total = total.Add(coOwner.Share)
 	}
-	if total.GreaterThanOrEqual(one) {
+	return ValidateTotal(total)
+}
+
+// ValidateShare checks one co-owner's share, who naming them in the error.
+func ValidateShare(who string, share decimal.Decimal) error {
+	if !share.IsPositive() || share.GreaterThanOrEqual(decimal.NewFromInt(1)) {
+		return internalerrors.ErrInvalidParameter{Description: fmt.Sprintf("share %s of %s must be above 0 and below 1", share, who)}
+	}
+	if share.Exponent() < -shareDecimals {
+		return internalerrors.ErrInvalidParameter{Description: fmt.Sprintf("share %s of %s has more than %d decimals", share, who, shareDecimals)}
+	}
+	return nil
+}
+
+// ValidateTotal checks that the co-owners' shares together leave the person
+// one.
+func ValidateTotal(total decimal.Decimal) error {
+	if total.GreaterThanOrEqual(decimal.NewFromInt(1)) {
 		return internalerrors.ErrInvalidParameter{Description: fmt.Sprintf("co-owners own %s of the account together: it must be below 1, leaving the person a share", total)}
 	}
 	return nil

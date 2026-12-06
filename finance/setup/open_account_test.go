@@ -7,10 +7,12 @@ import (
 	ast "github.com/logicorg/ivfs/finance/common/types/accountsetuptypes"
 	act "github.com/logicorg/ivfs/finance/common/types/accounttypes"
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
+	"github.com/logicorg/ivfs/finance/registration"
 	"github.com/logicorg/ivfs/finance/workflows/facade/accountsetup"
 	ledgeraccountswf "github.com/logicorg/ivfs/finance/workflows/ledger/accounts"
 	reportingwf "github.com/logicorg/ivfs/finance/workflows/ledger/reporting"
 	"github.com/logicorg/ivfs/internal/pkg/temporaltesting"
+	"github.com/logicorg/ivfs/internal/pkg/tenancy"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/logicorg/ivfs/pkg/model/testhelpers"
 	"github.com/shopspring/decimal"
@@ -123,6 +125,80 @@ func (s *UnitTestSuite) Test_OpenAccount() {
 	s.requireBalance(added.LedgerAccountID, 500)
 	s.requireBalance(wallet.Balances.Balances[0].LedgerAccountID, 80)
 	s.requireBalance(opened.Balances.Balances[1].LedgerAccountID, 1200+500+80)
+}
+
+// Test_OpenAccount_Joint opens a joint account through the facade against the
+// real database. It checks that the co-owners' counterparties are created,
+// that each gets a share balance in every currency, including ones added
+// later, that the ratio stays as first given, and that an account with
+// balances cannot become joint.
+func (s *UnitTestSuite) Test_OpenAccount_Joint() {
+	temporaltesting.Insert(s.T(), s.DB, testhelpers.USDollar())
+	anna := []ast.CoOwner{{Name: "Anna", Share: decimal.RequireFromString("0.5")}}
+
+	joint := ast.OpenAccountInput{
+		Type: ast.AccountTypeBank, InstitutionName: "Revolut", AccountName: "Revolut Joint", CreateInstitution: true,
+		Currencies: []ast.CurrencyBalance{{Code: "EUR"}},
+		CoOwners:   anna,
+	}
+	var opened ast.OpenAccountResult
+	s.runWorkflow(accountsetup.OpenAccount, joint, &opened)
+	require.Equal(s.T(), anna, opened.CoOwners)
+	require.Equal(s.T(), []string{
+		"Revolut / Revolut Joint / Cash EUR",
+		"Revolut / Revolut Joint / Share: Anna EUR",
+		"Opening balances EUR",
+		"FX clearing EUR",
+	}, describe(opened.Balances.Balances))
+	require.Equal(s.T(), 1, s.Count[model.Counterparty]())
+
+	// Another ratio is not taken: the account keeps the one it was opened with.
+
+	joint.CoOwners = []ast.CoOwner{{Name: "Anna", Share: decimal.RequireFromString("0.3")}}
+	var reopened ast.OpenAccountResult
+	s.runWorkflow(accountsetup.OpenAccount, joint, &reopened)
+	require.Equal(s.T(), opened, reopened)
+
+	// A currency or a balance added later gets the co-owners' share balances.
+
+	var withDollars ast.OpenAccountResult
+	s.runWorkflow(accountsetup.OpenAccount, ast.OpenAccountInput{
+		Type: ast.AccountTypeBank, InstitutionName: "Revolut", AccountName: "Revolut Joint",
+		Currencies: []ast.CurrencyBalance{{Code: "USD"}},
+	}, &withDollars)
+	require.Equal(s.T(), anna, withDollars.CoOwners)
+	require.Equal(s.T(), []string{
+		"Revolut / Revolut Joint / Cash USD",
+		"Revolut / Revolut Joint / Share: Anna USD",
+		"Opening balances USD",
+		"FX clearing USD",
+	}, describe(withDollars.Balances.Balances))
+
+	var vault ast.AddBalanceResult
+	s.runWorkflow(accountsetup.AddBalance, ast.AddBalanceInput{
+		FinancialAccountID: opened.FinancialAccountID, Name: "Savings vault", CurrencyCode: "EUR",
+	}, &vault)
+	require.Equal(s.T(), []string{
+		"Revolut / Revolut Joint / Savings vault EUR",
+		"Revolut / Revolut Joint / Share: Anna EUR",
+		"Opening balances EUR",
+		"FX clearing EUR",
+	}, describe(vault.Balances.Balances))
+	require.Equal(s.T(), 2, s.CountWhere[model.LedgerAccount]("name = ?", "Share: Anna"))
+
+	// An account opened without co-owners has balances, so it stays personal.
+
+	personal := ast.OpenAccountInput{
+		Type: ast.AccountTypeBank, InstitutionName: "Revolut", AccountName: "Revolut Personal",
+		Currencies: []ast.CurrencyBalance{{Code: "EUR"}},
+	}
+	s.runWorkflow(accountsetup.OpenAccount, personal, nil)
+	personal.CoOwners = anna
+	env := s.NewTestWorkflowEnvironment()
+	registration.Register(env, tenancy.Static(s.DB))
+	env.ExecuteWorkflow(accountsetup.OpenAccount, personal)
+	require.ErrorContains(s.T(), env.GetWorkflowError(), "already has balances and cannot become joint")
+	require.Equal(s.T(), 1, s.Count[model.FinancialAccountCoOwner]())
 }
 
 // describe names each row the way a person would read it: the institution,
