@@ -35,13 +35,20 @@ type EntryTag struct {
 // Entry is a journal entry with its postings, in line order, and its tags, by
 // name.
 type Entry struct {
-	ID          int64      `json:"id"`
-	OccurredAt  time.Time  `json:"occurredAt"`
-	Description string     `json:"description,omitempty"`
-	ExternalID  string     `json:"externalId,omitempty"`
-	Status      string     `json:"status" enum:"draft,posted"`
-	Postings    []Posting  `json:"postings"`
-	Tags        []EntryTag `json:"tags"`
+	ID          int64     `json:"id"`
+	OccurredAt  time.Time `json:"occurredAt"`
+	Description string    `json:"description,omitempty"`
+	ExternalID  string    `json:"externalId,omitempty"`
+	Status      string    `json:"status" enum:"draft,posted"`
+	// CounterpartyID is absent on an entry without a counterparty.
+	CounterpartyID *int64 `json:"counterpartyId,omitempty"`
+	// CounterpartyName is the name of the counterparty, absent with its id.
+	CounterpartyName string `json:"counterpartyName,omitempty"`
+	// Flow is what the entry does with money, and is absent on one that is
+	// neither an expense, an income, nor a transfer, such as a trade.
+	Flow     string     `json:"flow,omitempty" enum:"expense,income,transfer"`
+	Postings []Posting  `json:"postings"`
+	Tags     []EntryTag `json:"tags"`
 }
 
 // EntryPage is one page of journal entries.
@@ -54,10 +61,8 @@ type EntryPage struct {
 // EntryDetail is a journal entry with what only its detail shows.
 type EntryDetail struct {
 	Entry
-	CounterpartyID   *int64     `json:"counterpartyId,omitempty"`
-	CounterpartyName string     `json:"counterpartyName,omitempty"`
-	PostedAt         *time.Time `json:"postedAt,omitempty"`
-	CreatedAt        time.Time  `json:"createdAt"`
+	PostedAt  *time.Time `json:"postedAt,omitempty"`
+	CreatedAt time.Time  `json:"createdAt"`
 	// Transaction is the entry as the endpoints that correct an entry take it,
 	// and is absent on one no transaction posts, such as a trade.
 	Transaction *EntryTransaction `json:"transaction,omitempty"`
@@ -68,6 +73,9 @@ type ListJournalEntriesInput struct {
 	LedgerAccountID int64     `query:"ledgerAccountId" minimum:"1" doc:"only entries with a posting on this ledger account"`
 	CategoryIDs     []int64   `query:"categoryId,explode" doc:"only entries with a posting in any of these categories or in one under them"`
 	CounterpartyID  int64     `query:"counterpartyId" minimum:"1" doc:"only entries with this counterparty"`
+	Query           string    `query:"q" doc:"only entries whose description or counterparty's name contains this text, ignoring case"`
+	TagIDs          []int64   `query:"tagId,explode" doc:"only entries with any of these tags"`
+	Flow            string    `query:"flow" enum:"expense,income,transfer" doc:"only entries with this flow"`
 	Statuses        []string  `query:"status,explode" enum:"draft,posted" doc:"only entries in any of these states; every state if omitted"`
 	From            time.Time `query:"from" doc:"only entries that occurred at or after this instant"`
 	To              time.Time `query:"to" doc:"only entries that occurred before this instant"`
@@ -104,12 +112,18 @@ type DeleteJournalEntryOutput struct {
 }
 
 // newEntry is entry as the API returns it. Every workflow that
-// returns entries loads each posting's ledger account, so one missing is a
-// bug.
+// returns entries loads each posting's ledger account and the counterparty, so
+// one missing is a bug.
 func newEntry(entry *model.JournalEntry) (Entry, error) {
 	out := Entry{
-		ID: entry.ID, OccurredAt: entry.OccurredAt, Status: string(entry.Status),
+		ID: entry.ID, OccurredAt: entry.OccurredAt, Status: string(entry.Status), CounterpartyID: entry.CounterpartyID,
 		Postings: make([]Posting, 0, len(entry.Postings)), Tags: make([]EntryTag, 0, len(entry.Tags)),
+	}
+	if entry.CounterpartyID != nil {
+		if entry.Counterparty == nil {
+			return Entry{}, fmt.Errorf("journal entry %d has no counterparty loaded", entry.ID)
+		}
+		out.CounterpartyName = entry.Counterparty.Name
 	}
 	for _, tag := range entry.Tags {
 		out.Tags = append(out.Tags, EntryTag{ID: tag.ID, Name: tag.Name})
@@ -137,6 +151,7 @@ func newEntry(entry *model.JournalEntry) (Entry, error) {
 		}
 		out.Postings = append(out.Postings, line)
 	}
+	out.Flow = string(entry.Flow())
 	return out, nil
 }
 

@@ -79,7 +79,7 @@ func TestRetrieve(t *testing.T) {
 				}},
 			},
 			WantStatus: http.StatusOK,
-			WantBody: `{"id":9,"occurredAt":"2026-01-31T10:00:00Z","status":"posted","postings":[` +
+			WantBody: `{"id":9,"occurredAt":"2026-01-31T10:00:00Z","status":"posted","flow":"income","postings":[` +
 				`{"lineNumber":1,"ledgerAccountId":101,"ledgerAccountName":"Bank","kind":"asset","currencyId":1,"amount":"2500","side":"debit"},` +
 				`{"lineNumber":2,"ledgerAccountId":300,"ledgerAccountName":"Salary","kind":"income","currencyId":1,"amount":"2500","side":"credit","categoryId":40,"categoryName":"Wages"}]` +
 				`,"tags":[],"createdAt":"2026-01-31T10:00:00Z","transaction":{"income":{"balanceLedgerAccountId":101,"categoryId":40,` +

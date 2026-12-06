@@ -300,9 +300,9 @@ func (s *UnitTestSuite) Test_ListJournalEntries() {
 	}
 }
 
-// Test_ListJournalEntries_Postings checks that each entry comes back with all
-// its postings, in line order, and with the ledger account of each and the
-// category of the ones that carry one.
+// Test_ListJournalEntries_Postings checks that each entry comes back with its
+// counterparty and all its postings, in line order, and with the ledger account
+// of each and the category of the ones that carry one.
 func (s *UnitTestSuite) Test_ListJournalEntries_Postings() {
 	f := s.seedJournal()
 
@@ -341,6 +341,8 @@ func (s *UnitTestSuite) Test_ListJournalEntries_Postings() {
 		require.Equal(s.T(), want.category.Name, posting.Category.Name)
 	}
 	require.Equal(s.T(), f.employer.ID, *payroll.CounterpartyID)
+	require.NotNil(s.T(), payroll.Counterparty)
+	require.Equal(s.T(), f.employer.Name, payroll.Counterparty.Name)
 	require.Equal(s.T(), "payroll-1", *payroll.ExternalID)
 	require.Equal(s.T(), model.JournalEntryPosted, payroll.Status)
 
