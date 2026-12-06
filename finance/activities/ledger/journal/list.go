@@ -3,6 +3,7 @@ package journal
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
 	"github.com/logicorg/ivfs/pkg/model"
@@ -10,7 +11,8 @@ import (
 )
 
 // ListJournalEntries returns one page of journal entries, each with its
-// postings in line order and its tags by name. Entries of the same instant are ordered by id, in the
+// counterparty, its postings in line order and its tags by name. Entries of
+// the same instant are ordered by id, in the
 // same direction as the dates, so a page boundary can fall between them without
 // skipping or repeating any.
 func (a *Activities) ListJournalEntries(ctx context.Context, params jt.ListJournalEntriesParams) (*jt.ListJournalEntriesResult, error) {
@@ -24,7 +26,7 @@ func (a *Activities) ListJournalEntries(ctx context.Context, params jt.ListJourn
 	}
 
 	var entries []model.JournalEntry
-	query := db.NewSelect().Model(&entries).Relation("Tags", model.OrderTagsByName)
+	query := db.NewSelect().Model(&entries).Relation("Counterparty").Relation("Tags", model.OrderTagsByName)
 	if params.LedgerAccountID > 0 {
 		query = query.Where("EXISTS (SELECT 1 FROM ledger.posting AS p WHERE p.journal_entry_id = je.id AND p.ledger_account_id = ?)", params.LedgerAccountID)
 	}
@@ -40,6 +42,19 @@ func (a *Activities) ListJournalEntries(ctx context.Context, params jt.ListJourn
 	}
 	if params.CounterpartyID > 0 {
 		query = query.Where("je.counterparty_id = ?", params.CounterpartyID)
+	}
+	if params.Query != "" {
+		pattern := "%" + likeEscaper.Replace(params.Query) + "%"
+		query = query.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
+			return q.Where("je.description ILIKE ?", pattern).
+				WhereOr("EXISTS (SELECT 1 FROM ledger.counterparty AS cp WHERE cp.id = je.counterparty_id AND cp.name ILIKE ?)", pattern)
+		})
+	}
+	if len(params.TagIDs) > 0 {
+		query = query.Where("EXISTS (SELECT 1 FROM ledger.journal_entry_tag AS jet WHERE jet.journal_entry_id = je.id AND jet.tag_id IN (?))", bun.List(params.TagIDs))
+	}
+	if params.Flow != "" {
+		query = model.WhereJournalEntryFlow(query, params.Flow)
 	}
 	if params.ExternalID != "" {
 		query = query.Where("je.external_id = ?", params.ExternalID)
@@ -80,6 +95,10 @@ func (a *Activities) ListJournalEntries(ctx context.Context, params jt.ListJourn
 	}
 	return result, nil
 }
+
+// likeEscaper makes every character of a search match itself in a LIKE
+// pattern, whose default escape character is the backslash.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
 
 // loadPostings sets the postings of every entry with one query.
 func loadPostings(ctx context.Context, db bun.IDB, entries []model.JournalEntry) error {

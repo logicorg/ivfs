@@ -48,12 +48,14 @@ export const Route = createFileRoute("/cashflow")({
     const searchCompare = asText(search.compare)
     const period = isPeriod(searchPeriod) ? searchPeriod : undefined
     const granularity = granularityOf(period ?? "") ?? "month"
+    // Every key is returned, a dropped one as undefined: the router lays the
+    // result over the raw search, so a key left out would keep its raw value.
     return {
-      ...(period ? { period } : {}),
+      period,
       // A comparison is only of two periods of the same length.
-      ...(isPeriod(searchCompare) && granularityOf(searchCompare) === granularity ? { compare: searchCompare } : {}),
-      ...(search.leaves === true ? { leaves: true } : {}),
-      ...(isMonth(search.until) ? { until: search.until } : {}),
+      compare: isPeriod(searchCompare) && granularityOf(searchCompare) === granularity ? searchCompare : undefined,
+      leaves: search.leaves === true ? true : undefined,
+      until: isMonth(search.until) ? search.until : undefined,
     }
   },
   component: CashflowScreen,
