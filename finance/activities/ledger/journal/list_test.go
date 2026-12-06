@@ -27,10 +27,10 @@ type journalFixture struct {
 	duties, taxes, food, leisure *model.Category
 	// entries are in the order the list returns them, oldest first:
 	//
-	//	0  day 1  posted  salary: cash 80 and tax 20 against salary 100  (employer, payroll-1)
-	//	1  day 2  posted  groceries 20 against cash                      (tesco, tesco-1)
-	//	2  day 3  posted  groceries 30 against cash                      (tesco, tesco-2)
-	//	3  day 3  posted  rent 50 against cash                           (same instant as 2)
+	//	0  day 1  posted  salary: cash 80 and tax 20 against salary 100  (employer, payroll-1, "March pay")
+	//	1  day 2  posted  groceries 20 against cash                      (tesco, tesco-1, "Weekly shop")
+	//	2  day 3  posted  groceries 30 against cash                      (tesco, tesco-2, "50% off_sale")
+	//	3  day 3  posted  rent 50 against cash                           (same instant as 2, "Rent")
 	//	4  day 4  draft   groceries 5 against cash
 	//	5  day 5  draft   rent 7 against cash
 	entries []*model.JournalEntry
@@ -67,8 +67,11 @@ func (s *UnitTestSuite) seedJournal() journalFixture {
 	credit := func(account *model.LedgerAccount, amount int64) model.Posting {
 		return model.Posting{LedgerAccountID: account.ID, Amount: decimal.NewFromInt(amount), Side: model.PostingCredit}
 	}
-	entry := func(day int, counterparty *model.Counterparty, externalID string) *model.JournalEntry {
+	entry := func(day int, counterparty *model.Counterparty, externalID, description string) *model.JournalEntry {
 		e := &model.JournalEntry{OccurredAt: listAt(day)}
+		if description != "" {
+			e.Description = ptr.NewPtr(description)
+		}
 		if counterparty != nil {
 			e.CounterpartyID = &counterparty.ID
 		}
@@ -79,12 +82,12 @@ func (s *UnitTestSuite) seedJournal() journalFixture {
 	}
 
 	f.entries = []*model.JournalEntry{
-		entry(1, f.employer, "payroll-1"),
-		entry(2, f.tesco, "tesco-1"),
-		entry(3, f.tesco, "tesco-2"),
-		entry(3, nil, ""),
-		entry(4, nil, ""),
-		entry(5, nil, ""),
+		entry(1, f.employer, "payroll-1", "March pay"),
+		entry(2, f.tesco, "tesco-1", "Weekly shop"),
+		entry(3, f.tesco, "tesco-2", "50% off_sale"),
+		entry(3, nil, "", "Rent"),
+		entry(4, nil, "", ""),
+		entry(5, nil, "", ""),
 	}
 	taxed := debit(f.tax, 20)
 	taxed.CategoryID = &f.taxes.ID
@@ -241,6 +244,46 @@ func (s *UnitTestSuite) Test_ListJournalEntries() {
 			params: jt.ListJournalEntriesParams{LedgerAccountID: f.salary.ID, CounterpartyID: f.tesco.ID},
 			want:   []int{},
 		},
+		"a search in descriptions, whatever the case": {
+			params: jt.ListJournalEntriesParams{Query: "SHOP"},
+			want:   []int{1},
+		},
+		"a search in counterparty names": {
+			params: jt.ListJournalEntriesParams{Query: "tes"},
+			want:   []int{1, 2},
+		},
+		"a search inside a counterparty name": {
+			params: jt.ListJournalEntriesParams{Query: "ploy"},
+			want:   []int{0},
+		},
+		"a search matching a description and a counterparty of different entries": {
+			params: jt.ListJournalEntriesParams{Query: "e"},
+			want:   []int{0, 1, 2, 3},
+		},
+		"a search for a percent sign matches only one": {
+			params: jt.ListJournalEntriesParams{Query: "%"},
+			want:   []int{2},
+		},
+		"a search for an underscore matches only one": {
+			params: jt.ListJournalEntriesParams{Query: "_"},
+			want:   []int{2},
+		},
+		"a search for a backslash": {
+			params: jt.ListJournalEntriesParams{Query: `\`},
+			want:   []int{},
+		},
+		"a search that matches nothing": {
+			params: jt.ListJournalEntriesParams{Query: "holiday"},
+			want:   []int{},
+		},
+		"a search and a counterparty together": {
+			params: jt.ListJournalEntriesParams{Query: "sale", CounterpartyID: f.tesco.ID},
+			want:   []int{2},
+		},
+		"a search and a range together": {
+			params: jt.ListJournalEntriesParams{Query: "tesco", From: listAt(3)},
+			want:   []int{2},
+		},
 		"a filtered list, newest first": {
 			params: jt.ListJournalEntriesParams{LedgerAccountID: f.rent.ID, Descending: true},
 			want:   []int{5, 3},
@@ -343,6 +386,10 @@ func (s *UnitTestSuite) Test_ListJournalEntries_Pages() {
 		"a filtered list": {
 			params: jt.ListJournalEntriesParams{Limit: 2, LedgerAccountID: f.cash.ID, Statuses: []model.JournalEntryStatus{model.JournalEntryPosted}},
 			pages:  [][]int{{0, 1}, {2, 3}},
+		},
+		"a search": {
+			params: jt.ListJournalEntriesParams{Limit: 1, Query: "e", Descending: true},
+			pages:  [][]int{{3}, {2}, {1}, {0}},
 		},
 	}
 
@@ -455,4 +502,147 @@ func (s *UnitTestSuite) Test_ListJournalEntries_Tags() {
 	}
 	require.Equal(s.T(), []string{"Reimbursable", "vacation"}, names(result.Entries[0]))
 	require.Equal(s.T(), []string{}, names(result.Entries[1]), "the tags of an entry off the page are not mixed in")
+}
+
+// Test_ListJournalEntries_ByTags checks that the tag filter lists the entries
+// with any of the tags named, each once however many of them it has.
+func (s *UnitTestSuite) Test_ListJournalEntries_ByTags() {
+	f := s.seedJournal()
+	vacation, reimbursable, unused := &model.Tag{Name: "vacation"}, &model.Tag{Name: "Reimbursable"}, &model.Tag{Name: "unused"}
+	for _, tag := range []*model.Tag{vacation, reimbursable, unused} {
+		temporaltesting.Insert(s.T(), s.DB, tag)
+	}
+	links := []model.JournalEntryTag{
+		{JournalEntryID: f.entries[0].ID, TagID: vacation.ID},
+		{JournalEntryID: f.entries[0].ID, TagID: reimbursable.ID},
+		{JournalEntryID: f.entries[2].ID, TagID: vacation.ID},
+		{JournalEntryID: f.entries[4].ID, TagID: reimbursable.ID},
+	}
+	_, err := s.DB.NewInsert().Model(&links).Exec(s.T().Context())
+	require.NoError(s.T(), err)
+
+	tests := map[string]struct {
+		params jt.ListJournalEntriesParams
+		// want are the positions in the fixture of the entries listed, in order.
+		want []int
+	}{
+		"a tag": {
+			params: jt.ListJournalEntriesParams{TagIDs: []int64{vacation.ID}},
+			want:   []int{0, 2},
+		},
+		"several tags, on one entry and on others": {
+			params: jt.ListJournalEntriesParams{TagIDs: []int64{vacation.ID, reimbursable.ID}},
+			want:   []int{0, 2, 4},
+		},
+		"a tag on no entry": {
+			params: jt.ListJournalEntriesParams{TagIDs: []int64{unused.ID}},
+			want:   []int{},
+		},
+		"a tag and a status together": {
+			params: jt.ListJournalEntriesParams{TagIDs: []int64{reimbursable.ID}, Statuses: []model.JournalEntryStatus{model.JournalEntryDraft}},
+			want:   []int{4},
+		},
+		"a tag, a page at a time": {
+			params: jt.ListJournalEntriesParams{TagIDs: []int64{vacation.ID, reimbursable.ID}, Limit: 1, After: &jt.JournalEntryCursor{OccurredAt: f.entries[0].OccurredAt, ID: f.entries[0].ID}},
+			want:   []int{2},
+		},
+	}
+
+	for name, tc := range tests {
+		s.Run(name, func() {
+			result := s.listEntries(tc.params)
+
+			require.Equal(s.T(), f.idsOf(tc.want...), entryIDs(result.Entries))
+		})
+	}
+}
+
+// Test_ListJournalEntries_ByFlow checks the flow filter on an entry of each
+// shape, and that it lists exactly the entries whose Flow is the one asked
+// for, so a row never shows a flow its filter leaves out.
+func (s *UnitTestSuite) Test_ListJournalEntries_ByFlow() {
+	eur, usd := testhelpers.Euro(), testhelpers.USDollar()
+	temporaltesting.Insert(s.T(), s.DB, eur)
+	temporaltesting.Insert(s.T(), s.DB, usd)
+	institution := &model.Institution{Name: "Bank", Kind: "bank"}
+	temporaltesting.Insert(s.T(), s.DB, institution)
+	bank := &model.FinancialAccount{InstitutionID: institution.ID, Name: "Bank account"}
+	temporaltesting.Insert(s.T(), s.DB, bank)
+	balance := func(currencyID int64, name string, kind model.LedgerAccountKind) *model.LedgerAccount {
+		account := &model.LedgerAccount{FinancialAccountID: &bank.ID, CurrencyID: currencyID, Name: name, Kind: kind}
+		temporaltesting.Insert(s.T(), s.DB, account)
+		return account
+	}
+	var (
+		cash        = balance(eur.ID, "Cash", model.LedgerAccountAsset)
+		dollars     = balance(usd.ID, "Dollars", model.LedgerAccountAsset)
+		card        = balance(eur.ID, "Card balance", model.LedgerAccountLiability)
+		investments = balance(eur.ID, model.BrokerageInvestmentsBalance, model.LedgerAccountAsset)
+		expenses    = testLedgerAccount(s.T(), s.DB, eur.ID, "Expenses", model.LedgerAccountExpense)
+		income      = testLedgerAccount(s.T(), s.DB, eur.ID, "Income", model.LedgerAccountIncome)
+		opening     = testLedgerAccount(s.T(), s.DB, eur.ID, "Opening balances", model.LedgerAccountEquity)
+		clearingEUR = testLedgerAccount(s.T(), s.DB, eur.ID, "FX clearing", model.LedgerAccountAsset)
+		clearingUSD = testLedgerAccount(s.T(), s.DB, usd.ID, "FX clearing", model.LedgerAccountAsset)
+	)
+	debit := func(account *model.LedgerAccount, amount int64) model.Posting {
+		return model.Posting{LedgerAccountID: account.ID, Amount: decimal.NewFromInt(amount), Side: model.PostingDebit}
+	}
+	credit := func(account *model.LedgerAccount, amount int64) model.Posting {
+		return model.Posting{LedgerAccountID: account.ID, Amount: decimal.NewFromInt(amount), Side: model.PostingCredit}
+	}
+
+	// shapes are posted one a day, in this order.
+	shapes := []struct {
+		name     string
+		postings []model.Posting
+		draft    bool
+		want     model.JournalEntryFlow
+	}{
+		{name: "an expense", postings: []model.Posting{debit(expenses, 10), credit(cash, 10)}, want: model.JournalEntryFlowExpense},
+		{name: "a split expense", postings: []model.Posting{debit(expenses, 20), debit(expenses, 10), credit(cash, 30)}, want: model.JournalEntryFlowExpense},
+		{name: "a refund", postings: []model.Posting{debit(cash, 5), credit(expenses, 5)}, want: model.JournalEntryFlowExpense},
+		{name: "a draft expense", postings: []model.Posting{debit(expenses, 3), credit(card, 3)}, draft: true, want: model.JournalEntryFlowExpense},
+		{name: "an income", postings: []model.Posting{debit(cash, 100), credit(income, 100)}, want: model.JournalEntryFlowIncome},
+		{name: "a transfer", postings: []model.Posting{debit(card, 50), credit(cash, 50)}, want: model.JournalEntryFlowTransfer},
+		{name: "a transfer with a charge", postings: []model.Posting{debit(card, 50), debit(expenses, 2), credit(cash, 52)}, want: model.JournalEntryFlowTransfer},
+		{name: "a transfer between currencies", postings: []model.Posting{
+			debit(clearingEUR, 100), credit(cash, 100), debit(dollars, 110), credit(clearingUSD, 110),
+		}, want: model.JournalEntryFlowTransfer},
+		{name: "a payslip with tax withheld", postings: []model.Posting{debit(cash, 80), debit(expenses, 20), credit(income, 100)}},
+		{name: "a trade", postings: []model.Posting{debit(investments, 100), credit(cash, 100)}},
+		{name: "an opening balance", postings: []model.Posting{debit(cash, 10), credit(opening, 10)}},
+	}
+	byFlow := map[model.JournalEntryFlow][]int64{}
+	for day, shape := range shapes {
+		entry := &model.JournalEntry{OccurredAt: listAt(day)}
+		if shape.draft {
+			s.insertDraft(entry, shape.postings...)
+		} else {
+			temporaltesting.InsertPostedJournalEntry(s.T(), s.DB, entry, shape.postings...)
+		}
+		byFlow[shape.want] = append(byFlow[shape.want], entry.ID)
+	}
+
+	everything := s.listEntries(jt.ListJournalEntriesParams{})
+	require.Len(s.T(), everything.Entries, len(shapes))
+	for n, entry := range everything.Entries {
+		require.Equal(s.T(), shapes[n].want, entry.Flow(), shapes[n].name)
+	}
+
+	for _, flow := range []model.JournalEntryFlow{model.JournalEntryFlowExpense, model.JournalEntryFlowIncome, model.JournalEntryFlowTransfer} {
+		s.Run(string(flow), func() {
+			result := s.listEntries(jt.ListJournalEntriesParams{Flow: flow})
+
+			require.Equal(s.T(), byFlow[flow], entryIDs(result.Entries))
+			for _, entry := range result.Entries {
+				require.Equal(s.T(), flow, entry.Flow(), "entry %d", entry.ID)
+			}
+		})
+	}
+
+	s.Run("a flow and a status together", func() {
+		result := s.listEntries(jt.ListJournalEntriesParams{Flow: model.JournalEntryFlowExpense, Statuses: []model.JournalEntryStatus{model.JournalEntryDraft}})
+
+		require.Equal(s.T(), byFlow[model.JournalEntryFlowExpense][3:], entryIDs(result.Entries))
+	})
 }
