@@ -61,6 +61,11 @@ describe("entryAmounts", () => {
       want: [{ currencyId: 1, amount: "40" }],
     },
     {
+      name: "an opening balance of a joint account, the person's part on its equity account",
+      entry: entry(posting(1, "debit", "1000"), posting(2, "credit", "500", 1, annasShare), posting(3, "credit", "500", 1, { kind: "equity" })),
+      want: [{ currencyId: 1, amount: "1000", yours: "500" }],
+    },
+    {
       name: "an expense on an account that is not joint, with no part apart",
       entry: entry(posting(1, "debit", "12", 1, expense), posting(2, "credit", "12")),
       want: [{ currencyId: 1, amount: "12" }],

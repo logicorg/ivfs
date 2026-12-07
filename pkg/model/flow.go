@@ -42,9 +42,11 @@ func (la *LedgerAccount) isBalance() bool {
 // credited to "Expenses" is an expense, except on a co-owner's share balance
 // of a joint account. A share posting with a category is the co-owner's part
 // of a shared expense or income, which is no balance. One without a category,
-// against another balance of the account, is all that co-owner's: an expense
-// when it leaves their share, which is then debited, or an income when it
-// reaches it. The postings must be loaded with their ledger accounts.
+// against another balance of the account and nothing else, is all that
+// co-owner's: an expense when it leaves their share, which is then debited, or
+// an income when it reaches it. An opening balance of a joint account also
+// posts to "Opening balances", so it stays without a flow. The postings must
+// be loaded with their ledger accounts.
 // WhereJournalEntryFlow is the same rule in SQL.
 func (e *JournalEntry) Flow() JournalEntryFlow {
 	var balances, expenses, incomes, debitedShares, creditedShares int
@@ -68,7 +70,7 @@ func (e *JournalEntry) Flow() JournalEntryFlow {
 			}
 		}
 	}
-	coOwned := balances == 2 && expenses == 0 && incomes == 0 && debitedShares+creditedShares == 1
+	coOwned := len(e.Postings) == 2 && balances == 2 && debitedShares+creditedShares == 1
 	switch {
 	case balances == 1 && expenses > 0 && incomes == 0, coOwned && debitedShares == 1:
 		return JournalEntryFlowExpense
@@ -85,9 +87,9 @@ func (e *JournalEntry) Flow() JournalEntryFlow {
 // flow requires.
 var flowConditions = map[JournalEntryFlow]string{
 	JournalEntryFlowExpense: `(balances = 1 AND expenses > 0 AND incomes = 0)
-		OR (balances = 2 AND expenses = 0 AND incomes = 0 AND debited_shares = 1 AND credited_shares = 0)`,
+		OR (postings = 2 AND balances = 2 AND debited_shares = 1 AND credited_shares = 0)`,
 	JournalEntryFlowIncome: `(balances = 1 AND incomes > 0 AND expenses = 0)
-		OR (balances = 2 AND expenses = 0 AND incomes = 0 AND debited_shares = 0 AND credited_shares = 1)`,
+		OR (postings = 2 AND balances = 2 AND debited_shares = 0 AND credited_shares = 1)`,
 	JournalEntryFlowTransfer: "balances = 2 AND incomes = 0 AND debited_shares = 0 AND credited_shares = 0",
 }
 
@@ -102,6 +104,7 @@ func WhereJournalEntryFlow(q *bun.SelectQuery, flow JournalEntryFlow) *bun.Selec
 	// the conditions decide alone.
 	return q.Where(`EXISTS (SELECT 1 FROM (
 		SELECT
+			count(*) AS postings,
 			count(*) FILTER (WHERE la.kind IN (?, ?) AND la.financial_account_id IS NOT NULL
 				AND (la.counterparty_id IS NULL OR p.category_id IS NULL)) AS balances,
 			count(*) FILTER (WHERE la.counterparty_id IS NOT NULL AND p.category_id IS NULL AND p.side = ?) AS debited_shares,

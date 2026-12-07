@@ -109,9 +109,10 @@ posting is not counted, and they count only the person's part with no change.
 The API marks each posting and balance on a share balance with `coOwnerId`,
 and lists each account's co-owners, with the counterparty id `ownedByCoOwnerId`
 takes. The transactions page shows the full amount and, under it, the
-person's part: what its "Expenses" and "Income" postings take. It shows the
-part only on an entry with a share posting, and only when it differs from the
-amount, so a gift from a share balance shows none.
+person's part: what its "Expenses", "Income" and, for an opening balance,
+"Opening balances" postings take. It shows the part only on an entry with a
+share posting, and only when it differs from the amount, so a gift from a
+share balance shows none.
 
 The flow of an entry (ADR 0018) changes on a share balance:
 
@@ -119,11 +120,14 @@ The flow of an entry (ADR 0018) changes on a share balance:
   and is not counted as a balance, so a shared expense or income keeps its
   flow;
 - a share posting without one is a balance. Against another balance of the
-  account it is all that co-owner's: an `expense` when their share is debited,
-  as by a withdrawal, and an `income` when it is credited, as by a deposit.
+  account, and nothing else, it is all that co-owner's: an `expense` when
+  their share is debited, as by a withdrawal, and an `income` when it is
+  credited, as by a deposit.
   This is the one shape whose flow looks at sides, as the edit form does;
 - an expense recorded on a share balance, such as a gift, is an `expense`,
-  its share being its one balance.
+  its share being its one balance;
+- an opening balance, which also posts to "Opening balances", has no flow, as
+  on any other account.
 
 ## Examples
 

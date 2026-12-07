@@ -70,6 +70,14 @@ func TestJournalEntryFlow(t *testing.T) {
 			postings: []Posting{{LedgerAccount: expenses, Side: PostingDebit, CategoryID: &category}, {LedgerAccount: annasShare, Side: PostingCredit}},
 			want:     JournalEntryFlowExpense,
 		},
+		"an opening balance on a joint account": {
+			postings: []Posting{
+				{LedgerAccount: cash, Side: PostingDebit},
+				{LedgerAccount: annasShare, Side: PostingCredit},
+				{LedgerAccount: opening, Side: PostingCredit},
+			},
+			want: "",
+		},
 		"between two co-owners' shares": {
 			postings: []Posting{{LedgerAccount: annasShare, Side: PostingDebit}, {LedgerAccount: bensShare, Side: PostingCredit}},
 			want:     "",

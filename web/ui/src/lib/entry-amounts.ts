@@ -19,9 +19,10 @@ export function entryAmounts(entry: Entry): EntryAmount[] {
     if (posting.side === "debit") {
       total.amount = addDecimals(total.amount, posting.amount)
     }
-    // The person's part posts to "Expenses" or "Income", and a co-owner's to
-    // their share balance, which the postings mark.
-    if (posting.kind === "expense" || posting.kind === "income") {
+    // The person's part posts to "Expenses" or "Income", or to "Opening
+    // balances" for an opening balance, and a co-owner's to their share
+    // balance, which the postings mark.
+    if (posting.kind === "expense" || posting.kind === "income" || posting.kind === "equity") {
       total.yours = addDecimals(total.yours, posting.amount)
     }
     total.shared ||= posting.coOwnerId !== undefined

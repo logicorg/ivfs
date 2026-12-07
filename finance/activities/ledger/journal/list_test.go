@@ -638,6 +638,7 @@ func (s *UnitTestSuite) Test_ListJournalEntries_ByFlow() {
 		{name: "a co-owner's withdrawal", postings: []model.Posting{debit(share, 8), credit(cash, 8)}, want: model.JournalEntryFlowExpense},
 		{name: "a co-owner's deposit", postings: []model.Posting{debit(cash, 50), credit(share, 50)}, want: model.JournalEntryFlowIncome},
 		{name: "a gift from a co-owner's share", postings: []model.Posting{part(debit(expenses, 4), groceries), credit(share, 4)}, want: model.JournalEntryFlowExpense},
+		{name: "an opening balance of a joint account", postings: []model.Posting{debit(cash, 20), credit(share, 10), credit(opening, 10)}},
 	}
 	byFlow := map[model.JournalEntryFlow][]int64{}
 	for day, shape := range shapes {
