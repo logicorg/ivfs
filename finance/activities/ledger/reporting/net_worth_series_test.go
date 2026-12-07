@@ -75,6 +75,20 @@ func (s *UnitTestSuite) Test_NetWorthSeries() {
 	post(day(2, 10), travel, dollarCash, 200)
 	adjust(day(2, 15), fixture.BrokerFinancialAccount, microsoft, "1")
 
+	// The bank account is joint with Anna, whose share is her money in it.
+	anna := &model.Counterparty{Name: "Anna"}
+	temporaltesting.Insert(s.T(), s.DB, anna)
+	temporaltesting.InsertCoOwners(s.T(), s.DB, model.FinancialAccountCoOwner{
+		FinancialAccountID: fixture.BankFinancialAccount.ID, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.5"),
+	})
+	annasShare := &model.LedgerAccount{CurrencyID: euro.ID, FinancialAccountID: &fixture.BankFinancialAccount.ID, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CounterpartyID: &anna.ID}
+	temporaltesting.Insert(s.T(), s.DB, annasShare)
+	post(day(4, 10), fixture.Cash, annasShare, 100)
+	temporaltesting.InsertPostedJournalEntry(s.T(), s.DB, &model.JournalEntry{OccurredAt: day(4, 12)},
+		model.Posting{LedgerAccountID: fixture.Expense.ID, Amount: decimal.NewFromInt(20), Side: model.PostingDebit},
+		model.Posting{LedgerAccountID: annasShare.ID, Amount: decimal.NewFromInt(20), Side: model.PostingDebit},
+		model.Posting{LedgerAccountID: fixture.Cash.ID, Amount: decimal.NewFromInt(40), Side: model.PostingCredit})
+
 	draft := &model.JournalEntry{OccurredAt: day(1, 15), Status: model.JournalEntryDraft}
 	temporaltesting.Insert(s.T(), s.DB, draft)
 	temporaltesting.Insert(s.T(), s.DB, &model.Posting{JournalEntryID: draft.ID, LineNumber: 1, LedgerAccountID: fixture.Cash.ID, Amount: decimal.NewFromInt(999), Side: model.PostingDebit})
@@ -119,6 +133,14 @@ func (s *UnitTestSuite) Test_NetWorthSeries() {
 			from: day(3, 1), to: day(3, 31),
 			wantBalances: []netWorthRow{{"2026-03-01", euro.ID, "650/0"}},
 			wantUnits:    []netWorthRow{{"2026-03-01", apple.ID, "5.5"}},
+		},
+		"a co-owner's share is taken from the balances, so their deposit changes nothing": {
+			from: day(4, 1), to: day(4, 30),
+			wantBalances: []netWorthRow{
+				{"2026-04-01", euro.ID, "650/0"},
+				{"2026-04-12", euro.ID, "630/0"},
+			},
+			wantUnits: []netWorthRow{{"2026-04-01", apple.ID, "5.5"}},
 		},
 		"a day is a UTC day, its last half hour included": {
 			from: time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC), to: time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC),

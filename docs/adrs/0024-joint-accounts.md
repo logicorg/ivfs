@@ -107,6 +107,9 @@ categories only on "Expenses" and "Income", so the category on a share
 posting is not counted.
 Cashflow's money borrowed and repaid leaves share balances out: a co-owner's
 deposit or withdrawal is their money, not a debt of the person's.
+For the same reason net worth takes share balances from what is held rather
+than adding them to what is owed, so held is the person's part and owed only
+their debts.
 
 The API marks each posting and balance on a share balance with `coOwnerId`,
 and lists each account's co-owners, with the counterparty id `ownedByCoOwnerId`
