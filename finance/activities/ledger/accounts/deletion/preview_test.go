@@ -104,6 +104,21 @@ func (s *UnitTestSuite) TestPreviewAccountDeletion() {
 				}
 			},
 		},
+		"a co-owner's share balance, even without lines": {
+			setup: func(t *testing.T) (act.PreviewAccountDeletionInput, previewOutcome) {
+				_, _, share := f.joint(t, "Household")
+				return ledgerInput(share), previewOutcome{
+					conflicts: []string{`"Household share" is a co-owner's share balance, which its joint account needs: delete the joint account instead`},
+				}
+			},
+		},
+		"a joint account's shared expense is deleted": {
+			setup: func(t *testing.T) (act.PreviewAccountDeletionInput, previewOutcome) {
+				account, cash, share := f.joint(t, "Holidays")
+				f.sharedExpense(t, cash, share)
+				return financialInput(account), previewOutcome{deletedEntries: 1}
+			},
+		},
 		"a financial account's trade inside it is deleted and its trade from a surviving balance kept": {
 			setup: func(t *testing.T) (act.PreviewAccountDeletionInput, previewOutcome) {
 				account := f.financialAccount(t, "Degiro")

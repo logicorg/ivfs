@@ -90,6 +90,37 @@ func (f *entriesForDeletionFixture) draft(t *testing.T, debit, credit *model.Led
 	return entry
 }
 
+// joint inserts a joint financial account named name, with a cash balance and
+// one co-owner owning half of it, and returns the account, the cash, and the
+// co-owner's share balance.
+func (f *entriesForDeletionFixture) joint(t *testing.T, name string) (*model.FinancialAccount, *model.LedgerAccount, *model.LedgerAccount) {
+	account := f.financialAccount(t, name)
+	cash := f.ledgerAccount(t, name+" cash", model.LedgerAccountAsset, &account.ID)
+	coOwner := &model.Counterparty{Name: name + " co-owner"}
+	temporaltesting.Insert(t, f.s.DB, coOwner)
+	temporaltesting.InsertCoOwners(t, f.s.DB, model.FinancialAccountCoOwner{
+		FinancialAccountID: account.ID, CounterpartyID: coOwner.ID, Share: decimal.RequireFromString("0.5"),
+	})
+	share := &model.LedgerAccount{Name: name + " share", CurrencyID: f.currency.ID, Kind: model.LedgerAccountLiability,
+		FinancialAccountID: &account.ID, CounterpartyID: &coOwner.ID}
+	temporaltesting.Insert(t, f.s.DB, share)
+	return account, cash, share
+}
+
+// sharedExpense records an expense of 100 paid from cash, half of it the
+// co-owner's part on share, both halves in one category.
+func (f *entriesForDeletionFixture) sharedExpense(t *testing.T, cash, share *model.LedgerAccount) *model.JournalEntry {
+	category := &model.Category{Name: cash.Name + " groceries", Kind: model.LedgerAccountExpense}
+	temporaltesting.Insert(t, f.s.DB, category)
+	entry := &model.JournalEntry{OccurredAt: time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)}
+	temporaltesting.InsertPostedJournalEntry(t, f.s.DB, entry,
+		model.Posting{LedgerAccountID: f.expenses.ID, CategoryID: &category.ID, Amount: decimal.NewFromInt(50), Side: model.PostingDebit},
+		model.Posting{LedgerAccountID: share.ID, CategoryID: &category.ID, Amount: decimal.NewFromInt(50), Side: model.PostingDebit},
+		model.Posting{LedgerAccountID: cash.ID, Amount: decimal.NewFromInt(100), Side: model.PostingCredit},
+	)
+	return entry
+}
+
 // units is a movement of 5 units of the asset in account.
 func (f *entriesForDeletionFixture) units(account *model.FinancialAccount) *model.PositionMovement {
 	return &model.PositionMovement{FinancialAccountID: account.ID, AssetID: f.asset.ID, UnitsDelta: decimal.NewFromInt(5)}
@@ -312,6 +343,26 @@ func (s *UnitTestSuite) TestHandleEntriesForDeletion() {
 				}}
 			},
 			handled: 1,
+		},
+		"a joint account's shared expense is deleted, and a transfer in kept": {
+			setup: func(t *testing.T) (act.DeletionTarget, []entryOutcome) {
+				account, cash, share := f.joint(t, "Household")
+				return financialTarget(account), []entryOutcome{
+					{entry: f.sharedExpense(t, cash, share), deleted: true},
+					{entry: f.entry(t, cash, f.bank), postings: []string{lt.UntrackedAccountsName, "Bank cash"}},
+				}
+			},
+			handled: 2,
+		},
+		"a co-owner's share balance with entries": {
+			setup: func(t *testing.T) (act.DeletionTarget, []entryOutcome) {
+				_, cash, share := f.joint(t, "Holidays")
+				return ledgerTarget(share), []entryOutcome{{
+					entry:    f.sharedExpense(t, cash, share),
+					postings: []string{lt.ExpensesAccountName, "Holidays share", "Holidays cash"},
+				}}
+			},
+			errStr: `"Holidays share" is a co-owner's share balance, which its joint account needs: delete the joint account instead`,
 		},
 		"the stray financial account with entries": {
 			setup: func(t *testing.T) (act.DeletionTarget, []entryOutcome) {

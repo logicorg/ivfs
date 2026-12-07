@@ -27,8 +27,12 @@ type deletionTarget struct {
 	// the target one, or in a preview an institution's.
 	financialAccounts map[int64]*model.FinancialAccount
 	// refusal is why a shared or stray target cannot be emptied: its lines
-	// would move onto itself, or onto another shared account.
+	// would move onto itself, or onto another shared account. A co-owner's
+	// share balance is refused too: its joint account needs it.
 	refusal error
+	// refusesEmpty is whether the refusal holds with no lines left, as it does
+	// for a share balance, which is needed for as long as its account exists.
+	refusesEmpty bool
 }
 
 // loadDeletionTargetTx loads the target, or returns nil when it does not
@@ -45,8 +49,11 @@ func loadDeletionTargetTx(ctx context.Context, tx bun.Tx, target act.DeletionTar
 			return nil, fmt.Errorf("load ledger account: %w", err)
 		}
 		t.ledgerAccounts[account.ID] = &account
-		if lt.IsReservedLedgerAccount(&account) {
+		switch {
+		case lt.IsReservedLedgerAccount(&account):
 			t.refusal = sharedLedgerAccountConflict(account.Name)
+		case account.CounterpartyID != nil:
+			t.refusal, t.refusesEmpty = shareBalanceConflict(account.Name), true
 		}
 		return t, nil
 	}
@@ -111,6 +118,14 @@ func (t *deletionTarget) financialIDs() []int64 {
 
 func sharedLedgerAccountConflict(name string) error {
 	return internalerrors.ErrResourceConflict{ResourceType: "LedgerAccount", Reason: fmt.Sprintf("%q is shared by the ledger and cannot be deleted while it has postings", name)}
+}
+
+// shareBalanceConflict refuses a co-owner's share balance on its own: every
+// entry on the joint account splits onto it, and its categorized lines could
+// not move to a stray account.
+func shareBalanceConflict(name string) error {
+	return internalerrors.ErrResourceConflict{ResourceType: "LedgerAccount", Reason: fmt.Sprintf(
+		"%q is a co-owner's share balance, which its joint account needs: delete the joint account instead", name)}
 }
 
 func strayFinancialAccountConflict(name string) error {

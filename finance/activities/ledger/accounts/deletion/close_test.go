@@ -117,6 +117,21 @@ func (s *UnitTestSuite) TestCloseAccountForDeletion() {
 				return act.DeletionTarget{LedgerAccountID: &openings.ID}
 			},
 		},
+		"a co-owner's share balance, even without postings": {
+			target: func(t *testing.T) act.DeletionTarget {
+				joint := f.financialAccount(t, f.institution.ID, "Revolut joint")
+				anna := &model.Counterparty{Name: "Anna"}
+				temporaltesting.Insert(t, s.DB, anna)
+				temporaltesting.InsertCoOwners(t, s.DB, model.FinancialAccountCoOwner{
+					FinancialAccountID: joint.ID, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.5"),
+				})
+				share := &model.LedgerAccount{Name: "Share: Anna", CurrencyID: f.currency.ID, Kind: model.LedgerAccountLiability,
+					FinancialAccountID: &joint.ID, CounterpartyID: &anna.ID}
+				temporaltesting.Insert(t, s.DB, share)
+				return act.DeletionTarget{LedgerAccountID: &share.ID}
+			},
+			errStr: `"Share: Anna" is a co-owner's share balance, which its joint account needs: delete the joint account instead`,
+		},
 		"a ledger account that does not exist": {
 			target: func(*testing.T) act.DeletionTarget { return act.DeletionTarget{LedgerAccountID: &missing} },
 			gone:   true,
