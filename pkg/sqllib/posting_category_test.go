@@ -15,22 +15,34 @@ import (
 )
 
 // Test_PostedJournalEntryCategory checks that a posting of a posted entry
-// carries a category only when its account has the category's kind. Each case
-// starts from an uncategorized expense of 10 in euros, debited to "Expenses"
-// on line 1 and credited to "cash" on line 2, and runs its statements directly
-// in one transaction, as anything other than the activities would.
+// carries a category only when its account has the category's kind, or is a
+// co-owner's share balance. Each case starts from an uncategorized expense of
+// 10 in euros, debited to "Expenses" on line 1 and credited to "cash" on line
+// 2, and runs its statements directly in one transaction, as anything other
+// than the activities would.
 //
 // The statements name their rows with :entry, :groceries (an expense
-// category), :salary (an income category) and :income (the "Income" account).
+// category), :salary (an income category), :income (the "Income" account),
+// :card (a liability of no co-owner) and :share (Anna's share balance).
 func (s *UnitTestSuite) Test_PostedJournalEntryCategory() {
 	eur := testhelpers.Euro()
 	temporaltesting.Insert(s.T(), s.DB, eur)
 	cash := &model.LedgerAccount{CurrencyID: eur.ID, Name: "cash", Kind: model.LedgerAccountAsset}
 	expenses := &model.LedgerAccount{CurrencyID: eur.ID, Name: "Expenses", Kind: model.LedgerAccountExpense}
 	income := &model.LedgerAccount{CurrencyID: eur.ID, Name: "Income", Kind: model.LedgerAccountIncome}
-	for _, account := range []*model.LedgerAccount{cash, expenses, income} {
+	card := &model.LedgerAccount{CurrencyID: eur.ID, Name: "card", Kind: model.LedgerAccountLiability}
+	for _, account := range []*model.LedgerAccount{cash, expenses, income, card} {
 		temporaltesting.Insert(s.T(), s.DB, account)
 	}
+	institution := &model.Institution{Name: "Revolut", Kind: "bank"}
+	temporaltesting.Insert(s.T(), s.DB, institution)
+	joint := &model.FinancialAccount{InstitutionID: institution.ID, Name: "Joint"}
+	temporaltesting.Insert(s.T(), s.DB, joint)
+	anna := &model.Counterparty{Name: "Anna"}
+	temporaltesting.Insert(s.T(), s.DB, anna)
+	temporaltesting.InsertCoOwners(s.T(), s.DB, model.FinancialAccountCoOwner{FinancialAccountID: joint.ID, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.5")})
+	share := &model.LedgerAccount{CurrencyID: eur.ID, FinancialAccountID: &joint.ID, CounterpartyID: &anna.ID, Name: "Share: Anna", Kind: model.LedgerAccountLiability}
+	temporaltesting.Insert(s.T(), s.DB, share)
 	groceries := &model.Category{Kind: model.LedgerAccountExpense, Name: "Groceries"}
 	salary := &model.Category{Kind: model.LedgerAccountIncome, Name: "Salary"}
 	for _, category := range []*model.Category{groceries, salary} {
@@ -58,6 +70,15 @@ func (s *UnitTestSuite) Test_PostedJournalEntryCategory() {
 		{
 			name:       "the posting to the balance takes a category",
 			statements: []string{`UPDATE ledger.posting SET category_id = :groceries WHERE journal_entry_id = :entry AND line_number = 2`},
+			wantErr:    otherKind,
+		},
+		{
+			name:       "a co-owner's share balance takes the category of their part",
+			statements: []string{`UPDATE ledger.posting SET ledger_account_id = :share, category_id = :groceries WHERE journal_entry_id = :entry AND line_number = 2`},
+		},
+		{
+			name:       "a liability of no co-owner takes a category",
+			statements: []string{`UPDATE ledger.posting SET ledger_account_id = :card, category_id = :groceries WHERE journal_entry_id = :entry AND line_number = 2`},
 			wantErr:    otherKind,
 		},
 		{
@@ -130,6 +151,8 @@ func (s *UnitTestSuite) Test_PostedJournalEntryCategory() {
 				":groceries", strconv.FormatInt(groceries.ID, 10),
 				":salary", strconv.FormatInt(salary.ID, 10),
 				":income", strconv.FormatInt(income.ID, 10),
+				":card", strconv.FormatInt(card.ID, 10),
+				":share", strconv.FormatInt(share.ID, 10),
 			)
 
 			// The check is deferred, so it is the commit that fails.

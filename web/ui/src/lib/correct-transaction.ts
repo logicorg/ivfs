@@ -14,7 +14,8 @@ export function localDay(instant: string): string {
 // first line is its category and the others its splits, and a transfer's
 // charges are its splits. counterparty is the entry's counterparty's name,
 // which the transaction does not carry. A transfer holds it too, unshown and
-// unsent, so correcting one to an expense or an income starts from it.
+// unsent, so correcting one to an expense or an income starts from it. Who
+// owns an expense or income on a joint account reads back as ownedBy.
 export function formValuesOf(transaction: EntryTransaction, counterparty?: string): RecordTransactionFormValues | undefined {
   const common = (t: Expense | Income | Transfer) => ({
     amount: t.amount,
@@ -24,7 +25,9 @@ export function formValuesOf(transaction: EntryTransaction, counterparty?: strin
     description: t.description ?? "",
     tagIds: t.tagIds ?? [],
     splits: [],
+    ownedBy: "",
   })
+  const ownedBy = (t: Expense | Income) => (t.ownedByMe ? "me" : t.ownedByCoOwnerId !== undefined ? String(t.ownedByCoOwnerId) : "")
   const splits = (forms: { categoryId: number; amount: string }[] = []) =>
     forms.map((form) => ({ categoryId: String(form.categoryId), amount: form.amount }))
 
@@ -37,6 +40,7 @@ export function formValuesOf(transaction: EntryTransaction, counterparty?: strin
       fromId: String(expense.balanceLedgerAccountId),
       toId: String(expense.categoryId ?? first?.categoryId ?? ""),
       splits: splits(others),
+      ownedBy: ownedBy(expense),
     }
   }
   if (transaction.income) {
@@ -44,8 +48,9 @@ export function formValuesOf(transaction: EntryTransaction, counterparty?: strin
     return {
       ...common(income),
       type: "income",
-      fromId: String(income.categoryId),
+      fromId: income.categoryId === undefined ? "" : String(income.categoryId),
       toId: String(income.balanceLedgerAccountId),
+      ownedBy: ownedBy(income),
     }
   }
   if (transaction.transfer) {

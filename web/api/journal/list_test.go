@@ -17,7 +17,8 @@ import (
 // TestList checks that each filter and the cursor reach ListJournalEntries,
 // that the next page's cursor goes back as after, that each entry has its
 // counterparty, its flow, and its postings with their accounts' names and their
-// categories, and that a cursor the API did not return, an unknown flow, or an
+// categories, a co-owner's share balance marked with the co-owner, and that a
+// cursor the API did not return, an unknown flow, or an
 // entry without its counterparty, its postings' accounts or their categories,
 // is refused.
 func TestList(t *testing.T) {
@@ -40,6 +41,18 @@ func TestList(t *testing.T) {
 		Postings: []model.Posting{
 			{ID: 80, LineNumber: 1, LedgerAccountID: 200, LedgerAccount: groceries, Amount: decimal.RequireFromString("1.5"), Side: model.PostingCredit},
 			{ID: 81, LineNumber: 2, LedgerAccountID: 100, LedgerAccount: cash, Amount: decimal.RequireFromString("1.5"), Side: model.PostingDebit},
+		},
+	}
+	annasShare := &model.LedgerAccount{
+		ID: 101, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CurrencyID: 1, FinancialAccountID: ptr.Int64(10), CounterpartyID: ptr.Int64(4),
+	}
+	food := &model.Category{ID: 40, Name: "Food", Kind: model.LedgerAccountExpense}
+	shared := model.JournalEntry{
+		ID: 9, OccurredAt: day, Status: model.JournalEntryPosted,
+		Postings: []model.Posting{
+			{ID: 90, LineNumber: 1, LedgerAccountID: 200, LedgerAccount: groceries, Amount: decimal.RequireFromString("5"), Side: model.PostingDebit, CategoryID: ptr.Int64(40), Category: food},
+			{ID: 91, LineNumber: 2, LedgerAccountID: 101, LedgerAccount: annasShare, Amount: decimal.RequireFromString("5"), Side: model.PostingDebit, CategoryID: ptr.Int64(40), Category: food},
+			{ID: 92, LineNumber: 3, LedgerAccountID: 100, LedgerAccount: cash, Amount: decimal.RequireFromString("10"), Side: model.PostingCredit},
 		},
 	}
 	shoppingBody := `{"id":7,"occurredAt":"2026-01-31T10:00:00Z","description":"Supermarket","externalId":"bank-42","status":"posted",` +
@@ -115,6 +128,18 @@ func TestList(t *testing.T) {
 				Result:   jt.ListJournalEntriesResult{Entries: []model.JournalEntry{shopping}},
 			},
 			WantStatus: http.StatusOK, WantBody: `{"entries":[` + shoppingBody + `]}`,
+		},
+		"a shared expense on a joint account, its co-owner's part marked": {
+			Method: http.MethodGet, Path: "/api/journal-entries",
+			Call: &apitest.WorkflowCall{
+				Workflow: journalwf.ListJournalEntries, Params: jt.ListJournalEntriesParams{},
+				Result: jt.ListJournalEntriesResult{Entries: []model.JournalEntry{shared}},
+			},
+			WantStatus: http.StatusOK,
+			WantBody: `{"entries":[{"id":9,"occurredAt":"2026-01-31T10:00:00Z","status":"posted","flow":"expense","postings":[` +
+				`{"lineNumber":1,"ledgerAccountId":200,"ledgerAccountName":"Groceries","kind":"expense","currencyId":1,"amount":"5","side":"debit","categoryId":40,"categoryName":"Food"},` +
+				`{"lineNumber":2,"ledgerAccountId":101,"ledgerAccountName":"Share: Anna","kind":"liability","currencyId":1,"amount":"5","side":"debit","categoryId":40,"categoryName":"Food","coOwnerId":4},` +
+				`{"lineNumber":3,"ledgerAccountId":100,"ledgerAccountName":"Cash","kind":"asset","currencyId":1,"amount":"10","side":"credit"}],"tags":[]}]}`,
 		},
 		"a range the workflow refuses": {
 			Method: http.MethodGet, Path: "/api/journal-entries?from=2026-02-01T00:00:00Z&to=2026-01-01T00:00:00Z",

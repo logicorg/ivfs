@@ -95,6 +95,8 @@ type FinancialAccount struct {
 
 	Institution    *Institution    `bun:"rel:belongs-to,join:institution_id=id,on_delete:restrict" json:"institution,omitempty"`
 	LedgerAccounts []LedgerAccount `bun:"rel:has-many,join:id=financial_account_id" json:"ledgerAccounts,omitempty"`
+	// CoOwners make the account joint, when the query loads them.
+	CoOwners []FinancialAccountCoOwner `bun:"rel:has-many,join:id=financial_account_id" json:"coOwners,omitempty"`
 }
 
 // LedgerAccount is the smallest balance-bearing account. Every monetary
@@ -112,9 +114,13 @@ type LedgerAccount struct {
 	CurrencyID         int64             `bun:"currency_id,notnull" json:"currencyId"`
 	Name               string            `bun:"name,notnull" json:"name"`
 	Kind               LedgerAccountKind `bun:"kind,notnull" json:"kind"`
-	ClosedAt           *time.Time        `bun:"closed_at,nullzero" json:"closedAt,omitempty"`
-	CreatedAt          time.Time         `bun:"created_at,nullzero,notnull,default:current_timestamp" json:"createdAt"`
-	UpdatedAt          time.Time         `bun:"updated_at,nullzero,notnull,default:current_timestamp" json:"updatedAt"`
+	// CounterpartyID is the co-owner whose share balance this is, on a joint
+	// account; nil on every other ledger account. It, not the name, says whose
+	// share it is, so renaming the counterparty leaves it theirs.
+	CounterpartyID *int64     `bun:"counterparty_id" json:"counterpartyId,omitempty"`
+	ClosedAt       *time.Time `bun:"closed_at,nullzero" json:"closedAt,omitempty"`
+	CreatedAt      time.Time  `bun:"created_at,nullzero,notnull,default:current_timestamp" json:"createdAt"`
+	UpdatedAt      time.Time  `bun:"updated_at,nullzero,notnull,default:current_timestamp" json:"updatedAt"`
 
 	FinancialAccount *FinancialAccount `bun:"rel:belongs-to,join:financial_account_id=id,on_delete:restrict" json:"financialAccount,omitempty"`
 	Currency         *Currency         `bun:"rel:belongs-to,join:currency_id=id,on_delete:restrict" json:"currency,omitempty"`

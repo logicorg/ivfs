@@ -6,6 +6,7 @@ import (
 	"github.com/logicorg/ivfs/internal/pkg/temporaltesting"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/logicorg/ivfs/pkg/model/testhelpers"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
 	"time"
 )
@@ -257,6 +258,84 @@ func (s *UnitTestSuite) Test_CreateLedgerAccount_ReservedNames() {
 			require.ErrorContains(s.T(), err, tc.wantErr)
 
 			require.Equal(s.T(), before, s.Count[model.LedgerAccount]())
+		})
+	}
+}
+
+// Test_CreateLedgerAccount_ShareBalance checks that a ledger account names a
+// counterparty only as the share balance of a co-owner of its account, and
+// that a repeated create returns the same one.
+func (s *UnitTestSuite) Test_CreateLedgerAccount_ShareBalance() {
+	f := s.seedLedgerAccountFixtures()
+	anna := &model.Counterparty{Name: "Anna"}
+	ben := &model.Counterparty{Name: "Ben"}
+	temporaltesting.Insert(s.T(), s.DB, anna)
+	temporaltesting.Insert(s.T(), s.DB, ben)
+	temporaltesting.InsertCoOwners(s.T(), s.DB, model.FinancialAccountCoOwner{FinancialAccountID: f.personal.ID, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.5")})
+
+	tests := map[string]struct {
+		// existing is a ledger account there before the create, none if nil.
+		existing *model.LedgerAccount
+		input    act.CreateLedgerAccountInput
+		wantErr  string
+	}{
+		"a co-owner's share balance": {
+			input: act.CreateLedgerAccountInput{FinancialAccountID: &f.personal.ID, CurrencyID: f.euro.ID, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CounterpartyID: &anna.ID},
+		},
+		"a counterparty that is not a co-owner": {
+			input:   act.CreateLedgerAccountInput{FinancialAccountID: &f.personal.ID, CurrencyID: f.euro.ID, Name: "Share: Ben", Kind: model.LedgerAccountLiability, CounterpartyID: &ben.ID},
+			wantErr: fmt.Sprintf("counterparty %d is not a co-owner of financial account %d", ben.ID, f.personal.ID),
+		},
+		"a co-owner of another account": {
+			input:   act.CreateLedgerAccountInput{FinancialAccountID: &f.business.ID, CurrencyID: f.euro.ID, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CounterpartyID: &anna.ID},
+			wantErr: "is not a co-owner of financial account",
+		},
+		"an asset": {
+			input:   act.CreateLedgerAccountInput{FinancialAccountID: &f.personal.ID, CurrencyID: f.euro.ID, Name: "Share: Anna", Kind: model.LedgerAccountAsset, CounterpartyID: &anna.ID},
+			wantErr: `"Share: Anna" names a co-owner, so it must be a liability of their joint account`,
+		},
+		"no financial account": {
+			input:   act.CreateLedgerAccountInput{CurrencyID: f.euro.ID, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CounterpartyID: &anna.ID},
+			wantErr: "must be a liability of their joint account",
+		},
+		"a retry after the share balance was renamed": {
+			existing: &model.LedgerAccount{FinancialAccountID: &f.personal.ID, CurrencyID: f.euro.ID, Name: "Anna's part", Kind: model.LedgerAccountLiability, CounterpartyID: &anna.ID},
+			input:    act.CreateLedgerAccountInput{FinancialAccountID: &f.personal.ID, CurrencyID: f.euro.ID, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CounterpartyID: &anna.ID},
+		},
+		"an account of the same name that is not the share balance": {
+			existing: &model.LedgerAccount{FinancialAccountID: &f.personal.ID, CurrencyID: f.euro.ID, Name: "Share: Anna", Kind: model.LedgerAccountAsset},
+			input:    act.CreateLedgerAccountInput{FinancialAccountID: &f.personal.ID, CurrencyID: f.euro.ID, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CounterpartyID: &anna.ID},
+			wantErr:  "already exists",
+		},
+	}
+
+	for name, tc := range tests {
+		s.Run(name, func() {
+			if tc.existing != nil {
+				temporaltesting.Insert(s.T(), s.DB, tc.existing)
+				defer s.deleteLedgerAccounts(tc.existing.ID)
+			}
+			before := s.Count[model.LedgerAccount]()
+
+			activityResult, err := s.Env.ExecuteActivity(s.aa.CreateLedgerAccount, tc.input)
+			if tc.wantErr != "" {
+				require.ErrorContains(s.T(), err, tc.wantErr)
+				require.Equal(s.T(), before, s.Count[model.LedgerAccount]())
+				return
+			}
+			require.NoError(s.T(), err)
+			var result act.CreateLedgerAccountResult
+			require.NoError(s.T(), activityResult.Get(&result))
+			defer s.deleteLedgerAccounts(result.LedgerAccountID)
+			if tc.existing != nil {
+				require.Equal(s.T(), tc.existing.ID, result.LedgerAccountID)
+			}
+
+			again := s.createLedgerAccount(tc.input)
+			require.Equal(s.T(), result.LedgerAccountID, again.LedgerAccountID)
+			var stored model.LedgerAccount
+			temporaltesting.Retrieve(s.T(), s.DB, &stored, result.LedgerAccountID)
+			require.Equal(s.T(), tc.input.CounterpartyID, stored.CounterpartyID)
 		})
 	}
 }

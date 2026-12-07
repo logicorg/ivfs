@@ -76,7 +76,7 @@ func (a *Activities) CashflowFlows(ctx context.Context, params rpt.CashflowFlows
 }
 
 // flowRowsQuery nets each counted entry's postings to "Investments", to
-// "FX clearing", and to liabilities.
+// "FX clearing", and to liabilities other than co-owners' shares.
 func flowRowsQuery(db bun.IDB, params rpt.CashflowFlowsParams) *bun.SelectQuery {
 	class := db.NewRaw(`CASE WHEN la.kind = ? THEN ? WHEN la.financial_account_id IS NULL THEN ? ELSE ? END`,
 		model.LedgerAccountLiability, flowLiability, flowFXClearing, flowInvestments)
@@ -95,8 +95,10 @@ func flowRowsQuery(db bun.IDB, params rpt.CashflowFlowsParams) *bun.SelectQuery 
 		ColumnExpr("c.code AS currency_code").
 		ColumnExpr("SUM(CASE WHEN p.side = ? THEN p.amount ELSE -p.amount END) AS debits", model.PostingDebit).
 		WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
+			// A co-owner's share of a joint account is their money in it, not
+			// a debt of the person's: what moves it is none of their cashflow.
 			return q.
-				Where("la.kind = ?", model.LedgerAccountLiability).
+				Where("la.kind = ? AND la.counterparty_id IS NULL", model.LedgerAccountLiability).
 				WhereOr("la.kind = ? AND la.financial_account_id IS NULL AND lower(la.name) = lower(?)", model.LedgerAccountAsset, lt.FXClearingAccountName).
 				WhereOr("la.kind = ? AND la.financial_account_id IS NOT NULL AND lower(la.name) = lower(?)", model.LedgerAccountAsset, model.BrokerageInvestmentsBalance)
 		}).

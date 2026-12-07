@@ -29,6 +29,10 @@ func TestRecordIncome(t *testing.T) {
 	withTags.TagIDs = []int64{3, 4}
 	withCounterparty := salary
 	withCounterparty.Counterparty = "ACME"
+	deposit := salary
+	deposit.CategoryID, deposit.OwnedByCoOwnerID = 0, 62
+	mine := salary
+	mine.OwnedByMe = true
 	record := func(params tt.RecordIncomeInput, err error) *apitest.WorkflowCall {
 		call := &apitest.WorkflowCall{Workflow: transactionswf.RecordIncome, Params: params, Err: err}
 		if err == nil {
@@ -41,6 +45,17 @@ func TestRecordIncome(t *testing.T) {
 		"record an income": {
 			Method: http.MethodPost, Path: "/api/transactions/incomes", Body: form + `}`,
 			Call:       record(salary, nil),
+			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":43}`,
+		},
+		"owned by a co-owner": {
+			Method: http.MethodPost, Path: "/api/transactions/incomes",
+			Body:       `{"idempotencyKey":"7a2f","balanceLedgerAccountId":100,"amount":"2500.00","occurredAt":"2026-09-30T09:00:00Z","ownedByCoOwnerId":62}`,
+			Call:       record(deposit, nil),
+			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":43}`,
+		},
+		"owned by the person": {
+			Method: http.MethodPost, Path: "/api/transactions/incomes", Body: form + `,"ownedByMe":true}`,
+			Call:       record(mine, nil),
 			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":43}`,
 		},
 		"with a note": {

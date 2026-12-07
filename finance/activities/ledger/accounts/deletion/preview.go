@@ -54,8 +54,10 @@ func (a *Activities) PreviewAccountDeletion(ctx context.Context, input act.Previ
 		if err := tally.movementGroupsTx(ctx, tx); err != nil {
 			return err
 		}
-		// The batches refuse a shared or stray target only once it has lines.
-		if target.refusal != nil && preview.DeletedEntries+preview.KeptEntries+preview.DeletedMovementGroups+preview.KeptMovementGroups > 0 {
+		// The batches refuse a shared or stray target only once it has lines,
+		// and a share balance always.
+		hasLines := preview.DeletedEntries+preview.KeptEntries+preview.DeletedMovementGroups+preview.KeptMovementGroups > 0
+		if target.refusal != nil && (hasLines || target.refusesEmpty) {
 			if conflicts, err = appendConflict(conflicts, target.refusal); err != nil {
 				return err
 			}

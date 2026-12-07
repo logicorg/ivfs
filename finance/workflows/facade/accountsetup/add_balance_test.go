@@ -6,12 +6,14 @@ import (
 
 	ast "github.com/logicorg/ivfs/finance/common/types/accountsetuptypes"
 	act "github.com/logicorg/ivfs/finance/common/types/accounttypes"
+	cot "github.com/logicorg/ivfs/finance/common/types/coownertypes"
 	ct "github.com/logicorg/ivfs/finance/common/types/currencytypes"
 	it "github.com/logicorg/ivfs/finance/common/types/institutiontypes"
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
 	currencieswf "github.com/logicorg/ivfs/finance/workflows/currencies"
 	institutionwf "github.com/logicorg/ivfs/finance/workflows/institution"
 	ledgeraccountswf "github.com/logicorg/ivfs/finance/workflows/ledger/accounts"
+	ledgercoownerswf "github.com/logicorg/ivfs/finance/workflows/ledger/coowners"
 	journalwf "github.com/logicorg/ivfs/finance/workflows/ledger/journal"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/logicorg/ivfs/pkg/ptr"
@@ -30,6 +32,19 @@ type addBalanceFixtures struct {
 	vault           *model.LedgerAccount
 	openingBalances *model.LedgerAccount
 	fxClearing      *model.LedgerAccount
+	// coOwners are the account's co-owners, none unless a case makes it joint.
+	coOwners []model.FinancialAccountCoOwner
+	// shares are the share balances of coOwners, in the same order.
+	shares []*model.LedgerAccount
+}
+
+// joint is the fixtures with Anna owning half of the account.
+func (f addBalanceFixtures) joint() addBalanceFixtures {
+	f.coOwners = []model.FinancialAccountCoOwner{{
+		FinancialAccountID: f.account.ID, CounterpartyID: 7, Share: decimal.RequireFromString("0.5"), Counterparty: &model.Counterparty{ID: 7, Name: "Anna"},
+	}}
+	f.shares = []*model.LedgerAccount{{ID: 101, FinancialAccountID: ptr.Int64(10), CurrencyID: 1, Currency: f.euro, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CounterpartyID: ptr.Int64(7)}}
+	return f
 }
 
 func newAddBalanceFixtures() addBalanceFixtures {
@@ -44,13 +59,16 @@ func newAddBalanceFixtures() addBalanceFixtures {
 	}
 }
 
-// mockLookups mocks the currency, financial account, and institution lookups.
+// mockLookups mocks the currency, financial account, institution, and
+// co-owner lookups.
 func (f addBalanceFixtures) mockLookups(env *testsuite.TestWorkflowEnvironment) {
 	env.OnWorkflow(currencieswf.RetrieveCurrency, mock.Anything, &ct.RetrieveCurrencyParams{Code: "EUR"}).Return(f.euro, nil)
 	env.OnWorkflow(ledgeraccountswf.RetrieveFinancialAccount, mock.Anything, act.RetrieveFinancialAccountParams{ID: f.account.ID}).
 		Return(&act.RetrieveFinancialAccountResult{FinancialAccount: f.account}, nil)
 	env.OnWorkflow(institutionwf.RetrieveInstitution, mock.Anything, it.RetrieveInstitutionParams{ID: f.institution.ID}).
 		Return(&it.RetrieveInstitutionResult{Institution: f.institution}, nil)
+	env.OnWorkflow(ledgercoownerswf.ListCoOwners, mock.Anything, cot.ListCoOwnersParams{FinancialAccountID: f.account.ID}).
+		Return(&cot.ListCoOwnersResult{CoOwners: f.coOwners}, nil)
 }
 
 // mockLedgerAccounts mocks creating and retrieving the vault and the shared
@@ -65,21 +83,34 @@ func (f addBalanceFixtures) mockLedgerAccounts(env *testsuite.TestWorkflowEnviro
 	env.OnWorkflow(ledgeraccountswf.CreateLedgerAccount, mock.Anything, act.CreateLedgerAccountInput{
 		FinancialAccountID: ptr.Int64(f.account.ID), CurrencyID: 1, Name: "Savings vault", Kind: model.LedgerAccountAsset,
 	}).Return(&act.CreateLedgerAccountResult{LedgerAccountID: f.vault.ID}, nil)
-	for _, account := range []*model.LedgerAccount{f.vault, f.openingBalances, f.fxClearing} {
+	for _, share := range f.shares {
+		env.OnWorkflow(ledgeraccountswf.CreateLedgerAccount, mock.Anything, act.CreateLedgerAccountInput{
+			FinancialAccountID: ptr.Int64(f.account.ID), CurrencyID: 1, Name: share.Name, Kind: model.LedgerAccountLiability, CounterpartyID: share.CounterpartyID,
+		}).Return(&act.CreateLedgerAccountResult{LedgerAccountID: share.ID}, nil)
+	}
+	for _, account := range append([]*model.LedgerAccount{f.vault, f.openingBalances, f.fxClearing}, f.shares...) {
 		env.OnWorkflow(ledgeraccountswf.RetrieveLedgerAccount, mock.Anything, act.RetrieveLedgerAccountParams{ID: account.ID}).
 			Return(&act.RetrieveLedgerAccountResult{LedgerAccount: account}, nil)
 	}
 }
 
+// wantBalances are the result rows: the vault, the share balances, and the
+// shared accounts.
 func (f addBalanceFixtures) wantBalances() []act.AccountSummary {
-	return []act.AccountSummary{
-		{
-			LedgerAccountID: 100, LedgerAccountName: "Savings vault", Kind: model.LedgerAccountAsset, CurrencyID: 1, CurrencyCode: "EUR",
+	balances := []act.AccountSummary{{
+		LedgerAccountID: 100, LedgerAccountName: "Savings vault", Kind: model.LedgerAccountAsset, CurrencyID: 1, CurrencyCode: "EUR",
+		FinancialAccountID: ptr.Int64(10), FinancialAccountName: "Revolut Personal", InstitutionName: "Revolut",
+	}}
+	for _, share := range f.shares {
+		balances = append(balances, act.AccountSummary{
+			LedgerAccountID: share.ID, LedgerAccountName: share.Name, Kind: model.LedgerAccountLiability, CurrencyID: 1, CurrencyCode: "EUR",
 			FinancialAccountID: ptr.Int64(10), FinancialAccountName: "Revolut Personal", InstitutionName: "Revolut",
-		},
-		{LedgerAccountID: 200, LedgerAccountName: "Opening balances", Kind: model.LedgerAccountEquity, CurrencyID: 1, CurrencyCode: "EUR"},
-		{LedgerAccountID: 201, LedgerAccountName: "FX clearing", Kind: model.LedgerAccountAsset, CurrencyID: 1, CurrencyCode: "EUR"},
+		})
 	}
+	return append(balances,
+		act.AccountSummary{LedgerAccountID: 200, LedgerAccountName: "Opening balances", Kind: model.LedgerAccountEquity, CurrencyID: 1, CurrencyCode: "EUR"},
+		act.AccountSummary{LedgerAccountID: 201, LedgerAccountName: "FX clearing", Kind: model.LedgerAccountAsset, CurrencyID: 1, CurrencyCode: "EUR"},
+	)
 }
 
 // openingEntry matches the opening balance want by value rather than by
@@ -106,17 +137,26 @@ func (s *WorkflowUnitTestSuite) TestAddBalance() {
 		input ast.AddBalanceInput
 		// postedAt is when the opening entry is expected, none if zero.
 		postedAt time.Time
+		// fixtures are what the child workflows find.
+		fixtures addBalanceFixtures
 	}{
+		"to a joint account, whose co-owners get share balances in the currency": {
+			input:    ast.AddBalanceInput{FinancialAccountID: 10, Name: "Savings vault", CurrencyCode: "EUR"},
+			fixtures: f.joint(),
+		},
 		"with an opening balance at a given instant": {
 			input:    ast.AddBalanceInput{FinancialAccountID: 10, Name: "Savings vault", CurrencyCode: "EUR", OpeningBalance: decimal.RequireFromString("500.50"), OpeningBalanceAt: given},
 			postedAt: given,
+			fixtures: f,
 		},
 		"with an opening balance at the time of the request": {
 			input:    ast.AddBalanceInput{FinancialAccountID: 10, Name: "Savings vault", CurrencyCode: "EUR", OpeningBalance: decimal.RequireFromString("500.50")},
 			postedAt: start,
+			fixtures: f,
 		},
 		"without an opening balance": {
-			input: ast.AddBalanceInput{FinancialAccountID: 10, Name: "Savings vault", CurrencyCode: "EUR"},
+			input:    ast.AddBalanceInput{FinancialAccountID: 10, Name: "Savings vault", CurrencyCode: "EUR"},
+			fixtures: f,
 		},
 	}
 
@@ -124,9 +164,9 @@ func (s *WorkflowUnitTestSuite) TestAddBalance() {
 		s.Run(name, func() {
 			env := s.NewTestWorkflowEnvironment()
 			env.SetStartTime(start)
-			f.mockLookups(env)
-			f.mockLedgerAccounts(env)
-			want := &ast.AddBalanceResult{Outcome: ast.OutcomeOpened, LedgerAccountID: 100, Balances: ast.Balances{Balances: f.wantBalances()}}
+			tc.fixtures.mockLookups(env)
+			tc.fixtures.mockLedgerAccounts(env)
+			want := &ast.AddBalanceResult{Outcome: ast.OutcomeOpened, LedgerAccountID: 100, Balances: ast.Balances{Balances: tc.fixtures.wantBalances()}}
 			if !tc.postedAt.IsZero() {
 				env.OnWorkflow(journalwf.SetOpeningBalance, mock.Anything, openingEntry(jt.SetOpeningBalanceInput{
 					LedgerAccountID: 100, Amount: decimal.RequireFromString("500.50"), At: tc.postedAt, IfAbsent: true,
@@ -194,6 +234,18 @@ func (s *WorkflowUnitTestSuite) TestAddBalance_Errors() {
 					Return(&it.RetrieveInstitutionResult{Institution: &closed}, nil)
 			},
 			wantError: "resource Institution with ID: 2 is closed",
+		},
+		"listing the co-owners fails": {
+			input: input,
+			mock: func(env *testsuite.TestWorkflowEnvironment) {
+				env.OnWorkflow(currencieswf.RetrieveCurrency, mock.Anything, mock.Anything).Return(f.euro, nil)
+				env.OnWorkflow(ledgeraccountswf.RetrieveFinancialAccount, mock.Anything, mock.Anything).
+					Return(&act.RetrieveFinancialAccountResult{FinancialAccount: f.account}, nil)
+				env.OnWorkflow(institutionwf.RetrieveInstitution, mock.Anything, mock.Anything).
+					Return(&it.RetrieveInstitutionResult{Institution: f.institution}, nil)
+				env.OnWorkflow(ledgercoownerswf.ListCoOwners, mock.Anything, mock.Anything).Return(nil, errors.New("database down"))
+			},
+			wantError: "list the co-owners of financial account 10",
 		},
 		"creating the balance fails": {
 			input: input,

@@ -7,7 +7,8 @@
 - Amends: ADR 0001 (posted entries are never updated), ADR 0002 (counterparties
   are archived), ADR 0005 (names are reserved forever), ADR 0011 (updates stay
   forbidden)
-- Amended by: [ADR 0017](0017-editing-journal-entries.md)
+- Amended by: [ADR 0017](0017-editing-journal-entries.md), and
+  [ADR 0024](0024-joint-accounts.md) (a co-owner cannot be deleted)
 - Related: [ADR 0005](0005-uniqueness-and-idempotent-creation.md) (uniqueness
   keys), [ADR 0008](0008-intent-level-transactions.md) (the payee)
 

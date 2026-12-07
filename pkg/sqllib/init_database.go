@@ -23,6 +23,7 @@ func InitDatabase(ctx context.Context, db *bun.DB) error {
 	db.RegisterModel(
 		(*model.JournalEntryTag)(nil),
 		(*model.FinancialAccount)(nil),
+		(*model.FinancialAccountCoOwner)(nil),
 		(*model.LedgerAccount)(nil),
 		(*model.Category)(nil),
 		(*model.Counterparty)(nil),
@@ -89,6 +90,13 @@ func InitDatabase(ctx context.Context, db *bun.DB) error {
 		return fmt.Errorf(errCreateTableFmt, "counterparty", err)
 	}
 
+	_, err = db.NewCreateTable().Model((*model.FinancialAccountCoOwner)(nil)).
+		IfNotExists().
+		Exec(ctx)
+	if err != nil {
+		return fmt.Errorf(errCreateTableFmt, "financial_account_co_owner", err)
+	}
+
 	_, err = db.NewCreateTable().Model((*model.LedgerAccount)(nil)).
 		IfNotExists().
 		Exec(ctx)
@@ -145,6 +153,9 @@ func InitDatabase(ctx context.Context, db *bun.DB) error {
 		return err
 	}
 	if err := ensurePositionConstraints(ctx, db); err != nil {
+		return err
+	}
+	if err := ensureCoOwnerConstraints(ctx, db); err != nil {
 		return err
 	}
 	if err := ensureSettingsConstraints(ctx, db); err != nil {

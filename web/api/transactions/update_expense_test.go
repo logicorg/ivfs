@@ -28,6 +28,10 @@ func TestUpdateExpense(t *testing.T) {
 	}
 	withCounterparty := groceries
 	withCounterparty.Counterparty = "Esselunga"
+	withdrawal := groceries
+	withdrawal.CategoryID, withdrawal.OwnedByCoOwnerID = 0, 63
+	mine := groceries
+	mine.OwnedByMe = true
 	update := func(params tt.UpdateExpenseInput, result tt.UpdateResult, err error) *apitest.WorkflowCall {
 		return &apitest.WorkflowCall{Workflow: transactionswf.UpdateExpense, Params: params, Result: result, Err: err}
 	}
@@ -36,6 +40,16 @@ func TestUpdateExpense(t *testing.T) {
 		"correct an entry to an expense": {
 			Method: http.MethodPut, Path: "/api/transactions/expenses/41", Body: body + `,"categoryId":200}`,
 			Call:       update(groceries, tt.UpdateResult{JournalEntryID: 41}, nil),
+			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":41}`,
+		},
+		"owned by a co-owner": {
+			Method: http.MethodPut, Path: "/api/transactions/expenses/41", Body: body + `,"ownedByCoOwnerId":63}`,
+			Call:       update(withdrawal, tt.UpdateResult{JournalEntryID: 41}, nil),
+			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":41}`,
+		},
+		"owned by the person": {
+			Method: http.MethodPut, Path: "/api/transactions/expenses/41", Body: body + `,"categoryId":200,"ownedByMe":true}`,
+			Call:       update(mine, tt.UpdateResult{JournalEntryID: 41}, nil),
 			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":41}`,
 		},
 		"with a counterparty": {

@@ -35,6 +35,43 @@ func TestOpen(t *testing.T) {
 			WantStatus: http.StatusOK,
 			WantBody:   `{"outcome":"opened","institutionId":2,"institutionName":"Revolut","financialAccountId":5,"financialAccountName":"Revolut"}`,
 		},
+		"a joint account": {
+			Method: http.MethodPost, Path: "/api/accounts/open",
+			Body: `{"type":"bank","institutionName":"Revolut","currencies":[{"code":"EUR","openingBalance":"1200.50"}],"coOwners":[{"name":"Anna","share":"0.30"},{"name":"Ben","share":"0.2"}]}`,
+			Call: &apitest.WorkflowCall{
+				Workflow: accountsetup.OpenAccount,
+				Params: ast.OpenAccountInput{
+					Type: ast.AccountTypeBank, InstitutionName: "Revolut",
+					Currencies: []ast.CurrencyBalance{{Code: "EUR", OpeningBalance: decimal.RequireFromString("1200.5")}},
+					CoOwners:   []ast.CoOwner{{Name: "Anna", Share: decimal.RequireFromString("0.3")}, {Name: "Ben", Share: decimal.RequireFromString("0.2")}},
+				},
+				Result: ast.OpenAccountResult{
+					Outcome: ast.OutcomeOpened, InstitutionID: 2, InstitutionName: "Revolut", FinancialAccountID: 7, FinancialAccountName: "Revolut",
+					CoOwners: []ast.CoOwner{{Name: "Anna", Share: decimal.RequireFromString("0.3")}, {Name: "Ben", Share: decimal.RequireFromString("0.2")}},
+				},
+			},
+			WantStatus: http.StatusOK,
+			WantBody:   `{"outcome":"opened","institutionId":2,"institutionName":"Revolut","financialAccountId":7,"financialAccountName":"Revolut","coOwners":[{"name":"Anna","share":"0.3"},{"name":"Ben","share":"0.2"}]}`,
+		},
+		"a co-owner without a name": {
+			Method: http.MethodPost, Path: "/api/accounts/open",
+			Body:       `{"type":"bank","institutionName":"Revolut","currencies":[{"code":"EUR"}],"coOwners":[{"name":"","share":"0.5"}]}`,
+			WantStatus: http.StatusUnprocessableEntity,
+		},
+		"a joint brokerage": {
+			Method: http.MethodPost, Path: "/api/accounts/open",
+			Body: `{"type":"brokerage","institutionName":"IBKR","currencies":[{"code":"EUR"}],"coOwners":[{"name":"Anna","share":"0.5"}]}`,
+			Call: &apitest.WorkflowCall{
+				Workflow: accountsetup.OpenAccount,
+				Params: ast.OpenAccountInput{
+					Type: ast.AccountTypeBrokerage, InstitutionName: "IBKR", Currencies: []ast.CurrencyBalance{{Code: "EUR"}},
+					CoOwners: []ast.CoOwner{{Name: "Anna", Share: decimal.RequireFromString("0.5")}},
+				},
+				Err: temporal.NewApplicationError(`a brokerage account cannot have co-owners (only ["bank" "card" "cash"] can)`, "ValidationError"),
+			},
+			WantStatus: http.StatusUnprocessableEntity,
+			WantBody:   apitest.Problem(http.StatusUnprocessableEntity, `a brokerage account cannot have co-owners (only ["bank" "card" "cash"] can)`),
+		},
 		"an unknown institution, not confirmed": {
 			Method: http.MethodPost, Path: "/api/accounts/open",
 			Body: `{"type":"bank","institutionName":"Revolut","currencies":[{"code":"EUR","openingBalance":"1200.50"}]}`,

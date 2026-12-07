@@ -31,6 +31,8 @@ func registerExpense(api huma.API, c client.Client) {
 			TagIDs:                 in.Body.TagIDs,
 			Lines:                  splits(in.Body.Lines),
 			Counterparty:           in.Body.Counterparty,
+			OwnedByMe:              in.Body.OwnedByMe,
+			OwnedByCoOwnerID:       in.Body.OwnedByCoOwnerID,
 		})
 		if err != nil {
 			return nil, err

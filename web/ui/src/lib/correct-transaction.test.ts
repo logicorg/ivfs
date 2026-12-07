@@ -20,6 +20,7 @@ const groceries: RecordTransactionFormValues = {
   counterparty: "",
   tagIds: [],
   splits: [],
+  ownedBy: "",
 }
 
 describe("localDay", () => {
@@ -108,6 +109,21 @@ describe("formValuesOf", () => {
       transaction: { transfer: { fromLedgerAccountId: 100, toLedgerAccountId: 103, amount: "12.50", occurredAt: morning } },
       counterparty: "Esselunga",
       want: { ...groceries, type: "transfer", toId: "103", counterparty: "Esselunga" },
+    },
+    {
+      name: "an expense on a joint account, all the person's",
+      transaction: { expense: { balanceLedgerAccountId: 100, categoryId: 200, amount: "12.50", occurredAt: morning, ownedByMe: true } },
+      want: { ...groceries, ownedBy: "me" },
+    },
+    {
+      name: "a co-owner's withdrawal, with no category",
+      transaction: { expense: { balanceLedgerAccountId: 100, amount: "12.50", occurredAt: morning, ownedByCoOwnerId: 4 } },
+      want: { ...groceries, toId: "", ownedBy: "4" },
+    },
+    {
+      name: "a co-owner's deposit, with no category",
+      transaction: { income: { balanceLedgerAccountId: 100, amount: "2500", occurredAt: morning, ownedByCoOwnerId: 4 } },
+      want: { ...groceries, type: "income", fromId: "", toId: "100", amount: "2500", ownedBy: "4" },
     },
     { name: "no transaction", transaction: {}, want: undefined },
   ]

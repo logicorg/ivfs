@@ -25,6 +25,12 @@ func TestUpdateIncome(t *testing.T) {
 	withNote.Description, withNote.TagIDs = "September salary", []int64{3}
 	withCounterparty := salary
 	withCounterparty.Counterparty = "ACME"
+	uncategorized := salary
+	uncategorized.CategoryID = 0
+	deposit := uncategorized
+	deposit.OwnedByCoOwnerID = 62
+	mine := salary
+	mine.OwnedByMe = true
 	update := func(params tt.UpdateIncomeInput, err error) *apitest.WorkflowCall {
 		call := &apitest.WorkflowCall{Workflow: transactionswf.UpdateIncome, Params: params, Err: err}
 		if err == nil {
@@ -64,8 +70,22 @@ func TestUpdateIncome(t *testing.T) {
 		},
 		"no category": {
 			Method: http.MethodPut, Path: "/api/transactions/incomes/41",
-			Body:       `{"balanceLedgerAccountId":100,"amount":"2500","occurredAt":"2026-09-30T00:00:00Z"}`,
+			Body: `{"balanceLedgerAccountId":100,"amount":"2500","occurredAt":"2026-09-30T00:00:00Z"}`,
+			Call: update(uncategorized, temporal.NewApplicationError(
+				"an income names the categoryId it comes from", "ErrInvalidParameter")),
 			WantStatus: http.StatusUnprocessableEntity,
+			WantBody:   apitest.Problem(http.StatusUnprocessableEntity, "an income names the categoryId it comes from"),
+		},
+		"owned by a co-owner": {
+			Method: http.MethodPut, Path: "/api/transactions/incomes/41",
+			Body:       `{"balanceLedgerAccountId":100,"amount":"2500","occurredAt":"2026-09-30T00:00:00Z","ownedByCoOwnerId":62}`,
+			Call:       update(deposit, nil),
+			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":41}`,
+		},
+		"owned by the person": {
+			Method: http.MethodPut, Path: "/api/transactions/incomes/41", Body: body + `,"ownedByMe":true}`,
+			Call:       update(mine, nil),
+			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":41}`,
 		},
 	})
 }

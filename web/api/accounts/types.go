@@ -18,6 +18,15 @@ type FinancialAccount struct {
 	// be only once each of its accounts is.
 	InstitutionClosed bool `json:"institutionClosed"`
 	Closed            bool `json:"closed"`
+	// CoOwners make the account joint, by name.
+	CoOwners []AccountCoOwner `json:"coOwners" doc:"everyone besides the person who owns a share of the account, by name; empty when it is not joint"`
+}
+
+// AccountCoOwner is a co-owner of a joint account, as the API returns it.
+type AccountCoOwner struct {
+	CounterpartyID int64          `json:"counterpartyId" doc:"the co-owner's counterparty, which ownedByCoOwnerId names"`
+	Name           string         `json:"name"`
+	Share          gateway.Amount `json:"share" doc:"the fraction of the account they own, such as 0.5"`
 }
 
 // FinancialAccountList is every financial account asked for, in no
@@ -40,14 +49,17 @@ type ListFinancialAccountsOutput struct {
 // such as its Cash in EUR, in the ledger account's natural direction: what
 // an asset holds, or what a liability owes.
 type Balance struct {
-	LedgerAccountID   int64           `json:"ledgerAccountId"`
-	LedgerAccountName string          `json:"ledgerAccountName"`
-	Kind              string          `json:"kind" enum:"asset,liability,equity,income,expense"`
-	CurrencyID        int64           `json:"currencyId"`
-	CurrencyCode      string          `json:"currencyCode"`
-	Balance           gateway.Amount  `json:"balance"`
-	Closed            bool            `json:"closed"`
-	OpeningBalance    *OpeningBalance `json:"openingBalance,omitempty" doc:"the balance's opening entry; only GET /api/ledger-accounts/{id}/balance returns it, and not when there is none"`
+	LedgerAccountID   int64          `json:"ledgerAccountId"`
+	LedgerAccountName string         `json:"ledgerAccountName"`
+	Kind              string         `json:"kind" enum:"asset,liability,equity,income,expense"`
+	CurrencyID        int64          `json:"currencyId"`
+	CurrencyCode      string         `json:"currencyCode"`
+	Balance           gateway.Amount `json:"balance"`
+	Closed            bool           `json:"closed"`
+	// CoOwnerID tells a share balance of a joint account, which an expense
+	// or income never splits, from the account's own balances.
+	CoOwnerID      *int64          `json:"coOwnerId,omitempty" doc:"the co-owner whose share balance of a joint account this is; absent on every other balance"`
+	OpeningBalance *OpeningBalance `json:"openingBalance,omitempty" doc:"the balance's opening entry; only GET /api/ledger-accounts/{id}/balance returns it, and not when there is none"`
 }
 
 // AccountBalances is every balance of a financial account.
@@ -87,7 +99,7 @@ func newBalance(balance jt.LedgerAccountBalanceResult) Balance {
 	out := Balance{
 		LedgerAccountID: balance.LedgerAccountID, LedgerAccountName: balance.LedgerAccountName,
 		Kind: string(balance.Kind), CurrencyID: balance.CurrencyID, CurrencyCode: balance.CurrencyCode,
-		Balance: gateway.NewAmount(balance.Balance), Closed: balance.Closed,
+		Balance: gateway.NewAmount(balance.Balance), Closed: balance.Closed, CoOwnerID: balance.CoOwnerID,
 	}
 	if opening := balance.OpeningBalance; opening != nil {
 		out.OpeningBalance = &OpeningBalance{Amount: gateway.NewAmount(opening.Amount), At: opening.At, JournalEntryID: opening.JournalEntryID}
@@ -116,6 +128,13 @@ type AccountForm struct {
 	AccountName       string            `json:"accountName,omitempty" doc:"the account's name; the institution's name, or Wallet for cash, if omitted"`
 	Currencies        []OpeningCurrency `json:"currencies" minItems:"1"`
 	OpeningBalancesAt time.Time         `json:"openingBalancesAt" required:"false" doc:"the instant the opening balances hold at; now if omitted"`
+	CoOwners          []CoOwner         `json:"coOwners,omitempty" doc:"everyone besides the person who owns a share of a joint bank, card or cash account; fixed once the account is opened, so a later request for the same account keeps the first ones"`
+}
+
+// CoOwner is someone besides the person who owns a share of a joint account.
+type CoOwner struct {
+	Name  string         `json:"name" minLength:"1" doc:"the co-owner's name, such as Anna; a counterparty of that name is created if none has it"`
+	Share gateway.Amount `json:"share" doc:"the fraction of the account they own, such as 0.5: above 0, and below 1 with the others', which leaves the person the rest"`
 }
 
 // OpenAccountInput is the request of POST /api/accounts/open.
@@ -127,11 +146,12 @@ type OpenAccountInput struct {
 // only the outcome and the institution's name are set, and nothing was
 // written.
 type OpenedAccount struct {
-	Outcome              string `json:"outcome" enum:"opened,institution_not_found"`
-	InstitutionID        int64  `json:"institutionId,omitempty"`
-	InstitutionName      string `json:"institutionName"`
-	FinancialAccountID   int64  `json:"financialAccountId,omitempty"`
-	FinancialAccountName string `json:"financialAccountName,omitempty"`
+	Outcome              string    `json:"outcome" enum:"opened,institution_not_found"`
+	InstitutionID        int64     `json:"institutionId,omitempty"`
+	InstitutionName      string    `json:"institutionName"`
+	FinancialAccountID   int64     `json:"financialAccountId,omitempty"`
+	FinancialAccountName string    `json:"financialAccountName,omitempty"`
+	CoOwners             []CoOwner `json:"coOwners,omitempty" doc:"the account's co-owners, by name; the earlier ones when it already had some; none when it is not joint"`
 }
 
 // OpenAccountOutput is the response of POST /api/accounts/open.

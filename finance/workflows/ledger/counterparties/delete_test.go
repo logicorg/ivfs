@@ -65,6 +65,13 @@ func (s *WorkflowUnitTestSuite) TestDeleteCounterparty() {
 			wantErr:    "delete counterparty",
 		},
 		{
+			name:  "a co-owner of an account, which nothing deletes",
+			input: cpt.DeleteCounterpartyInput{CounterpartyID: 7},
+			clearErr: internalerrors.ErrResourceConflict{ResourceType: "Counterparty",
+				Reason: `it co-owns "Household", and a co-owner stays for the account's life: settle and delete the account first`},
+			wantErr: `resource Counterparty conflict: it co-owns "Household"`,
+		},
+		{
 			name:     "a clear that fails",
 			input:    cpt.DeleteCounterpartyInput{CounterpartyID: 7},
 			clearErr: assert.AnError,

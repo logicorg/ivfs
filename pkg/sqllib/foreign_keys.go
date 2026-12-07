@@ -58,6 +58,7 @@ var foreignKeys = []foreignKey{
 	{"ledger.ledger_account", "currency_id", "currency.currency", "Currency"},
 	{"ledger.category", "parent_id", "ledger.category", "Category"},
 	{"ledger.journal_entry", "counterparty_id", "ledger.counterparty", "Counterparty"},
+	{"account.financial_account_co_owner", "counterparty_id", "ledger.counterparty", "Counterparty"},
 	{"ledger.posting", "journal_entry_id", "ledger.journal_entry", "JournalEntry"},
 	{"ledger.posting", "ledger_account_id", "ledger.ledger_account", "LedgerAccount"},
 	{"ledger.posting", "category_id", "ledger.category", "Category"},
@@ -69,8 +70,10 @@ var foreignKeys = []foreignKey{
 }
 
 // cascadingForeignKeys are the references deleted with their parent: the links
-// of a tag to an entry, which record nothing of their own.
+// of a tag to an entry, which record nothing of their own, and the co-owners of
+// a financial account, which describe nothing but it.
 var cascadingForeignKeys = []foreignKey{
+	{"account.financial_account_co_owner", "financial_account_id", "account.financial_account", "FinancialAccount"},
 	{"ledger.journal_entry_tag", "journal_entry_id", "ledger.journal_entry", "JournalEntry"},
 	{"ledger.journal_entry_tag", "tag_id", "tag.tag", "Tag"},
 }

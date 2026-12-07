@@ -66,6 +66,35 @@ func TestOpenAccountInput_Validate(t *testing.T) {
 			input:     OpenAccountInput{Type: AccountTypeCard, InstitutionName: "  ", Currencies: eur},
 			wantError: "the institution is required for a card account",
 		},
+		"a joint card": {
+			input: OpenAccountInput{Type: AccountTypeCard, InstitutionName: "Amex", Currencies: eur, CoOwners: []CoOwner{
+				{Name: "Anna", Share: decimal.RequireFromString("0.3")}, {Name: "Ben", Share: decimal.RequireFromString("0.2")},
+			}},
+		},
+		"a joint brokerage": {
+			input:     OpenAccountInput{Type: AccountTypeBrokerage, InstitutionName: "IBKR", Currencies: eur, CoOwners: []CoOwner{{Name: "Anna", Share: decimal.RequireFromString("0.5")}}},
+			wantError: `a brokerage account cannot have co-owners (only ["bank" "card" "cash"] can)`,
+		},
+		"a co-owner without a name": {
+			input:     OpenAccountInput{Type: AccountTypeBank, InstitutionName: "Revolut", Currencies: eur, CoOwners: []CoOwner{{Name: " ", Share: decimal.RequireFromString("0.5")}}},
+			wantError: "validation error",
+		},
+		"the same co-owner twice, in another casing": {
+			input: OpenAccountInput{Type: AccountTypeBank, InstitutionName: "Revolut", Currencies: eur, CoOwners: []CoOwner{
+				{Name: "Anna", Share: decimal.RequireFromString("0.2")}, {Name: "anna", Share: decimal.RequireFromString("0.2")},
+			}},
+			wantError: "anna is a co-owner twice",
+		},
+		"a co-owner owning it all": {
+			input:     OpenAccountInput{Type: AccountTypeBank, InstitutionName: "Revolut", Currencies: eur, CoOwners: []CoOwner{{Name: "Anna", Share: decimal.NewFromInt(1)}}},
+			wantError: "share 1 of Anna must be above 0 and below 1",
+		},
+		"co-owners leaving the person nothing": {
+			input: OpenAccountInput{Type: AccountTypeBank, InstitutionName: "Revolut", Currencies: eur, CoOwners: []CoOwner{
+				{Name: "Anna", Share: decimal.RequireFromString("0.5")}, {Name: "Ben", Share: decimal.RequireFromString("0.5")},
+			}},
+			wantError: "co-owners own 1 of the account together",
+		},
 		"an institution for a cash account": {
 			input:     OpenAccountInput{Type: AccountTypeCash, InstitutionName: "Wallet Bank", Currencies: eur},
 			wantError: `a cash account belongs to "Physical cash"`,

@@ -30,6 +30,8 @@ func registerIncome(api huma.API, c client.Client) {
 			Description:            in.Body.Description,
 			TagIDs:                 in.Body.TagIDs,
 			Counterparty:           in.Body.Counterparty,
+			OwnedByMe:              in.Body.OwnedByMe,
+			OwnedByCoOwnerID:       in.Body.OwnedByCoOwnerID,
 		})
 		if err != nil {
 			return nil, err

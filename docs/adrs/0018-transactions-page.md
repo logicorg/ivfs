@@ -10,6 +10,8 @@
   [ADR 0021](0021-tagging-journal-entries.md) (tags on entries), and
   [ADR 0022](0022-debts-and-real-assets.md) (split expenses, transfers with
   charges). Issue: logicorg/ivfs#7
+- Amended by: [ADR 0024](0024-joint-accounts.md) (the flow of an entry on a
+  co-owner's share balance)
 
 ## Context
 

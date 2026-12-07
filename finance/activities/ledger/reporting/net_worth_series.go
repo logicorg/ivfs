@@ -91,8 +91,11 @@ func netWorthBalancesQuery(tx bun.Tx, from string, end time.Time) *bun.SelectQue
 		Join("JOIN ledger.ledger_account AS la ON la.id = p.ledger_account_id").
 		ColumnExpr("GREATEST((je.occurred_at AT TIME ZONE 'UTC')::date, CAST(? AS date)) AS day", from).
 		ColumnExpr("la.currency_id").
-		ColumnExpr("SUM(CASE WHEN la.kind = ? THEN (CASE WHEN p.side = 'debit' THEN p.amount ELSE -p.amount END) ELSE 0 END) AS assets", model.LedgerAccountAsset).
-		ColumnExpr("SUM(CASE WHEN la.kind = ? THEN (CASE WHEN p.side = 'credit' THEN p.amount ELSE -p.amount END) ELSE 0 END) AS liabilities", model.LedgerAccountLiability).
+		// A co-owner's share of a joint account is their money in it, not a
+		// debt, so it is taken from the assets, which are then the person's
+		// part, and their deposits change neither figure.
+		ColumnExpr("SUM(CASE WHEN la.kind = ? OR la.counterparty_id IS NOT NULL THEN (CASE WHEN p.side = 'debit' THEN p.amount ELSE -p.amount END) ELSE 0 END) AS assets", model.LedgerAccountAsset).
+		ColumnExpr("SUM(CASE WHEN la.kind = ? AND la.counterparty_id IS NULL THEN (CASE WHEN p.side = 'credit' THEN p.amount ELSE -p.amount END) ELSE 0 END) AS liabilities", model.LedgerAccountLiability).
 		Where("je.status = ?", model.JournalEntryPosted).
 		Where("la.kind IN (?, ?)", model.LedgerAccountAsset, model.LedgerAccountLiability).
 		Apply(model.WhereNotBrokerageInvestments).

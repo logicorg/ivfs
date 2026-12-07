@@ -41,6 +41,11 @@ describe("netWorth", () => {
       want: [{ currencyCode: "EUR", held: "-15", owed: "0", net: "-15" }],
     },
     {
+      name: "a co-owner's share of a joint account taken from what is held, not owed",
+      balances: [balance("asset", "EUR", "1320"), { ...balance("liability", "EUR", "920"), coOwnerId: 4 }, balance("liability", "EUR", "45")],
+      want: [{ currencyCode: "EUR", held: "400", owed: "45", net: "355" }],
+    },
+    {
       name: "categories and equity left out",
       balances: [balance("expense", "EUR", "80"), balance("income", "EUR", "-90"), balance("equity", "EUR", "-1000")],
       want: [],

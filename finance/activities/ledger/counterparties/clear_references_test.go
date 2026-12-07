@@ -120,6 +120,38 @@ func (s *UnitTestSuite) Test_ClearCounterpartyReferences() {
 	}
 }
 
+// Test_ClearCounterpartyReferences_CoOwner checks that a co-owner of two
+// accounts is refused, naming both, and that their entries keep their name.
+func (s *UnitTestSuite) Test_ClearCounterpartyReferences_CoOwner() {
+	fixture := newFixture(s)
+	anna := &model.Counterparty{Name: "Anna"}
+	temporaltesting.Insert(s.T(), s.DB, anna)
+	institution := &model.Institution{Name: "Revolut", Kind: "bank"}
+	temporaltesting.Insert(s.T(), s.DB, institution)
+	household := &model.FinancialAccount{InstitutionID: institution.ID, Name: "Household"}
+	holidays := &model.FinancialAccount{InstitutionID: institution.ID, Name: "Holidays"}
+	temporaltesting.Insert(s.T(), s.DB, household)
+	temporaltesting.Insert(s.T(), s.DB, holidays)
+	temporaltesting.InsertCoOwners(s.T(), s.DB,
+		model.FinancialAccountCoOwner{FinancialAccountID: household.ID, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.5")},
+		model.FinancialAccountCoOwner{FinancialAccountID: holidays.ID, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.3")},
+	)
+	entry := fixture.post(anna.ID)
+
+	_, err := s.Env.ExecuteActivity(s.aa.ClearCounterpartyReferences, cpt.ClearCounterpartyReferencesInput{CounterpartyID: anna.ID})
+	require.ErrorContains(s.T(), err, `resource Counterparty conflict: it co-owns "Household", "Holidays", `+
+		`and a co-owner stays for the account's life: settle and delete the account first`)
+	var stored model.JournalEntry
+	temporaltesting.Retrieve(s.T(), s.DB, &stored, entry.ID)
+	require.Equal(s.T(), &anna.ID, stored.CounterpartyID, "a refused clear must leave the entries naming the co-owner")
+
+	fixture.deleteAll([]*model.JournalEntry{entry})
+	temporaltesting.Delete(s.T(), s.DB, (*model.FinancialAccount)(nil), household.ID)
+	temporaltesting.Delete(s.T(), s.DB, (*model.FinancialAccount)(nil), holidays.ID)
+	temporaltesting.Delete(s.T(), s.DB, (*model.Institution)(nil), institution.ID)
+	temporaltesting.Delete(s.T(), s.DB, (*model.Counterparty)(nil), anna.ID)
+}
+
 func (s *UnitTestSuite) Test_ClearCounterpartyReferences_InvalidInput() {
 	_, err := s.Env.ExecuteActivity(s.aa.ClearCounterpartyReferences, cpt.ClearCounterpartyReferencesInput{})
 	require.ErrorContains(s.T(), err, "validation error")

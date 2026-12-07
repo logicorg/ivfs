@@ -392,3 +392,181 @@ func (s *UnitTestSuite) Test_SetOpeningBalance_KeepsTags() {
 	require.Zero(s.T(), temporaltesting.CountWhere[model.JournalEntry](s.T(), s.DB, "id = ?", id))
 	require.Zero(s.T(), temporaltesting.CountWhere[model.JournalEntryTag](s.T(), s.DB, "journal_entry_id = ?", id))
 }
+
+// Test_SetOpeningBalance_Joint checks that a joint account's opening balance
+// books each co-owner's part on their share balance, rounded half-even with
+// the remainder left to the person, that a change splits it again, and that a
+// share balance's own opening balance is not split.
+func (s *UnitTestSuite) Test_SetOpeningBalance_Joint() {
+	euro := testhelpers.Euro()
+	temporaltesting.Insert(s.T(), s.DB, euro)
+
+	type coOwner struct {
+		name  string
+		share string
+	}
+	tests := map[string]struct {
+		coOwners []coOwner
+		// withoutShareBalance is a co-owner whose share balance is missing.
+		withoutShareBalance string
+		// renameTo is the first co-owner's name after their share balance is
+		// created, unchanged if empty.
+		renameTo string
+		balance  string
+		// before is an opening balance set first, none if empty.
+		before string
+		amount string
+		// want is each posting's amount by ledger account, debits positive;
+		// nil is no opening entry.
+		want      map[string]string
+		wantError string
+	}{
+		"cash, half of it Anna's": {
+			coOwners: []coOwner{{"Anna", "0.5"}},
+			balance:  "Cash", amount: "1000",
+			want: map[string]string{"Cash": "1000", "Share: Anna": "-500", "Opening balances": "-500"},
+		},
+		"a card's debt, owed partly by two co-owners": {
+			coOwners: []coOwner{{"Anna", "0.3"}, {"Ben", "0.2"}},
+			balance:  "Card balance", amount: "300",
+			want: map[string]string{"Card balance": "-300", "Share: Anna": "90", "Share: Ben": "60", "Opening balances": "150"},
+		},
+		"an overdraft": {
+			coOwners: []coOwner{{"Anna", "0.5"}},
+			balance:  "Cash", amount: "-100",
+			want: map[string]string{"Cash": "-100", "Share: Anna": "50", "Opening balances": "50"},
+		},
+		"a third, the remainder left to the person": {
+			coOwners: []coOwner{{"Anna", "0.333333333333333333"}},
+			balance:  "Cash", amount: "100",
+			want: map[string]string{"Cash": "100", "Share: Anna": "-33.33", "Opening balances": "-66.67"},
+		},
+		"a part that rounds to nothing": {
+			coOwners: []coOwner{{"Anna", "0.5"}},
+			balance:  "Cash", amount: "0.01",
+			want: map[string]string{"Cash": "0.01", "Opening balances": "-0.01"},
+		},
+		"parts that leave the person nothing": {
+			coOwners: []coOwner{{"Anna", "0.9"}},
+			balance:  "Cash", amount: "0.01",
+			want: map[string]string{"Cash": "0.01", "Share: Anna": "-0.01"},
+		},
+		"a change, split again": {
+			coOwners: []coOwner{{"Anna", "0.5"}},
+			balance:  "Cash", before: "1000", amount: "600",
+			want: map[string]string{"Cash": "600", "Share: Anna": "-300", "Opening balances": "-300"},
+		},
+		"a share balance, which is not split": {
+			coOwners: []coOwner{{"Anna", "0.5"}},
+			balance:  "Share: Anna", amount: "200",
+			want: map[string]string{"Share: Anna": "-200", "Opening balances": "200"},
+		},
+		"a co-owner renamed since their share balance was created": {
+			coOwners: []coOwner{{"Anna", "0.5"}}, renameTo: "Annie",
+			balance: "Cash", amount: "1000",
+			want: map[string]string{"Cash": "1000", "Share: Anna": "-500", "Opening balances": "-500"},
+		},
+		"three co-owners, whose rounded parts fit in the amount": {
+			coOwners: []coOwner{{"Anna", "0.33"}, {"Ben", "0.33"}, {"Cleo", "0.33"}},
+			balance:  "Cash", amount: "0.02",
+			want: map[string]string{"Cash": "0.02", "Share: Anna": "-0.01", "Share: Cleo": "-0.01"},
+		},
+		"clearing, with a co-owner missing a share balance": {
+			coOwners:            []coOwner{{"Anna", "0.5"}},
+			withoutShareBalance: "Anna",
+			balance:             "Cash", amount: "0",
+		},
+		"a co-owner without a share balance in the currency": {
+			coOwners:            []coOwner{{"Anna", "0.3"}, {"Ben", "0.2"}},
+			withoutShareBalance: "Ben",
+			balance:             "Cash", amount: "100",
+			wantError: `co-owner Ben has no share balance`,
+		},
+	}
+
+	for name, tc := range tests {
+		s.Run(name, func() {
+			t := s.T()
+			f := s.newOpeningFixture(t, euro.ID)
+			accounts := map[string]*model.LedgerAccount{"Cash": f.cash, "Card balance": f.card, "Opening balances": f.opening}
+			var counterparties []*model.Counterparty
+			for _, c := range tc.coOwners {
+				counterparty := &model.Counterparty{Name: c.name}
+				temporaltesting.Insert(t, s.DB, counterparty)
+				counterparties = append(counterparties, counterparty)
+				temporaltesting.InsertCoOwners(t, s.DB, model.FinancialAccountCoOwner{
+					FinancialAccountID: f.account.ID, CounterpartyID: counterparty.ID, Share: decimal.RequireFromString(c.share),
+				})
+				if c.name == tc.withoutShareBalance {
+					continue
+				}
+				share := &model.LedgerAccount{FinancialAccountID: &f.account.ID, CurrencyID: euro.ID, Name: "Share: " + c.name, Kind: model.LedgerAccountLiability, CounterpartyID: &counterparty.ID}
+				temporaltesting.Insert(t, s.DB, share)
+				f.extra = append(f.extra, share)
+				accounts[share.Name] = share
+			}
+			defer func() {
+				f.delete(s, t)
+				for _, counterparty := range counterparties {
+					temporaltesting.Delete(t, s.DB, (*model.Counterparty)(nil), counterparty.ID)
+				}
+			}()
+			if tc.renameTo != "" {
+				_, err := s.DB.NewUpdate().Model((*model.Counterparty)(nil)).Set("name = ?", tc.renameTo).Where("id = ?", counterparties[0].ID).Exec(t.Context())
+				require.NoError(t, err)
+			}
+			balance := accounts[tc.balance]
+			set := func(amount string) (*jt.SetOpeningBalanceResult, error) {
+				activityResult, err := s.Env.ExecuteActivity(s.ja.SetOpeningBalance, jt.SetOpeningBalanceInput{
+					LedgerAccountID: balance.ID, Amount: decimal.RequireFromString(amount), At: openingDay,
+				})
+				if err != nil {
+					return nil, err
+				}
+				var result jt.SetOpeningBalanceResult
+				require.NoError(t, activityResult.Get(&result))
+				return &result, nil
+			}
+			if tc.before != "" {
+				_, err := set(tc.before)
+				require.NoError(t, err)
+			}
+
+			// Twice, which must leave what once does.
+			var ids []int64
+			for range 2 {
+				result, err := set(tc.amount)
+				if tc.wantError != "" {
+					require.ErrorContains(t, err, tc.wantError)
+					require.Zero(t, temporaltesting.CountWhere[model.JournalEntry](t, s.DB, "idempotency_key = ?", jt.OpeningBalanceKey(balance.ID)))
+					return
+				}
+				require.NoError(t, err)
+				if tc.want == nil {
+					require.Nil(t, result.JournalEntryID)
+					require.Zero(t, temporaltesting.CountWhere[model.JournalEntry](t, s.DB, "idempotency_key = ?", jt.OpeningBalanceKey(balance.ID)))
+					continue
+				}
+				ids = append(ids, *result.JournalEntryID)
+			}
+			if tc.want == nil {
+				return
+			}
+			require.Equal(t, ids[0], ids[1])
+
+			names := make(map[int64]string, len(accounts))
+			for name, account := range accounts {
+				names[account.ID] = name
+			}
+			got := make(map[string]string)
+			for _, p := range s.storedEntry(ids[0]).Postings {
+				amount := p.Amount
+				if p.Side == model.PostingCredit {
+					amount = amount.Neg()
+				}
+				got[names[p.LedgerAccountID]] = amount.String()
+			}
+			require.Equal(t, tc.want, got)
+		})
+	}
+}

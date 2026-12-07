@@ -16,7 +16,8 @@ const deleteCounterpartyRounds = 2
 
 // DeleteCounterparty deletes a counterparty: the journal entries that name it
 // lose it, keeping their postings, and then it is deleted. The two steps share no transaction, so an entry recorded between
-// them makes the delete conflict, and the workflow runs both again. Deleting a
+// them makes the delete conflict, and the workflow runs both again. A co-owner
+// of an account is refused by the clear, before any entry loses it. Deleting a
 // counterparty that does not exist succeeds.
 func DeleteCounterparty(ctx workflow.Context, input cpt.DeleteCounterpartyInput) (*cpt.DeleteCounterpartyResult, error) {
 	if err := input.Validate(); err != nil {

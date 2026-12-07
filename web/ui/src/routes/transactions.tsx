@@ -253,9 +253,18 @@ function Entries({ search, onSelect }: { search: TransactionsSearch; onSelect: (
                 {[...new Set(item.postings.map(postingName))].join(", ")}
               </TableCell>
               <TableCell className="text-right tabular-nums">
-                {entryAmounts(item).map(({ currencyId, amount }) => {
+                {entryAmounts(item).map(({ currencyId, amount, yours }) => {
                   const currency = byID.get(currencyId)
-                  return <div key={currencyId}>{formatAmount(amount, currency?.code ?? "", currency?.precision)}</div>
+                  return (
+                    <div key={currencyId}>
+                      {formatAmount(amount, currency?.code ?? "", currency?.precision)}
+                      {yours !== undefined && (
+                        <div className="text-sm text-muted-foreground">
+                          yours {formatAmount(yours, currency?.code ?? "", currency?.precision)}
+                        </div>
+                      )}
+                    </div>
+                  )
                 })}
               </TableCell>
             </TableRow>

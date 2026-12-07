@@ -70,13 +70,29 @@ func (f *deleteFinancialAccountFixture) hold(t *testing.T, account *model.Financ
 	})
 }
 
-// rows counts the financial account and its ledger accounts.
+// coOwn makes account joint, with a co-owner named name who owns share of
+// it, and the co-owner's share balance.
+func (f *deleteFinancialAccountFixture) coOwn(t *testing.T, account *model.FinancialAccount, name, share string) {
+	counterparty := &model.Counterparty{Name: name}
+	temporaltesting.Insert(t, f.s.DB, counterparty)
+	temporaltesting.InsertCoOwners(t, f.s.DB, model.FinancialAccountCoOwner{
+		FinancialAccountID: account.ID, CounterpartyID: counterparty.ID, Share: decimal.RequireFromString(share),
+	})
+	temporaltesting.Insert(t, f.s.DB, &model.LedgerAccount{
+		Name: "Share: " + name, CurrencyID: f.currency.ID, Kind: model.LedgerAccountLiability,
+		FinancialAccountID: &account.ID, CounterpartyID: &counterparty.ID,
+	})
+}
+
+// rows counts the financial account, its ledger accounts, and its co-owners.
 func (f *deleteFinancialAccountFixture) rows(t *testing.T, id int64) int {
 	accounts, err := f.s.DB.NewSelect().Model((*model.FinancialAccount)(nil)).Where("fa.id = ?", id).Count(t.Context())
 	require.NoError(t, err)
 	ledgerAccounts, err := f.s.DB.NewSelect().Model((*model.LedgerAccount)(nil)).Where("la.financial_account_id = ?", id).Count(t.Context())
 	require.NoError(t, err)
-	return int(accounts + ledgerAccounts)
+	coOwners, err := f.s.DB.NewSelect().Model((*model.FinancialAccountCoOwner)(nil)).Where("fco.financial_account_id = ?", id).Count(t.Context())
+	require.NoError(t, err)
+	return int(accounts + ledgerAccounts + coOwners)
 }
 
 // rowsOutside counts the ledger accounts outside every financial account.
@@ -105,6 +121,25 @@ func (s *UnitTestSuite) TestDeleteFinancialAccount() {
 				f.ledgerAccount(t, "Several card", account)
 				return account.ID
 			},
+		},
+		"a joint account, with its co-owners and their share balances": {
+			account: func(t *testing.T) int64 {
+				account := f.financialAccount(t, "Revolut joint")
+				f.ledgerAccount(t, "Joint cash", account)
+				f.coOwn(t, account, "Anna", "0.3")
+				f.coOwn(t, account, "Ben", "0.3")
+				return account.ID
+			},
+		},
+		"a joint account with postings": {
+			account: func(t *testing.T) int64 {
+				account := f.financialAccount(t, "Revolut joint posted")
+				cash := f.ledgerAccount(t, "Joint posted cash", account)
+				f.coOwn(t, account, "Carla", "0.5")
+				f.post(t, cash)
+				return account.ID
+			},
+			errStr: "resource LedgerAccount conflict: still referenced by ledger.posting.ledger_account_id",
 		},
 		"an account that does not exist": {
 			account: func(*testing.T) int64 { return 999999 },

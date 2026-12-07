@@ -14,7 +14,8 @@ import (
 // Test_CategoryTotals checks that the postings to income and expense accounts
 // are totalled by category and currency, in the account's natural direction,
 // over the posted entries of a half-open period, and that those without a
-// category make a total of their own. The entries are seeded once and only
+// category make a total of their own, while a co-owner's categorized part on a
+// share balance is left out. The entries are seeded once and only
 // read by the cases, since a posted entry cannot be deleted.
 func (s *UnitTestSuite) Test_CategoryTotals() {
 	fixture := s.buildReportingFixture(s.T())
@@ -30,6 +31,12 @@ func (s *UnitTestSuite) Test_CategoryTotals() {
 	for _, account := range []*model.LedgerAccount{cash, dollarCash, income, expenses, dollarExpenses} {
 		temporaltesting.Insert(s.T(), s.DB, account)
 	}
+	anna := &model.Counterparty{Name: "Anna"}
+	temporaltesting.Insert(s.T(), s.DB, anna)
+	joint := fixture.BankFinancialAccount
+	temporaltesting.InsertCoOwners(s.T(), s.DB, model.FinancialAccountCoOwner{FinancialAccountID: joint.ID, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.4")})
+	share := &model.LedgerAccount{CurrencyID: euroID, FinancialAccountID: &joint.ID, CounterpartyID: &anna.ID, Name: "Share: Anna", Kind: model.LedgerAccountLiability}
+	temporaltesting.Insert(s.T(), s.DB, share)
 	// The categories are inserted in the order the totals list them.
 	salary := &model.Category{Name: "Salary", Kind: model.LedgerAccountIncome}
 	groceries := &model.Category{Name: "Groceries", Kind: model.LedgerAccountExpense}
@@ -62,6 +69,13 @@ func (s *UnitTestSuite) Test_CategoryTotals() {
 	post(january.AddDate(0, 0, 12), expenses, cash, nil, 15)
 	post(january.AddDate(0, 0, 20), dollarExpenses, dollarCash, travel, 300)
 	post(january.AddDate(0, 0, 21), dollarExpenses, dollarCash, groceries, 20)
+	// Groceries of 100 from a joint account, 40 of them Anna's: her share
+	// balance's posting carries the category too, and is not the person's.
+	temporaltesting.InsertPostedJournalEntry(s.T(), s.DB, &model.JournalEntry{OccurredAt: january.AddDate(0, 0, 25)},
+		model.Posting{LedgerAccountID: expenses.ID, CategoryID: &groceries.ID, Amount: decimal.NewFromInt(60), Side: model.PostingDebit},
+		model.Posting{LedgerAccountID: share.ID, CategoryID: &groceries.ID, Amount: decimal.NewFromInt(40), Side: model.PostingDebit},
+		model.Posting{LedgerAccountID: cash.ID, Amount: decimal.NewFromInt(100), Side: model.PostingCredit},
+	)
 	post(february, expenses, cash, groceries, 80)
 	post(february.AddDate(0, 0, 5), cash, expenses, groceries, 100)
 
@@ -82,7 +96,7 @@ func (s *UnitTestSuite) Test_CategoryTotals() {
 	}{
 		"a month, with its start included and drafts left out": {
 			from: january, to: february,
-			want: []total{{salary, false, 2000}, {groceries, false, 120}, {groceries, true, 20}, {travel, true, 300}, {nil, false, 15}},
+			want: []total{{salary, false, 2000}, {groceries, false, 180}, {groceries, true, 20}, {travel, true, 300}, {nil, false, 15}},
 		},
 		"a refund larger than the spending": {
 			from: february, to: march,
@@ -90,11 +104,11 @@ func (s *UnitTestSuite) Test_CategoryTotals() {
 		},
 		"several months": {
 			from: january, to: march,
-			want: []total{{salary, false, 2000}, {groceries, false, 100}, {groceries, true, 20}, {travel, true, 300}, {nil, false, 15}},
+			want: []total{{salary, false, 2000}, {groceries, false, 160}, {groceries, true, 20}, {travel, true, 300}, {nil, false, 15}},
 		},
 		"its end left out": {
 			from: january.AddDate(0, 0, 5), to: february,
-			want: []total{{groceries, false, 120}, {groceries, true, 20}, {travel, true, 300}, {nil, false, 15}},
+			want: []total{{groceries, false, 180}, {groceries, true, 20}, {travel, true, 300}, {nil, false, 15}},
 		},
 		"a period without entries": {
 			from: march, to: march.AddDate(0, 1, 0),

@@ -11,6 +11,7 @@ const account = (id: number, name: string): FinancialAccount => ({
   institutionName: "IBKR",
   closed: false,
   institutionClosed: false,
+  coOwners: [],
 })
 const accounts = [account(3, "Broker"), account(4, "Pension")]
 const assets: Asset[] = [

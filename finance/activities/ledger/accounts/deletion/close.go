@@ -24,7 +24,8 @@ import (
 // gone. It is idempotent: an account already closed keeps its ClosedAt.
 //
 // It refuses, with ErrResourceConflict, a shared or stray account that has
-// postings or movements.
+// postings or movements, and a co-owner's share balance, which goes only with
+// its joint account.
 func (a *Activities) CloseAccountForDeletion(ctx context.Context, target act.DeletionTarget) (*act.CloseAccountForDeletionResult, error) {
 	db, err := a.Pools.For(ctx)
 	if err != nil {
@@ -72,6 +73,9 @@ func closeLedgerAccountForDeletionTx(ctx context.Context, tx bun.Tx, id int64, n
 		if hasPostings {
 			return false, sharedLedgerAccountConflict(account.Name)
 		}
+	}
+	if account.CounterpartyID != nil {
+		return false, shareBalanceConflict(account.Name)
 	}
 
 	return false, closeOpenTx(ctx, tx, (*model.LedgerAccount)(nil), "la.id = ?", id, now)

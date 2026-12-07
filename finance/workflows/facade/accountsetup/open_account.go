@@ -2,6 +2,7 @@ package accountsetup
 
 import (
 	"fmt"
+	"slices"
 
 	ast "github.com/logicorg/ivfs/finance/common/types/accountsetuptypes"
 	act "github.com/logicorg/ivfs/finance/common/types/accounttypes"
@@ -20,6 +21,9 @@ import (
 // accounts of each currency and their opening balances. Opening an account
 // that exists adds the currencies it does not hold yet, and a repeated request
 // changes nothing.
+//
+// Co-owners make the account joint, which gives each of them a share balance
+// in every currency. An account that is already joint keeps its co-owners.
 //
 // A missing institution is created only when the request confirms it, or for
 // a cash account; otherwise the outcome is institution_not_found and nothing
@@ -65,6 +69,23 @@ func OpenAccount(ctx workflow.Context, input ast.OpenAccountInput) (*ast.OpenAcc
 		return nil, err
 	}
 
+	// The co-owners come before any balance, since an account with balances
+	// cannot become joint, and a joint one gives every currency share
+	// balances, including one added later.
+	var coOwners []model.FinancialAccountCoOwner
+	if len(input.CoOwners) > 0 {
+		coOwners, err = createCoOwners(ctx, account.id, input.CoOwners)
+	} else {
+		coOwners, err = listCoOwners(ctx, account.id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(coOwners) > 0 && !slices.Contains(ast.JointAccountTypes, input.Type) {
+		return nil, internalerrors.ErrInvalidParameter{Description: fmt.Sprintf(
+			"%s is a joint account, which cannot hold %s balances (only %q can)", account.name, input.Type, ast.JointAccountTypes)}
+	}
+
 	at := input.OpeningBalancesAt
 	if at.IsZero() {
 		at = workflow.Now(ctx)
@@ -76,8 +97,11 @@ func OpenAccount(ctx workflow.Context, input ast.OpenAccountInput) (*ast.OpenAcc
 		FinancialAccountID:   account.id,
 		FinancialAccountName: account.name,
 	}
+	for _, coOwner := range coOwners {
+		result.CoOwners = append(result.CoOwners, ast.CoOwner{Name: coOwner.Counterparty.Name, Share: coOwner.Share})
+	}
 	for i, currency := range currencies {
-		balances, err := openBalances(ctx, *account, currency, scaffold(input.Type), input.Currencies[i].OpeningBalance, at)
+		balances, err := openBalances(ctx, *account, currency, scaffold(input.Type), coOwners, input.Currencies[i].OpeningBalance, at)
 		if err != nil {
 			return nil, err
 		}

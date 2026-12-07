@@ -24,6 +24,10 @@ type Posting struct {
 	// uncategorized one.
 	CategoryID   *int64 `json:"categoryId,omitempty"`
 	CategoryName string `json:"categoryName,omitempty"`
+	// CoOwnerID tells a share balance of a joint account from the account's
+	// own balances, so the person's part of an entry can be told from the
+	// whole.
+	CoOwnerID *int64 `json:"coOwnerId,omitempty" doc:"the co-owner whose share balance the ledger account is; absent on every other ledger account"`
 }
 
 // EntryTag is a tag of a journal entry.
@@ -142,6 +146,7 @@ func newEntry(entry *model.JournalEntry) (Entry, error) {
 			LineNumber: posting.LineNumber, LedgerAccountID: posting.LedgerAccountID,
 			LedgerAccountName: posting.LedgerAccount.Name, Kind: string(posting.LedgerAccount.Kind),
 			CurrencyID: posting.LedgerAccount.CurrencyID, Amount: gateway.NewAmount(posting.Amount), Side: string(posting.Side),
+			CoOwnerID: posting.LedgerAccount.CounterpartyID,
 		}
 		if posting.CategoryID != nil {
 			if posting.Category == nil {

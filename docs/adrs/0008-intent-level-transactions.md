@@ -4,8 +4,9 @@
 - Date: 2026-10-03
 - Depends on: [ADR 0001](0001-double-entry-ledger.md), [ADR 0003](0003-categories-and-tags.md), [ADR 0006](0006-intent-level-account-setup.md), and [ADR 0007](0007-web-ui-and-http-gateway.md)
 - Amended by: [ADR 0019](0019-currency-neutral-categories.md) (a transaction names its
-  category by `categoryId`, with no currency check), and #86 (an expense or an
-  income names its counterparty)
+  category by `categoryId`, with no currency check), #86 (an expense or an
+  income names its counterparty), and [ADR 0024](0024-joint-accounts.md) (an
+  expense or an income on a joint account is split, or owned by one owner)
 
 ## Context
 

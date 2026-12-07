@@ -20,6 +20,32 @@
         ],
         "type": "object"
       },
+      "AccountCoOwner": {
+        "additionalProperties": false,
+        "properties": {
+          "counterpartyId": {
+            "description": "the co-owner's counterparty, which ownedByCoOwnerId names",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "share": {
+            "description": "the fraction of the account they own, such as 0.5",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "counterpartyId",
+          "name",
+          "share"
+        ],
+        "type": "object"
+      },
       "AccountDeletion": {
         "additionalProperties": false,
         "properties": {
@@ -89,6 +115,13 @@
           "accountName": {
             "description": "the account's name; the institution's name, or Wallet for cash, if omitted",
             "type": "string"
+          },
+          "coOwners": {
+            "description": "everyone besides the person who owns a share of a joint bank, card or cash account; fixed once the account is opened, so a later request for the same account keeps the first ones",
+            "items": {
+              "$ref": "#/components/schemas/CoOwner"
+            },
+            "type": "array"
           },
           "createInstitution": {
             "description": "create the institution if it does not exist, once the person has confirmed its name",
@@ -394,6 +427,10 @@
           "closed": {
             "type": "boolean"
           },
+          "coOwnerId": {
+            "description": "the co-owner whose share balance of a joint account this is; absent on every other balance",
+            "type": "integer"
+          },
           "currencyCode": {
             "type": "string"
           },
@@ -686,6 +723,29 @@
         },
         "required": [
           "totals"
+        ],
+        "type": "object"
+      },
+      "CoOwner": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "the co-owner's name, such as Anna; a counterparty of that name is created if none has it",
+            "minLength": 1,
+            "type": "string"
+          },
+          "share": {
+            "description": "the fraction of the account they own, such as 0.5: above 0, and below 1 with the others', which leaves the person the rest",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "share"
         ],
         "type": "object"
       },
@@ -1321,7 +1381,7 @@
             "type": "integer"
           },
           "categoryId": {
-            "description": "the expense category it is spent on; omitted when lines are given",
+            "description": "the expense category it is spent on; omitted when lines are given or a co-owner owns it",
             "minimum": 1,
             "type": "integer"
           },
@@ -1344,6 +1404,15 @@
             "description": "the instant the money was spent",
             "format": "date-time",
             "type": "string"
+          },
+          "ownedByCoOwnerId": {
+            "description": "paid from a joint account, the counterparty id of the co-owner whose expense it all is, such as their withdrawal; it is then no expense of the person's and names no category or lines",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ownedByMe": {
+            "description": "paid from a joint account, the expense is all the person's and not split between the owners",
+            "type": "boolean"
           },
           "tagIds": {
             "description": "the tags of the entry; a repeated id counts once",
@@ -1377,7 +1446,7 @@
             "type": "integer"
           },
           "categoryId": {
-            "description": "the expense category it is spent on; omitted when lines are given",
+            "description": "the expense category it is spent on; omitted when lines are given or a co-owner owns it",
             "minimum": 1,
             "type": "integer"
           },
@@ -1406,6 +1475,15 @@
             "format": "date-time",
             "type": "string"
           },
+          "ownedByCoOwnerId": {
+            "description": "paid from a joint account, the counterparty id of the co-owner whose expense it all is, such as their withdrawal; it is then no expense of the person's and names no category or lines",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ownedByMe": {
+            "description": "paid from a joint account, the expense is all the person's and not split between the owners",
+            "type": "boolean"
+          },
           "tagIds": {
             "description": "the tags of the entry; a repeated id counts once",
             "items": {
@@ -1427,6 +1505,13 @@
         "properties": {
           "closed": {
             "type": "boolean"
+          },
+          "coOwners": {
+            "description": "everyone besides the person who owns a share of the account, by name; empty when it is not joint",
+            "items": {
+              "$ref": "#/components/schemas/AccountCoOwner"
+            },
+            "type": "array"
           },
           "id": {
             "type": "integer"
@@ -1450,7 +1535,8 @@
           "institutionId",
           "institutionName",
           "institutionClosed",
-          "closed"
+          "closed",
+          "coOwners"
         ],
         "type": "object"
       },
@@ -1574,7 +1660,7 @@
             "type": "integer"
           },
           "categoryId": {
-            "description": "the income category it is earned on",
+            "description": "the income category it is earned on; omitted when a co-owner owns it",
             "minimum": 1,
             "type": "integer"
           },
@@ -1591,6 +1677,15 @@
             "format": "date-time",
             "type": "string"
           },
+          "ownedByCoOwnerId": {
+            "description": "into a joint account, the counterparty id of the co-owner whose money it all is, such as their deposit; it is then no income of the person's and names no category",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ownedByMe": {
+            "description": "into a joint account, the income is all the person's and not split between the owners",
+            "type": "boolean"
+          },
           "tagIds": {
             "description": "the tags of the entry; a repeated id counts once",
             "items": {
@@ -1601,7 +1696,6 @@
         },
         "required": [
           "balanceLedgerAccountId",
-          "categoryId",
           "amount",
           "occurredAt"
         ],
@@ -1624,7 +1718,7 @@
             "type": "integer"
           },
           "categoryId": {
-            "description": "the income category it is earned on",
+            "description": "the income category it is earned on; omitted when a co-owner owns it",
             "minimum": 1,
             "type": "integer"
           },
@@ -1646,6 +1740,15 @@
             "format": "date-time",
             "type": "string"
           },
+          "ownedByCoOwnerId": {
+            "description": "into a joint account, the counterparty id of the co-owner whose money it all is, such as their deposit; it is then no income of the person's and names no category",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ownedByMe": {
+            "description": "into a joint account, the income is all the person's and not split between the owners",
+            "type": "boolean"
+          },
           "tagIds": {
             "description": "the tags of the entry; a repeated id counts once",
             "items": {
@@ -1657,7 +1760,6 @@
         "required": [
           "idempotencyKey",
           "balanceLedgerAccountId",
-          "categoryId",
           "amount",
           "occurredAt"
         ],
@@ -2058,6 +2160,13 @@
       "OpenedAccount": {
         "additionalProperties": false,
         "properties": {
+          "coOwners": {
+            "description": "the account's co-owners, by name; the earlier ones when it already had some; none when it is not joint",
+            "items": {
+              "$ref": "#/components/schemas/CoOwner"
+            },
+            "type": "array"
+          },
           "financialAccountId": {
             "type": "integer"
           },
@@ -2170,6 +2279,10 @@
           },
           "categoryName": {
             "type": "string"
+          },
+          "coOwnerId": {
+            "description": "the co-owner whose share balance the ledger account is; absent on every other ledger account",
+            "type": "integer"
           },
           "currencyId": {
             "type": "integer"

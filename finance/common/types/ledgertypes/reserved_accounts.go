@@ -28,6 +28,11 @@ const (
 	IncomeAccountName   = "Income"
 )
 
+// ShareBalancePrefix starts the name of a co-owner's share balance, the
+// liability of a joint account holding what it owes them, which ends with
+// their counterparty's name: "Share: Anna".
+const ShareBalancePrefix = "Share: "
+
 // FXClearingAccountName is the name of the shared asset account, one per
 // currency and of no financial account, that a conversion balances through.
 const FXClearingAccountName = "FX clearing"

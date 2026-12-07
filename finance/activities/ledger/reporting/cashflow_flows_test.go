@@ -73,6 +73,13 @@ func (s *UnitTestSuite) Test_CashflowFlows() {
 	visa := account(euro, bank, "Visa card balance", model.LedgerAccountLiability)
 	principal := account(euro, bank, "Principal", model.LedgerAccountLiability)
 	dollarCard := account(dollar, bank, "Dollar card balance", model.LedgerAccountLiability)
+	anna := &model.Counterparty{Name: "Anna"}
+	temporaltesting.Insert(s.T(), s.DB, anna)
+	temporaltesting.InsertCoOwners(s.T(), s.DB, model.FinancialAccountCoOwner{
+		FinancialAccountID: *bank, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.5"),
+	})
+	annasShare := &model.LedgerAccount{CurrencyID: euro.ID, FinancialAccountID: bank, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CounterpartyID: &anna.ID}
+	temporaltesting.Insert(s.T(), s.DB, annasShare)
 
 	december := time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)
 	january := december.AddDate(0, 1, 0)
@@ -243,6 +250,15 @@ func (s *UnitTestSuite) Test_CashflowFlows() {
 		"moving a debt between lenders is neither": {
 			bookings: []booking{{at: january, legs: []leg{{amex, "2000"}, {visa, "-2000"}}}},
 			want:     map[string]flows{},
+		},
+		"a co-owner's share of a joint account is no debt, and a card beside it is": {
+			bookings: []booking{
+				{at: january, legs: []leg{{cash, "500"}, {annasShare, "-500"}}},
+				{at: january, legs: []leg{{annasShare, "80"}, {cash, "-80"}}},
+				{at: january, legs: []leg{{expenses, "50"}, {annasShare, "50"}, {cash, "-100"}}},
+				{at: january, legs: []leg{{expenses, "45"}, {amex, "-45"}}},
+			},
+			want: map[string]flows{"EUR": {borrowed: "45"}},
 		},
 		"a mortgage is borrowed and its instalments repay only the principal": {
 			bookings: []booking{

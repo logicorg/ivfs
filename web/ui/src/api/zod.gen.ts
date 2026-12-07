@@ -2,6 +2,12 @@
 
 import * as z from 'zod';
 
+export const zAccountCoOwner = z.object({
+    counterpartyId: z.int(),
+    name: z.string(),
+    share: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/)
+});
+
 export const zAccountName = z.object({
     name: z.string().min(1)
 });
@@ -140,6 +146,11 @@ export const zCategoryTotalList = z.object({
     totals: z.array(zCategoryTotal)
 });
 
+export const zCoOwner = z.object({
+    name: z.string().min(1),
+    share: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/)
+});
+
 export const zConversionRate = z.object({
     date: z.iso.date(),
     observedAt: z.iso.datetime(),
@@ -246,6 +257,7 @@ export const zErrorModel = z.object({
 
 export const zFinancialAccount = z.object({
     closed: z.boolean(),
+    coOwners: z.array(zAccountCoOwner),
     id: z.int(),
     institutionClosed: z.boolean(),
     institutionId: z.int(),
@@ -281,21 +293,25 @@ export const zHoldingList = z.object({
 export const zIncome = z.object({
     amount: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
     balanceLedgerAccountId: z.int().gte(1),
-    categoryId: z.int().gte(1),
+    categoryId: z.int().gte(1).optional(),
     counterparty: z.string().optional(),
     description: z.string().optional(),
     occurredAt: z.iso.datetime(),
+    ownedByCoOwnerId: z.int().gte(1).optional(),
+    ownedByMe: z.boolean().optional(),
     tagIds: z.array(z.int()).optional()
 });
 
 export const zIncomeForm = z.object({
     amount: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
     balanceLedgerAccountId: z.int().gte(1),
-    categoryId: z.int().gte(1),
+    categoryId: z.int().gte(1).optional(),
     counterparty: z.string().optional(),
     description: z.string().optional(),
     idempotencyKey: z.string().min(1),
     occurredAt: z.iso.datetime(),
+    ownedByCoOwnerId: z.int().gte(1).optional(),
+    ownedByMe: z.boolean().optional(),
     tagIds: z.array(z.int()).optional()
 });
 
@@ -411,6 +427,7 @@ export const zNewTag = z.object({
 });
 
 export const zOpenedAccount = z.object({
+    coOwners: z.array(zCoOwner).optional(),
     financialAccountId: z.int().optional(),
     financialAccountName: z.string().optional(),
     institutionId: z.int().optional(),
@@ -427,6 +444,7 @@ export const zOpeningBalance = z.object({
 export const zBalance = z.object({
     balance: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
     closed: z.boolean(),
+    coOwnerId: z.int().optional(),
     currencyCode: z.string(),
     currencyId: z.int(),
     kind: z.enum([
@@ -458,6 +476,7 @@ export const zOpeningCurrency = z.object({
 
 export const zAccountForm = z.object({
     accountName: z.string().optional(),
+    coOwners: z.array(zCoOwner).optional(),
     createInstitution: z.boolean().optional(),
     currencies: z.array(zOpeningCurrency).min(1),
     institutionName: z.string().optional(),
@@ -476,6 +495,7 @@ export const zPosting = z.object({
     amount: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
     categoryId: z.int().optional(),
     categoryName: z.string().optional(),
+    coOwnerId: z.int().optional(),
     currencyId: z.int(),
     kind: z.enum([
         'asset',
@@ -611,6 +631,8 @@ export const zExpense = z.object({
     description: z.string().optional(),
     lines: z.array(zSplitForm).optional(),
     occurredAt: z.iso.datetime(),
+    ownedByCoOwnerId: z.int().gte(1).optional(),
+    ownedByMe: z.boolean().optional(),
     tagIds: z.array(z.int()).optional()
 });
 
@@ -623,6 +645,8 @@ export const zExpenseForm = z.object({
     idempotencyKey: z.string().min(1),
     lines: z.array(zSplitForm).optional(),
     occurredAt: z.iso.datetime(),
+    ownedByCoOwnerId: z.int().gte(1).optional(),
+    ownedByMe: z.boolean().optional(),
     tagIds: z.array(z.int()).optional()
 });
 

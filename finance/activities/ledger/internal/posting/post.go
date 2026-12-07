@@ -78,13 +78,13 @@ func checkPostingsTx(ctx context.Context, tx bun.Tx, input jt.PostJournalEntryIn
 
 	// maps account with its currency
 	accountCurrencyMap := make(map[int64]*model.Currency, len(accounts))
-	accountKinds := make(map[int64]model.LedgerAccountKind, len(accounts))
+	accountsByID := make(map[int64]model.LedgerAccount, len(accounts))
 	for _, a := range accounts {
 		accountCurrencyMap[a.ID] = a.Currency
-		accountKinds[a.ID] = a.Kind
+		accountsByID[a.ID] = a
 	}
 
-	if err := checkCategoriesTx(ctx, tx, input, accountKinds); err != nil {
+	if err := checkCategoriesTx(ctx, tx, input, accountsByID); err != nil {
 		return err
 	}
 
@@ -118,13 +118,15 @@ func checkPostingsTx(ctx context.Context, tx bun.Tx, input jt.PostJournalEntryIn
 }
 
 // checkCategoriesTx checks the categories the postings carry: each exists, has
-// no children, and has the kind of its posting's account. The database checks
-// the kind too, but only at commit and without saying which posting is wrong.
+// no children, and has the kind of its posting's account, unless that is a
+// co-owner's share balance, whose part of a split line carries the line's
+// category. The database checks the kind too, but only at commit and without
+// saying which posting is wrong.
 //
 // A closed category is accepted. Closing one only stops the UI from offering
 // it: a category has no balance and stands for nothing that can cease to
 // exist, and an expense that arrives late still belongs where it belongs.
-func checkCategoriesTx(ctx context.Context, tx bun.Tx, input jt.PostJournalEntryInput, accountKinds map[int64]model.LedgerAccountKind) error {
+func checkCategoriesTx(ctx context.Context, tx bun.Tx, input jt.PostJournalEntryInput, accounts map[int64]model.LedgerAccount) error {
 	categoryIDs := input.CategoryIDs()
 	if len(categoryIDs) == 0 {
 		return nil
@@ -159,8 +161,9 @@ func checkCategoriesTx(ctx context.Context, tx bun.Tx, input jt.PostJournalEntry
 		if p.CategoryID == nil {
 			continue
 		}
-		if accountKind := accountKinds[p.LedgerAccountID]; categoryKinds[*p.CategoryID] != accountKind {
-			return internalerrors.ErrInvalidParameter{Description: fmt.Sprintf("category %d is of kind %s, and ledger account %d of kind %s", *p.CategoryID, categoryKinds[*p.CategoryID], p.LedgerAccountID, accountKind)}
+		account := accounts[p.LedgerAccountID]
+		if account.CounterpartyID == nil && categoryKinds[*p.CategoryID] != account.Kind {
+			return internalerrors.ErrInvalidParameter{Description: fmt.Sprintf("category %d is of kind %s, and ledger account %d of kind %s", *p.CategoryID, categoryKinds[*p.CategoryID], p.LedgerAccountID, account.Kind)}
 		}
 	}
 	return nil

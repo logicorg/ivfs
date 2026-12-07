@@ -7,12 +7,16 @@ import (
 
 	ast "github.com/logicorg/ivfs/finance/common/types/accountsetuptypes"
 	act "github.com/logicorg/ivfs/finance/common/types/accounttypes"
+	cot "github.com/logicorg/ivfs/finance/common/types/coownertypes"
+	cpt "github.com/logicorg/ivfs/finance/common/types/counterpartytypes"
 	ct "github.com/logicorg/ivfs/finance/common/types/currencytypes"
 	it "github.com/logicorg/ivfs/finance/common/types/institutiontypes"
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
 	currencieswf "github.com/logicorg/ivfs/finance/workflows/currencies"
 	institutionwf "github.com/logicorg/ivfs/finance/workflows/institution"
 	ledgeraccountswf "github.com/logicorg/ivfs/finance/workflows/ledger/accounts"
+	ledgercoownerswf "github.com/logicorg/ivfs/finance/workflows/ledger/coowners"
+	counterpartieswf "github.com/logicorg/ivfs/finance/workflows/ledger/counterparties"
 	journalwf "github.com/logicorg/ivfs/finance/workflows/ledger/journal"
 	internalerrors "github.com/logicorg/ivfs/internal/pkg/errors"
 	"github.com/logicorg/ivfs/pkg/model"
@@ -43,7 +47,38 @@ type openAccountCase struct {
 	ledgerAccounts []expectedLedgerAccount
 	// opening is the opening entry the workflow posts, if any.
 	opening *jt.SetOpeningBalanceInput
-	want    *ast.OpenAccountResult
+	// coOwners are the account's co-owners as stored, which CreateCoOwners
+	// returns when the input gives some and ListCoOwners otherwise.
+	coOwners []model.FinancialAccountCoOwner
+	want     *ast.OpenAccountResult
+}
+
+// counterparties are the counterparties CreateCounterparty finds or creates,
+// by name.
+var counterparties = map[string]*model.Counterparty{"Anna": {ID: 7, Name: "Anna"}, "Ben": {ID: 8, Name: "Ben"}}
+
+// coOwner is name owning share of financialAccount, as stored.
+func coOwner(financialAccount *model.FinancialAccount, name, share string) model.FinancialAccountCoOwner {
+	return model.FinancialAccountCoOwner{
+		FinancialAccountID: financialAccount.ID, CounterpartyID: counterparties[name].ID,
+		Share: decimal.RequireFromString(share), Counterparty: counterparties[name],
+	}
+}
+
+// coOwnersInput matches the CreateCoOwners input that makes financialAccount
+// joint with the co-owners given, shares compared by value.
+func coOwnersInput(financialAccountID int64, given []ast.CoOwner) any {
+	return mock.MatchedBy(func(got cot.CreateCoOwnersInput) bool {
+		if got.FinancialAccountID != financialAccountID || len(got.CoOwners) != len(given) {
+			return false
+		}
+		for i, coOwner := range given {
+			if got.CoOwners[i].CounterpartyID != counterparties[coOwner.Name].ID || !got.CoOwners[i].Share.Equal(coOwner.Share) {
+				return false
+			}
+		}
+		return true
+	})
 }
 
 type expectedLedgerAccount struct {
@@ -75,6 +110,18 @@ func (tc openAccountCase) mock(env *testsuite.TestWorkflowEnvironment) {
 	env.OnWorkflow(ledgeraccountswf.RetrieveFinancialAccount, mock.Anything, act.RetrieveFinancialAccountParams{ID: tc.account.ID}).
 		Return(&act.RetrieveFinancialAccountResult{FinancialAccount: tc.account}, nil)
 
+	if len(tc.input.CoOwners) > 0 {
+		for _, given := range tc.input.CoOwners {
+			env.OnWorkflow(counterpartieswf.CreateCounterparty, mock.Anything, cpt.CreateCounterpartyInput{Name: given.Name}).
+				Return(&cpt.CreateCounterpartyResult{CounterpartyID: counterparties[given.Name].ID}, nil)
+		}
+		env.OnWorkflow(ledgercoownerswf.CreateCoOwners, mock.Anything, coOwnersInput(tc.account.ID, tc.input.CoOwners)).
+			Return(&cot.CreateCoOwnersResult{CoOwners: tc.coOwners}, nil).Once()
+	} else {
+		env.OnWorkflow(ledgercoownerswf.ListCoOwners, mock.Anything, cot.ListCoOwnersParams{FinancialAccountID: tc.account.ID}).
+			Return(&cot.ListCoOwnersResult{CoOwners: tc.coOwners}, nil)
+	}
+
 	for _, expected := range tc.ledgerAccounts {
 		env.OnWorkflow(ledgeraccountswf.CreateLedgerAccount, mock.Anything, expected.input).
 			Return(&act.CreateLedgerAccountResult{LedgerAccountID: expected.account.ID}, nil)
@@ -95,6 +142,15 @@ func balance(id int64, financialAccount *model.FinancialAccount, currency *model
 		input:   act.CreateLedgerAccountInput{FinancialAccountID: ptr.Int64(financialAccount.ID), CurrencyID: currency.ID, Name: name, Kind: kind},
 		account: &model.LedgerAccount{ID: id, FinancialAccountID: ptr.Int64(financialAccount.ID), CurrencyID: currency.ID, Currency: currency, Name: name, Kind: kind},
 	}
+}
+
+// shareBalance is the share balance of the counterparty named, under
+// financialAccount.
+func shareBalance(id int64, financialAccount *model.FinancialAccount, currency *model.Currency, name string) expectedLedgerAccount {
+	expected := balance(id, financialAccount, currency, "Share: "+name, model.LedgerAccountLiability)
+	expected.input.CounterpartyID = ptr.Int64(counterparties[name].ID)
+	expected.account.CounterpartyID = ptr.Int64(counterparties[name].ID)
+	return expected
 }
 
 // shared are the shared accounts of currency, "Opening balances" with the id
@@ -172,7 +228,63 @@ func (s *WorkflowUnitTestSuite) TestOpenAccount() {
 		shared(200, euro),
 	)
 
+	joint := &model.FinancialAccount{ID: 16, InstitutionID: 2, Name: "Revolut Joint"}
+	jointLedger := concat([]expectedLedgerAccount{
+		balance(160, joint, euro, "Cash", model.LedgerAccountAsset),
+		shareBalance(161, joint, euro, "Anna"),
+		shareBalance(162, joint, euro, "Ben"),
+	}, shared(200, euro))
+	jointDollarLedger := concat([]expectedLedgerAccount{
+		balance(163, joint, dollar, "Cash", model.LedgerAccountAsset),
+		shareBalance(164, joint, dollar, "Anna"),
+	}, shared(210, dollar))
+	halfJointLedger := concat([]expectedLedgerAccount{
+		balance(160, joint, euro, "Cash", model.LedgerAccountAsset),
+		shareBalance(161, joint, euro, "Anna"),
+	}, shared(200, euro))
+
 	tests := map[string]openAccountCase{
+		"a joint bank account, whose co-owners get share balances": {
+			input: ast.OpenAccountInput{
+				Type: ast.AccountTypeBank, InstitutionName: "Revolut", AccountName: "Revolut Joint",
+				Currencies: []ast.CurrencyBalance{{Code: "EUR"}},
+				CoOwners:   []ast.CoOwner{{Name: "Ben", Share: decimal.RequireFromString("0.2")}, {Name: "Anna", Share: decimal.RequireFromString("0.3")}},
+			},
+			institution: revolut, existing: true, account: joint, ledgerAccounts: jointLedger,
+			coOwners: []model.FinancialAccountCoOwner{coOwner(joint, "Anna", "0.3"), coOwner(joint, "Ben", "0.2")},
+			want: &ast.OpenAccountResult{
+				Outcome: ast.OutcomeOpened, InstitutionID: 2, InstitutionName: "Revolut", FinancialAccountID: 16, FinancialAccountName: "Revolut Joint",
+				CoOwners: []ast.CoOwner{{Name: "Anna", Share: decimal.RequireFromString("0.3")}, {Name: "Ben", Share: decimal.RequireFromString("0.2")}},
+				Balances: ast.Balances{Balances: rows(revolut, joint, jointLedger)},
+			},
+		},
+		"a joint account opened again with another ratio, which keeps its own": {
+			input: ast.OpenAccountInput{
+				Type: ast.AccountTypeBank, InstitutionName: "Revolut", AccountName: "Revolut Joint",
+				Currencies: []ast.CurrencyBalance{{Code: "EUR"}},
+				CoOwners:   []ast.CoOwner{{Name: "Anna", Share: decimal.RequireFromString("0.4")}},
+			},
+			institution: revolut, existing: true, account: joint, ledgerAccounts: halfJointLedger,
+			coOwners: []model.FinancialAccountCoOwner{coOwner(joint, "Anna", "0.5")},
+			want: &ast.OpenAccountResult{
+				Outcome: ast.OutcomeOpened, InstitutionID: 2, InstitutionName: "Revolut", FinancialAccountID: 16, FinancialAccountName: "Revolut Joint",
+				CoOwners: []ast.CoOwner{{Name: "Anna", Share: decimal.RequireFromString("0.5")}},
+				Balances: ast.Balances{Balances: rows(revolut, joint, halfJointLedger)},
+			},
+		},
+		"a joint account given a new currency, in which its co-owners get share balances": {
+			input: ast.OpenAccountInput{
+				Type: ast.AccountTypeBank, InstitutionName: "Revolut", AccountName: "Revolut Joint",
+				Currencies: []ast.CurrencyBalance{{Code: "USD"}},
+			},
+			institution: revolut, existing: true, account: joint, ledgerAccounts: jointDollarLedger,
+			coOwners: []model.FinancialAccountCoOwner{coOwner(joint, "Anna", "0.5")},
+			want: &ast.OpenAccountResult{
+				Outcome: ast.OutcomeOpened, InstitutionID: 2, InstitutionName: "Revolut", FinancialAccountID: 16, FinancialAccountName: "Revolut Joint",
+				CoOwners: []ast.CoOwner{{Name: "Anna", Share: decimal.RequireFromString("0.5")}},
+				Balances: ast.Balances{Balances: rows(revolut, joint, jointDollarLedger)},
+			},
+		},
 		"a bank account at an existing institution, with an opening balance at the time of the request": {
 			input: ast.OpenAccountInput{
 				Type: ast.AccountTypeBank, InstitutionName: "Revolut", AccountName: "Revolut Personal",
@@ -292,6 +404,7 @@ func (s *WorkflowUnitTestSuite) TestOpenAccount_InstitutionNotFound() {
 func (s *WorkflowUnitTestSuite) TestOpenAccount_Errors() {
 	closedAt := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
 	revolut := &model.Institution{ID: 2, Name: "Revolut", Kind: "bank"}
+	joint := &model.FinancialAccount{ID: 16, InstitutionID: 2, Name: "Revolut Joint"}
 	input := ast.OpenAccountInput{Type: ast.AccountTypeBank, InstitutionName: "Revolut", Currencies: []ast.CurrencyBalance{{Code: "EUR"}, {Code: "XYZ"}}}
 
 	tests := map[string]struct {
@@ -344,6 +457,49 @@ func (s *WorkflowUnitTestSuite) TestOpenAccount_Errors() {
 					Return(&act.RetrieveFinancialAccountResult{FinancialAccount: &model.FinancialAccount{ID: 14, InstitutionID: 2, Name: "Revolut Old", ClosedAt: &closedAt}}, nil)
 			},
 			wantError: "resource FinancialAccount with ID: 14 is closed",
+		},
+		"co-owners of a brokerage": {
+			input: ast.OpenAccountInput{
+				Type: ast.AccountTypeBrokerage, InstitutionName: "IBKR", Currencies: []ast.CurrencyBalance{{Code: "EUR"}},
+				CoOwners: []ast.CoOwner{{Name: "Anna", Share: decimal.RequireFromString("0.5")}},
+			},
+			mock:      func(*testsuite.TestWorkflowEnvironment) {},
+			wantError: "a brokerage account cannot have co-owners",
+		},
+		"a joint account opened as a brokerage": {
+			input: ast.OpenAccountInput{Type: ast.AccountTypeBrokerage, InstitutionName: "Revolut", AccountName: "Revolut Joint", Currencies: []ast.CurrencyBalance{{Code: "EUR"}}},
+			mock: func(env *testsuite.TestWorkflowEnvironment) {
+				env.OnWorkflow(currencieswf.RetrieveCurrency, mock.Anything, mock.Anything).Return(euro, nil)
+				env.OnWorkflow(institutionwf.RetrieveInstitution, mock.Anything, mock.Anything).
+					Return(&it.RetrieveInstitutionResult{Institution: revolut}, nil)
+				env.OnWorkflow(ledgeraccountswf.CreateFinancialAccount, mock.Anything, mock.Anything).
+					Return(&act.CreateFinancialAccountResult{FinancialAccountID: 16}, nil)
+				env.OnWorkflow(ledgeraccountswf.RetrieveFinancialAccount, mock.Anything, mock.Anything).
+					Return(&act.RetrieveFinancialAccountResult{FinancialAccount: joint}, nil)
+				env.OnWorkflow(ledgercoownerswf.ListCoOwners, mock.Anything, mock.Anything).
+					Return(&cot.ListCoOwnersResult{CoOwners: []model.FinancialAccountCoOwner{coOwner(joint, "Anna", "0.5")}}, nil)
+			},
+			wantError: "Revolut Joint is a joint account, which cannot hold brokerage balances",
+		},
+		"an account with balances, which cannot become joint": {
+			input: ast.OpenAccountInput{
+				Type: ast.AccountTypeBank, InstitutionName: "Revolut", AccountName: "Revolut Joint", Currencies: []ast.CurrencyBalance{{Code: "EUR"}},
+				CoOwners: []ast.CoOwner{{Name: "Anna", Share: decimal.RequireFromString("0.5")}},
+			},
+			mock: func(env *testsuite.TestWorkflowEnvironment) {
+				env.OnWorkflow(currencieswf.RetrieveCurrency, mock.Anything, mock.Anything).Return(euro, nil)
+				env.OnWorkflow(institutionwf.RetrieveInstitution, mock.Anything, mock.Anything).
+					Return(&it.RetrieveInstitutionResult{Institution: revolut}, nil)
+				env.OnWorkflow(ledgeraccountswf.CreateFinancialAccount, mock.Anything, mock.Anything).
+					Return(&act.CreateFinancialAccountResult{FinancialAccountID: 16}, nil)
+				env.OnWorkflow(ledgeraccountswf.RetrieveFinancialAccount, mock.Anything, mock.Anything).
+					Return(&act.RetrieveFinancialAccountResult{FinancialAccount: joint}, nil)
+				env.OnWorkflow(counterpartieswf.CreateCounterparty, mock.Anything, mock.Anything).
+					Return(&cpt.CreateCounterpartyResult{CounterpartyID: 7}, nil)
+				env.OnWorkflow(ledgercoownerswf.CreateCoOwners, mock.Anything, mock.Anything).
+					Return(nil, internalerrors.ErrResourceConflict{ResourceType: "FinancialAccount", Reason: "account 16 already has balances and cannot become joint"})
+			},
+			wantError: "account 16 already has balances and cannot become joint",
 		},
 	}
 

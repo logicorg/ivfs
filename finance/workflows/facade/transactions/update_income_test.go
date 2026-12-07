@@ -34,8 +34,33 @@ func (s *WorkflowUnitTestSuite) TestUpdateIncome() {
 		// case without one clears it on an update.
 		counterparty *model.Counterparty
 		warnings     []lt.NegativeHolding
+		// ownedByMe makes the income all the person's.
+		ownedByMe bool
+		// coOwner is the counterparty id of the co-owner who owns the income, 0
+		// for none; the request then names no category.
+		coOwner int64
+		// postings are those the entry is replaced with, when not the balance's
+		// debit and the credit of "Income".
+		postings []jt.PostingInput
 	}{
 		{name: "a cashback onto the card, with a note and a tag", balance: cardBalance, description: "October salary", tags: []int64{5}},
+		{name: "into a joint account, now all the person's", balance: jointCash, ownedByMe: true},
+		{
+			name: "into a joint account, now Anna's", balance: jointCash, coOwner: 62,
+			postings: []jt.PostingInput{
+				{LedgerAccountID: jointCash.ID, Amount: decimal.RequireFromString("12.50"), Side: model.PostingDebit},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.RequireFromString("12.50"), Side: model.PostingCredit},
+			},
+		},
+		{
+			name: "into a joint account, split again", balance: jointCash,
+			postings: []jt.PostingInput{
+				{LedgerAccountID: jointCash.ID, Amount: decimal.RequireFromString("12.50"), Side: model.PostingDebit},
+				{LedgerAccountID: income.ID, Amount: decimal.RequireFromString("6.25"), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.RequireFromString("3.75"), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
+				{LedgerAccountID: shareBen.ID, Amount: decimal.RequireFromString("2.50"), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
+			},
+		},
 		{name: "a salary into cash, without a note", balance: cash},
 		{name: "an entry that was a trade", balance: cash, warnings: soldSince},
 		{name: "paid by an employer, set or changed", balance: cash, counterparty: employer},
@@ -55,6 +80,9 @@ func (s *WorkflowUnitTestSuite) TestUpdateIncome() {
 					{LedgerAccountID: income.ID, Amount: decimal.RequireFromString("12.50"), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
 				},
 			}
+			if tc.postings != nil {
+				want.Postings = tc.postings
+			}
 			if tc.description != "" {
 				want.Description = ptr.NewPtr(tc.description)
 			}
@@ -63,8 +91,13 @@ func (s *WorkflowUnitTestSuite) TestUpdateIncome() {
 			env.OnWorkflow(journalwf.ReplaceJournalEntry, mock.Anything, replacement(want)).
 				Return(&jt.ReplaceJournalEntryResult{JournalEntryID: 41, Warnings: tc.warnings}, nil).Once()
 
+			categoryID := salary.ID
+			if tc.coOwner != 0 {
+				categoryID = 0
+			}
 			env.ExecuteWorkflow(UpdateIncome, tt.UpdateIncomeInput{
-				JournalEntryID: 41, BalanceLedgerAccountID: tc.balance.ID, CategoryID: salary.ID,
+				JournalEntryID: 41, BalanceLedgerAccountID: tc.balance.ID, CategoryID: categoryID,
+				OwnedByMe: tc.ownedByMe, OwnedByCoOwnerID: tc.coOwner,
 				Amount: decimal.RequireFromString("12.50"), OccurredAt: occurredAt, Description: tc.description,
 				TagIDs: tc.tags, Counterparty: nameOf(tc.counterparty),
 			})
