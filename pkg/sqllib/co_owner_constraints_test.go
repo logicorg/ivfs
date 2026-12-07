@@ -7,6 +7,7 @@ import (
 
 	"github.com/logicorg/ivfs/internal/pkg/temporaltesting"
 	"github.com/logicorg/ivfs/pkg/model"
+	"github.com/logicorg/ivfs/pkg/sqllib"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
 	"github.com/uptrace/bun"
@@ -255,4 +256,20 @@ func (s *UnitTestSuite) Test_ShareBalances() {
 			require.Equal(s.T(), tt.wantShareBalances, s.CountWhere[model.LedgerAccount]("counterparty_id = ?", anna.ID))
 		})
 	}
+}
+
+// Test_ShareBalancesOnAnOlderDatabase checks that a database bootstrapped
+// before joint accounts, whose ledger accounts have no counterparty, gets the
+// column and the share balance rules on the next start.
+func (s *UnitTestSuite) Test_ShareBalancesOnAnOlderDatabase() {
+	ctx := s.T().Context()
+	_, err := s.DB.ExecContext(ctx, `ALTER TABLE ledger.ledger_account DROP COLUMN counterparty_id CASCADE`)
+	require.NoError(s.T(), err)
+
+	require.NoError(s.T(), sqllib.InitDatabase(ctx, s.DB))
+
+	var names []string
+	err = s.DB.NewRaw(`SELECT conname FROM pg_constraint WHERE conrelid = 'ledger.ledger_account'::regclass AND conname IN ('ledger_account_share_balance_check', 'ledger_account_co_owner_fkey') ORDER BY conname`).Scan(ctx, &names)
+	require.NoError(s.T(), err)
+	require.Equal(s.T(), []string{"ledger_account_co_owner_fkey", "ledger_account_share_balance_check"}, names)
 }

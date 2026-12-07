@@ -57,6 +57,14 @@ func ensureCoOwnerConstraints(ctx context.Context, db *bun.DB) error {
 		return fmt.Errorf("install co-owner immutability function: %w", err)
 	}
 
+	// The table is created only when missing, so a database bootstrapped
+	// before joint accounts gets the column here.
+	if _, err := db.ExecContext(ctx,
+		`ALTER TABLE ledger.ledger_account ADD COLUMN IF NOT EXISTS counterparty_id bigint`,
+	); err != nil {
+		return fmt.Errorf("add share balance co-owner column: %w", err)
+	}
+
 	// A share balance belongs to a co-owner of its own account, which the key
 	// on both columns checks; it is skipped for every other ledger account,
 	// whose counterparty is NULL. Each co-owner has one per currency, and only
