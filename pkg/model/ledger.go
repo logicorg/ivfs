@@ -332,11 +332,12 @@ func FindJournalEntryByIDQuery(db bun.IDB, id int64) *bun.SelectQuery {
 	return db.NewSelect().Model((*JournalEntry)(nil)).Where("je.id = ?", id)
 }
 
-func FindJournalEntryByIDWithRelationshipsQuery(db bun.IDB, id int64) *bun.SelectQuery {
-	return db.NewSelect().Model((*JournalEntry)(nil)).
+// FindJournalEntryByIDWithRelationshipsQuery selects the entry into entry with
+// its counterparty. It takes the destination because bun keeps relations on the
+// query's model: a later Model call would replace it and drop them silently.
+func FindJournalEntryByIDWithRelationshipsQuery(db bun.IDB, entry *JournalEntry, id int64) *bun.SelectQuery {
+	return db.NewSelect().Model(entry).
 		Relation("Counterparty").
-		Relation("Postings").Relation("Postings.LedgerAccount").
-		Relation("PositionMovements").
 		Where("je.id = ?", id)
 }
 

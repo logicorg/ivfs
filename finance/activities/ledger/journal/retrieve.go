@@ -21,7 +21,7 @@ func (a *Activities) RetrieveJournalEntry(ctx context.Context, params jt.Retriev
 	}
 
 	entry := &model.JournalEntry{}
-	if err := model.FindJournalEntryByIDWithRelationshipsQuery(db, params.ID).Model(entry).Scan(ctx); err != nil {
+	if err := model.FindJournalEntryByIDWithRelationshipsQuery(db, entry, params.ID).Scan(ctx); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, internalerrors.ErrNotFound{ResourceType: "JournalEntry", ID: params.ID}
 		}
