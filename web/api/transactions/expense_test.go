@@ -35,6 +35,10 @@ func TestRecordExpense(t *testing.T) {
 	withLines.CategoryID, withLines.Lines = 0, []tt.Split{
 		{CategoryID: 200, Amount: decimal.NewFromInt(10)}, {CategoryID: 201, Amount: decimal.RequireFromString("2.5")},
 	}
+	withdrawal := groceries
+	withdrawal.CategoryID, withdrawal.OwnedByCoOwnerID = 0, 63
+	mine := groceries
+	mine.OwnedByMe = true
 	record := func(params tt.RecordExpenseInput, err error) *apitest.WorkflowCall {
 		call := &apitest.WorkflowCall{Workflow: transactionswf.RecordExpense, Params: params, Err: err}
 		if err == nil {
@@ -47,6 +51,17 @@ func TestRecordExpense(t *testing.T) {
 		"record an expense": {
 			Method: http.MethodPost, Path: "/api/transactions/expenses", Body: form + `}`,
 			Call:       record(groceries, nil),
+			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":42}`,
+		},
+		"owned by a co-owner": {
+			Method: http.MethodPost, Path: "/api/transactions/expenses",
+			Body:       `{"idempotencyKey":"9c1e","balanceLedgerAccountId":100,"amount":"12.50","occurredAt":"2026-10-03T10:00:00Z","ownedByCoOwnerId":63}`,
+			Call:       record(withdrawal, nil),
+			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":42}`,
+		},
+		"owned by the person": {
+			Method: http.MethodPost, Path: "/api/transactions/expenses", Body: form + `,"ownedByMe":true}`,
+			Call:       record(mine, nil),
 			WantStatus: http.StatusOK, WantBody: `{"journalEntryId":42}`,
 		},
 		"with a note": {

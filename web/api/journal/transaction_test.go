@@ -27,6 +27,10 @@ func TestTransactionOf(t *testing.T) {
 	openingBalances := &model.LedgerAccount{ID: 400, Name: "Opening balances", Kind: model.LedgerAccountEquity, CurrencyID: 1}
 	clearing := &model.LedgerAccount{ID: 500, Name: "FX clearing", Kind: model.LedgerAccountAsset, CurrencyID: 1}
 	clearingUSD := &model.LedgerAccount{ID: 501, Name: "FX clearing", Kind: model.LedgerAccountAsset, CurrencyID: 2}
+	jointCash := &model.LedgerAccount{ID: 110, Name: "Cash", Kind: model.LedgerAccountAsset, CurrencyID: 1, FinancialAccountID: ptr.Int64(13)}
+	shareAnna := &model.LedgerAccount{ID: 111, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CurrencyID: 1, FinancialAccountID: ptr.Int64(13), CounterpartyID: ptr.Int64(62)}
+	shareBen := &model.LedgerAccount{ID: 112, Name: "Share: Ben", Kind: model.LedgerAccountLiability, CurrencyID: 1, FinancialAccountID: ptr.Int64(13), CounterpartyID: ptr.Int64(63)}
+	shareElsewhere := &model.LedgerAccount{ID: 113, Name: "Share: Carla", Kind: model.LedgerAccountLiability, CurrencyID: 1, FinancialAccountID: ptr.Int64(10), CounterpartyID: ptr.Int64(64)}
 
 	type line struct {
 		account  *model.LedgerAccount
@@ -43,12 +47,67 @@ func TestTransactionOf(t *testing.T) {
 	amount := func(value string) gateway.Amount { return gateway.NewAmount(decimal.RequireFromString(value)) }
 
 	tests := []struct {
-		name     string
-		draft    bool
-		fx       bool
+		name  string
+		draft bool
+		fx    bool
+		// joint makes the entry's sole balance one of a joint account.
+		joint    bool
 		postings []line
 		want     *EntryTransaction
 	}{
+		{
+			name:     "an expense shared on a joint account",
+			postings: []line{debit(expenses, "6.25", 20), debit(shareAnna, "3.75", 20), debit(shareBen, "2.50", 20), credit(jointCash, "12.50", 0)},
+			want:     &EntryTransaction{Expense: &transactions.Expense{BalanceLedgerAccountID: 110, CategoryID: 20, Amount: amount("12.50"), OccurredAt: day}},
+		},
+		{
+			name: "an expense shared in lines, the person's part of one rounded to zero",
+			postings: []line{
+				debit(expenses, "10", 20), debit(shareAnna, "5", 20), debit(shareAnna, "0.01", 21), credit(jointCash, "15.01", 0),
+			},
+			want: &EntryTransaction{Expense: &transactions.Expense{
+				BalanceLedgerAccountID: 110, Amount: amount("15.01"), OccurredAt: day,
+				Lines: []transactions.SplitForm{{CategoryID: 20, Amount: amount("15")}, {CategoryID: 21, Amount: amount("0.01")}},
+			}},
+		},
+		{
+			name:     "an income shared on a joint account",
+			postings: []line{debit(jointCash, "12.50", 0), credit(income, "6.25", 30), credit(shareAnna, "3.75", 30), credit(shareBen, "2.50", 30)},
+			want:     &EntryTransaction{Income: &transactions.Income{BalanceLedgerAccountID: 110, CategoryID: 30, Amount: amount("12.50"), OccurredAt: day}},
+		},
+		{
+			name: "an expense all the person's on a joint account", joint: true,
+			postings: []line{debit(expenses, "12.50", 20), credit(jointCash, "12.50", 0)},
+			want:     &EntryTransaction{Expense: &transactions.Expense{BalanceLedgerAccountID: 110, CategoryID: 20, Amount: amount("12.50"), OccurredAt: day, OwnedByMe: true}},
+		},
+		{
+			name: "an income all the person's on a joint account", joint: true,
+			postings: []line{debit(jointCash, "12.50", 0), credit(income, "12.50", 30)},
+			want:     &EntryTransaction{Income: &transactions.Income{BalanceLedgerAccountID: 110, CategoryID: 30, Amount: amount("12.50"), OccurredAt: day, OwnedByMe: true}},
+		},
+		{
+			name:     "a co-owner's withdrawal",
+			postings: []line{debit(shareBen, "80", 0), credit(jointCash, "80", 0)},
+			want:     &EntryTransaction{Expense: &transactions.Expense{BalanceLedgerAccountID: 110, OwnedByCoOwnerID: 63, Amount: amount("80"), OccurredAt: day}},
+		},
+		{
+			name:     "a co-owner's deposit",
+			postings: []line{debit(jointCash, "500", 0), credit(shareAnna, "500", 0)},
+			want:     &EntryTransaction{Income: &transactions.Income{BalanceLedgerAccountID: 110, OwnedByCoOwnerID: 62, Amount: amount("500"), OccurredAt: day}},
+		},
+		{
+			name:     "a gift paid from a share balance",
+			postings: []line{debit(expenses, "40", 25), credit(shareAnna, "40", 0)},
+			want:     &EntryTransaction{Expense: &transactions.Expense{BalanceLedgerAccountID: 111, CategoryID: 25, Amount: amount("40"), OccurredAt: day}},
+		},
+		{
+			name:     "money moved to a share balance of another account",
+			postings: []line{debit(shareElsewhere, "80", 0), credit(jointCash, "80", 0)},
+			want:     &EntryTransaction{Transfer: &transactions.Transfer{FromLedgerAccountID: 110, ToLedgerAccountID: 113, Amount: amount("80"), OccurredAt: day}},
+		},
+		{name: "a share part on the balance's side", postings: []line{debit(expenses, "15", 20), credit(shareAnna, "5", 20), credit(jointCash, "10", 0)}},
+		{name: "a share part of another account", postings: []line{debit(expenses, "6", 20), debit(shareElsewhere, "4", 20), credit(jointCash, "10", 0)}},
+		{name: "an income shared in two categories", postings: []line{debit(jointCash, "10", 0), credit(income, "5", 30), credit(shareAnna, "5", 31)}},
 		{
 			name:     "an expense",
 			postings: []line{debit(expenses, "12.50", 20), credit(cash, "12.50", 0)},
@@ -129,7 +188,7 @@ func TestTransactionOf(t *testing.T) {
 				entry.Postings = append(entry.Postings, posting)
 			}
 
-			require.Equal(t, tc.want, transactionOf(entry))
+			require.Equal(t, tc.want, transactionOf(entry, tc.joint))
 		})
 	}
 }
@@ -156,5 +215,5 @@ func TestTransactionOf_Details(t *testing.T) {
 	require.Equal(t, &EntryTransaction{Expense: &transactions.Expense{
 		BalanceLedgerAccountID: 100, CategoryID: 20, Amount: gateway.NewAmount(decimal.RequireFromString("12.50")),
 		OccurredAt: day, Description: "Esselunga", TagIDs: []int64{3, 5},
-	}}, transactionOf(entry))
+	}}, transactionOf(entry, false))
 }

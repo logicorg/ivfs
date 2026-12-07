@@ -281,21 +281,25 @@ export const zHoldingList = z.object({
 export const zIncome = z.object({
     amount: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
     balanceLedgerAccountId: z.int().gte(1),
-    categoryId: z.int().gte(1),
+    categoryId: z.int().gte(1).optional(),
     counterparty: z.string().optional(),
     description: z.string().optional(),
     occurredAt: z.iso.datetime(),
+    ownedByCoOwnerId: z.int().gte(1).optional(),
+    ownedByMe: z.boolean().optional(),
     tagIds: z.array(z.int()).optional()
 });
 
 export const zIncomeForm = z.object({
     amount: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
     balanceLedgerAccountId: z.int().gte(1),
-    categoryId: z.int().gte(1),
+    categoryId: z.int().gte(1).optional(),
     counterparty: z.string().optional(),
     description: z.string().optional(),
     idempotencyKey: z.string().min(1),
     occurredAt: z.iso.datetime(),
+    ownedByCoOwnerId: z.int().gte(1).optional(),
+    ownedByMe: z.boolean().optional(),
     tagIds: z.array(z.int()).optional()
 });
 
@@ -611,6 +615,8 @@ export const zExpense = z.object({
     description: z.string().optional(),
     lines: z.array(zSplitForm).optional(),
     occurredAt: z.iso.datetime(),
+    ownedByCoOwnerId: z.int().gte(1).optional(),
+    ownedByMe: z.boolean().optional(),
     tagIds: z.array(z.int()).optional()
 });
 
@@ -623,6 +629,8 @@ export const zExpenseForm = z.object({
     idempotencyKey: z.string().min(1),
     lines: z.array(zSplitForm).optional(),
     occurredAt: z.iso.datetime(),
+    ownedByCoOwnerId: z.int().gte(1).optional(),
+    ownedByMe: z.boolean().optional(),
     tagIds: z.array(z.int()).optional()
 });
 

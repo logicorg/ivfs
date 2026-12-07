@@ -30,25 +30,29 @@ func splits(forms []SplitForm) []tt.Split {
 // as an entry is corrected to.
 type Expense struct {
 	BalanceLedgerAccountID int64          `json:"balanceLedgerAccountId" minimum:"1" doc:"the balance the money leaves"`
-	CategoryID             int64          `json:"categoryId,omitempty" minimum:"1" required:"false" doc:"the expense category it is spent on; omitted when lines are given"`
+	CategoryID             int64          `json:"categoryId,omitempty" minimum:"1" required:"false" doc:"the expense category it is spent on; omitted when lines are given or a co-owner owns it"`
 	Amount                 gateway.Amount `json:"amount" doc:"the amount spent, greater than zero"`
 	OccurredAt             time.Time      `json:"occurredAt" doc:"the instant the money was spent"`
 	Description            string         `json:"description,omitempty" required:"false" doc:"a note on the entry"`
 	TagIDs                 []int64        `json:"tagIds,omitempty" required:"false" doc:"the tags of the entry; a repeated id counts once"`
 	Lines                  []SplitForm    `json:"lines,omitempty" required:"false" doc:"what a payment spent on several things went on, adding up to amount, in place of categoryId"`
 	Counterparty           string         `json:"counterparty,omitempty" required:"false" doc:"who was paid, such as the shop, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's"`
+	OwnedByMe              bool           `json:"ownedByMe,omitempty" required:"false" doc:"paid from a joint account, the expense is all the person's and not split between the owners"`
+	OwnedByCoOwnerID       int64          `json:"ownedByCoOwnerId,omitempty" minimum:"1" required:"false" doc:"paid from a joint account, the counterparty id of the co-owner whose expense it all is, such as their withdrawal; it is then no expense of the person's and names no category or lines"`
 }
 
 // Income is money earned on a category into a balance, as it is recorded or
 // as an entry is corrected to.
 type Income struct {
 	BalanceLedgerAccountID int64          `json:"balanceLedgerAccountId" minimum:"1" doc:"the balance the money reaches"`
-	CategoryID             int64          `json:"categoryId" minimum:"1" doc:"the income category it is earned on"`
+	CategoryID             int64          `json:"categoryId,omitempty" minimum:"1" required:"false" doc:"the income category it is earned on; omitted when a co-owner owns it"`
 	Amount                 gateway.Amount `json:"amount" doc:"the amount earned, greater than zero"`
 	OccurredAt             time.Time      `json:"occurredAt" doc:"the instant the money was earned"`
 	Description            string         `json:"description,omitempty" required:"false" doc:"a note on the entry"`
 	TagIDs                 []int64        `json:"tagIds,omitempty" required:"false" doc:"the tags of the entry; a repeated id counts once"`
 	Counterparty           string         `json:"counterparty,omitempty" required:"false" doc:"who paid, such as the employer, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's"`
+	OwnedByMe              bool           `json:"ownedByMe,omitempty" required:"false" doc:"into a joint account, the income is all the person's and not split between the owners"`
+	OwnedByCoOwnerID       int64          `json:"ownedByCoOwnerId,omitempty" minimum:"1" required:"false" doc:"into a joint account, the counterparty id of the co-owner whose money it all is, such as their deposit; it is then no income of the person's and names no category"`
 }
 
 // Transfer is money moved from one balance to another, such as a card paid

@@ -1321,7 +1321,7 @@
             "type": "integer"
           },
           "categoryId": {
-            "description": "the expense category it is spent on; omitted when lines are given",
+            "description": "the expense category it is spent on; omitted when lines are given or a co-owner owns it",
             "minimum": 1,
             "type": "integer"
           },
@@ -1344,6 +1344,15 @@
             "description": "the instant the money was spent",
             "format": "date-time",
             "type": "string"
+          },
+          "ownedByCoOwnerId": {
+            "description": "paid from a joint account, the counterparty id of the co-owner whose expense it all is, such as their withdrawal; it is then no expense of the person's and names no category or lines",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ownedByMe": {
+            "description": "paid from a joint account, the expense is all the person's and not split between the owners",
+            "type": "boolean"
           },
           "tagIds": {
             "description": "the tags of the entry; a repeated id counts once",
@@ -1377,7 +1386,7 @@
             "type": "integer"
           },
           "categoryId": {
-            "description": "the expense category it is spent on; omitted when lines are given",
+            "description": "the expense category it is spent on; omitted when lines are given or a co-owner owns it",
             "minimum": 1,
             "type": "integer"
           },
@@ -1405,6 +1414,15 @@
             "description": "the instant the money was spent",
             "format": "date-time",
             "type": "string"
+          },
+          "ownedByCoOwnerId": {
+            "description": "paid from a joint account, the counterparty id of the co-owner whose expense it all is, such as their withdrawal; it is then no expense of the person's and names no category or lines",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ownedByMe": {
+            "description": "paid from a joint account, the expense is all the person's and not split between the owners",
+            "type": "boolean"
           },
           "tagIds": {
             "description": "the tags of the entry; a repeated id counts once",
@@ -1574,7 +1592,7 @@
             "type": "integer"
           },
           "categoryId": {
-            "description": "the income category it is earned on",
+            "description": "the income category it is earned on; omitted when a co-owner owns it",
             "minimum": 1,
             "type": "integer"
           },
@@ -1591,6 +1609,15 @@
             "format": "date-time",
             "type": "string"
           },
+          "ownedByCoOwnerId": {
+            "description": "into a joint account, the counterparty id of the co-owner whose money it all is, such as their deposit; it is then no income of the person's and names no category",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ownedByMe": {
+            "description": "into a joint account, the income is all the person's and not split between the owners",
+            "type": "boolean"
+          },
           "tagIds": {
             "description": "the tags of the entry; a repeated id counts once",
             "items": {
@@ -1601,7 +1628,6 @@
         },
         "required": [
           "balanceLedgerAccountId",
-          "categoryId",
           "amount",
           "occurredAt"
         ],
@@ -1624,7 +1650,7 @@
             "type": "integer"
           },
           "categoryId": {
-            "description": "the income category it is earned on",
+            "description": "the income category it is earned on; omitted when a co-owner owns it",
             "minimum": 1,
             "type": "integer"
           },
@@ -1646,6 +1672,15 @@
             "format": "date-time",
             "type": "string"
           },
+          "ownedByCoOwnerId": {
+            "description": "into a joint account, the counterparty id of the co-owner whose money it all is, such as their deposit; it is then no income of the person's and names no category",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ownedByMe": {
+            "description": "into a joint account, the income is all the person's and not split between the owners",
+            "type": "boolean"
+          },
           "tagIds": {
             "description": "the tags of the entry; a repeated id counts once",
             "items": {
@@ -1657,7 +1692,6 @@
         "required": [
           "idempotencyKey",
           "balanceLedgerAccountId",
-          "categoryId",
           "amount",
           "occurredAt"
         ],

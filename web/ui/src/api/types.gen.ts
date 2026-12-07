@@ -529,7 +529,7 @@ export type Expense = {
      */
     balanceLedgerAccountId: number;
     /**
-     * the expense category it is spent on; omitted when lines are given
+     * the expense category it is spent on; omitted when lines are given or a co-owner owns it
      */
     categoryId?: number;
     /**
@@ -549,6 +549,14 @@ export type Expense = {
      */
     occurredAt: string;
     /**
+     * paid from a joint account, the counterparty id of the co-owner whose expense it all is, such as their withdrawal; it is then no expense of the person's and names no category or lines
+     */
+    ownedByCoOwnerId?: number;
+    /**
+     * paid from a joint account, the expense is all the person's and not split between the owners
+     */
+    ownedByMe?: boolean;
+    /**
      * the tags of the entry; a repeated id counts once
      */
     tagIds?: Array<number>;
@@ -564,7 +572,7 @@ export type ExpenseForm = {
      */
     balanceLedgerAccountId: number;
     /**
-     * the expense category it is spent on; omitted when lines are given
+     * the expense category it is spent on; omitted when lines are given or a co-owner owns it
      */
     categoryId?: number;
     /**
@@ -587,6 +595,14 @@ export type ExpenseForm = {
      * the instant the money was spent
      */
     occurredAt: string;
+    /**
+     * paid from a joint account, the counterparty id of the co-owner whose expense it all is, such as their withdrawal; it is then no expense of the person's and names no category or lines
+     */
+    ownedByCoOwnerId?: number;
+    /**
+     * paid from a joint account, the expense is all the person's and not split between the owners
+     */
+    ownedByMe?: boolean;
     /**
      * the tags of the entry; a repeated id counts once
      */
@@ -652,9 +668,9 @@ export type Income = {
      */
     balanceLedgerAccountId: number;
     /**
-     * the income category it is earned on
+     * the income category it is earned on; omitted when a co-owner owns it
      */
-    categoryId: number;
+    categoryId?: number;
     /**
      * who paid, such as the employer, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's
      */
@@ -667,6 +683,14 @@ export type Income = {
      * the instant the money was earned
      */
     occurredAt: string;
+    /**
+     * into a joint account, the counterparty id of the co-owner whose money it all is, such as their deposit; it is then no income of the person's and names no category
+     */
+    ownedByCoOwnerId?: number;
+    /**
+     * into a joint account, the income is all the person's and not split between the owners
+     */
+    ownedByMe?: boolean;
     /**
      * the tags of the entry; a repeated id counts once
      */
@@ -683,9 +707,9 @@ export type IncomeForm = {
      */
     balanceLedgerAccountId: number;
     /**
-     * the income category it is earned on
+     * the income category it is earned on; omitted when a co-owner owns it
      */
-    categoryId: number;
+    categoryId?: number;
     /**
      * who paid, such as the employer, by name, compared ignoring case and surrounding spaces and created when no counterparty has it; a correction without it clears the entry's
      */
@@ -702,6 +726,14 @@ export type IncomeForm = {
      * the instant the money was earned
      */
     occurredAt: string;
+    /**
+     * into a joint account, the counterparty id of the co-owner whose money it all is, such as their deposit; it is then no income of the person's and names no category
+     */
+    ownedByCoOwnerId?: number;
+    /**
+     * into a joint account, the income is all the person's and not split between the owners
+     */
+    ownedByMe?: boolean;
     /**
      * the tags of the entry; a repeated id counts once
      */
