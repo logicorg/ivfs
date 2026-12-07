@@ -84,7 +84,9 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome() {
 // TestRecordIncome_Joint checks that an income arriving in a joint account's
 // balance credits each co-owner's share balance with their part, rounded
 // half-even, and "Income" with the rest, and that one arriving in a share
-// balance is not split.
+// balance is not split. An income the person owns is not split either, and
+// one a co-owner owns, such as their deposit, goes whole onto their share
+// balance, with no category.
 func (s *WorkflowUnitTestSuite) TestRecordIncome_Joint() {
 	occurredAt := time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC)
 
@@ -92,8 +94,34 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome_Joint() {
 		name    string
 		balance *model.LedgerAccount
 		amount  string
+		// ownedByMe keeps the whole amount the person's.
+		ownedByMe bool
+		// coOwner is the counterparty id of the co-owner who owns the whole
+		// amount, which then names no category.
+		coOwner int64
 		want    []jt.PostingInput
 	}{
+		{
+			name: "a refund, all the person's", balance: jointCash, amount: "100", ownedByMe: true,
+			want: []jt.PostingInput{
+				{LedgerAccountID: jointCash.ID, Amount: decimal.NewFromInt(100), Side: model.PostingDebit},
+				{LedgerAccountID: income.ID, Amount: decimal.NewFromInt(100), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
+			},
+		},
+		{
+			name: "Anna's deposit", balance: jointCash, amount: "500", coOwner: 62,
+			want: []jt.PostingInput{
+				{LedgerAccountID: jointCash.ID, Amount: decimal.NewFromInt(500), Side: model.PostingDebit},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.NewFromInt(500), Side: model.PostingCredit},
+			},
+		},
+		{
+			name: "owned by the person, into an account that is not joint", balance: cash, amount: "100", ownedByMe: true,
+			want: []jt.PostingInput{
+				{LedgerAccountID: cash.ID, Amount: decimal.NewFromInt(100), Side: model.PostingDebit},
+				{LedgerAccountID: income.ID, Amount: decimal.NewFromInt(100), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
+			},
+		},
 		{
 			name: "a salary, shared", balance: jointCash, amount: "100",
 			want: []jt.PostingInput{
@@ -129,10 +157,15 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome_Joint() {
 			env.OnWorkflow(journalwf.PostJournalEntry, mock.Anything, entry(want)).
 				Return(&jt.PostJournalEntryResult{JournalEntryID: 43}, nil).Once()
 
-			env.ExecuteWorkflow(RecordIncome, tt.RecordIncomeInput{
+			input := tt.RecordIncomeInput{
 				IdempotencyKey: "77ab", BalanceLedgerAccountID: tc.balance.ID, CategoryID: salary.ID,
 				Amount: decimal.RequireFromString(tc.amount), OccurredAt: occurredAt,
-			})
+				OwnedByMe: tc.ownedByMe, OwnedByCoOwnerID: tc.coOwner,
+			}
+			if tc.coOwner != 0 {
+				input.CategoryID = 0
+			}
+			env.ExecuteWorkflow(RecordIncome, input)
 
 			require.NoError(s.T(), env.GetWorkflowError())
 			var got *tt.RecordResult
@@ -162,8 +195,13 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome_Errors() {
 		counterpartyErr string
 		// shareBalancesErr is what ListShareBalances fails with.
 		shareBalancesErr string
-		wantError        string
+		// coOwner is the counterparty id the request says owns the amount.
+		coOwner   int64
+		wantError string
 	}{
+		{name: "owned by someone who is not a co-owner", key: "77ab", balance: jointCash.ID, coOwner: 99, wantError: `counterparty 99 is not a co-owner of the account "Cash" belongs to`},
+		{name: "owned by a co-owner, into an account that is not joint", key: "77ab", balance: cash.ID, coOwner: 62, wantError: "counterparty 62 is not a co-owner"},
+		{name: "owned by a co-owner, into a shared account", key: "77ab", balance: expenses.ID, coOwner: 62, wantError: `"Expenses" is not a balance`},
 		{name: "an invalid request", balance: cash.ID, category: salary.ID, wantError: "validation error"},
 		{name: "a balance that is a shared account", key: "77ab", balance: expenses.ID, category: salary.ID, wantError: `invalid parameter: "Expenses" is not a balance`},
 		{name: "a balance of no financial account", key: "77ab", balance: fxClearing.ID, category: salary.ID, wantError: `invalid parameter: "FX clearing" is not a balance`},
@@ -208,7 +246,7 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome_Errors() {
 			env.ExecuteWorkflow(RecordIncome, tt.RecordIncomeInput{
 				IdempotencyKey: tc.key, BalanceLedgerAccountID: tc.balance, CategoryID: tc.category,
 				Amount: decimal.RequireFromString("2000.50"), OccurredAt: time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC),
-				Counterparty: shop.Name,
+				Counterparty: shop.Name, OwnedByCoOwnerID: tc.coOwner,
 			})
 
 			require.ErrorContains(s.T(), env.GetWorkflowError(), tc.wantError)

@@ -14,6 +14,8 @@ import (
 // ShareBalance is a co-owner's share balance in one currency, with the share
 // of the account they own.
 type ShareBalance struct {
+	// CounterpartyID is the co-owner.
+	CounterpartyID int64
 	// CoOwner is the co-owner's name, for errors.
 	CoOwner string
 	// LedgerAccountID is the share balance, zero when the co-owner has none in
@@ -35,6 +37,7 @@ type ShareBalance struct {
 // RequireAll.
 func ShareBalancesTx(ctx context.Context, db bun.IDB, balanceID int64) ([]ShareBalance, error) {
 	var rows []struct {
+		CounterpartyID        int64
 		Name                  string
 		LedgerAccountID       *int64
 		Share                 decimal.Decimal
@@ -46,7 +49,7 @@ func ShareBalancesTx(ctx context.Context, db bun.IDB, balanceID int64) ([]ShareB
 		Join("JOIN ledger.ledger_account AS b ON b.financial_account_id = fco.financial_account_id").
 		Join(`LEFT JOIN ledger.ledger_account AS s ON s.financial_account_id = b.financial_account_id
 			AND s.currency_id = b.currency_id AND s.counterparty_id = fco.counterparty_id`).
-		ColumnExpr("cp.name, s.id AS ledger_account_id, fco.share, b.counterparty_id AS balance_counterparty_id").
+		ColumnExpr("cp.id AS counterparty_id, cp.name, s.id AS ledger_account_id, fco.share, b.counterparty_id AS balance_counterparty_id").
 		Where("b.id = ?", balanceID).
 		OrderExpr("lower(cp.name), cp.id").
 		Scan(ctx, &rows)
@@ -59,7 +62,7 @@ func ShareBalancesTx(ctx context.Context, db bun.IDB, balanceID int64) ([]ShareB
 
 	shares := make([]ShareBalance, len(rows))
 	for i, row := range rows {
-		shares[i] = ShareBalance{CoOwner: row.Name, Share: row.Share}
+		shares[i] = ShareBalance{CounterpartyID: row.CounterpartyID, CoOwner: row.Name, Share: row.Share}
 		if row.LedgerAccountID != nil {
 			shares[i].LedgerAccountID = *row.LedgerAccountID
 		}

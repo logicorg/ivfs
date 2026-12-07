@@ -49,7 +49,7 @@ func (a *Activities) ListShareBalances(ctx context.Context, params cot.ListShare
 		return nil, err
 	}
 	for _, share := range shares {
-		result.ShareBalances = append(result.ShareBalances, cot.ShareBalance{LedgerAccountID: share.LedgerAccountID, Share: share.Share})
+		result.ShareBalances = append(result.ShareBalances, cot.ShareBalance{LedgerAccountID: share.LedgerAccountID, CounterpartyID: share.CounterpartyID, Share: share.Share})
 	}
 	return result, nil
 }

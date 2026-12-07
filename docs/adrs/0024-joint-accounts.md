@@ -60,7 +60,11 @@ opening balance is split by the ratio, like an income.
 ### Splitting
 
 `RecordExpense` and `RecordIncome` on a balance of a joint account take an
-optional `ownedBy`:
+optional `ownedBy`, written below as one value. The API takes it as two
+fields, `ownedByMe` and `ownedByCoOwnerId`, the co-owner's counterparty id,
+since a single one would be a string that a co-owner's name could collide
+with, or a value of two types. Setting both is refused, and so is a
+counterparty that is not a co-owner of the balance's account.
 
 | `ownedBy` | Postings, besides the balance |
 | --- | --- |

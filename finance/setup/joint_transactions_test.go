@@ -9,15 +9,16 @@ import (
 	"github.com/logicorg/ivfs/finance/workflows/facade/accountsetup"
 	"github.com/logicorg/ivfs/finance/workflows/facade/transactions"
 	"github.com/logicorg/ivfs/finance/workflows/ledger/categories"
+	"github.com/logicorg/ivfs/internal/pkg/temporaltesting"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/shopspring/decimal"
 )
 
-// Test_JointTransactions records an expense and an income on a joint account
+// Test_JointTransactions records expenses and incomes on a joint account
 // through the transactions facade, against the real workflows, activities,
-// and database. It checks what the mocked tests cannot: that the co-owners'
-// share balances are found and that the split entries are accepted by the
-// ledger.
+// and database, shared and owned by one of the owners. It checks what the
+// mocked tests cannot: that the co-owners' share balances are found and that
+// the entries are accepted by the ledger.
 func (s *UnitTestSuite) Test_JointTransactions() {
 	var opened ast.OpenAccountResult
 	s.runWorkflow(accountsetup.OpenAccount, ast.OpenAccountInput{
@@ -55,5 +56,26 @@ func (s *UnitTestSuite) Test_JointTransactions() {
 	}, nil)
 	s.requireBalance(balances["Cash"], 910)
 	s.requireBalance(balances["Share: Anna"], 273)
+	s.requireBalance(balances["Share: Ben"], 182)
+
+	// Anna puts in 500 of her own and takes 80 out for her shoes, and the
+	// person buys a book of their own for 10: none of it is split.
+
+	var shareAnna model.LedgerAccount
+	temporaltesting.Retrieve(s.T(), s.DB, &shareAnna, balances["Share: Anna"])
+	s.runWorkflow(transactions.RecordIncome, tt.RecordIncomeInput{
+		IdempotencyKey: "deposit", BalanceLedgerAccountID: balances["Cash"], OwnedByCoOwnerID: *shareAnna.CounterpartyID,
+		Amount: decimal.NewFromInt(500), OccurredAt: occurredAt,
+	}, nil)
+	s.runWorkflow(transactions.RecordExpense, tt.RecordExpenseInput{
+		IdempotencyKey: "shoes", BalanceLedgerAccountID: balances["Cash"], OwnedByCoOwnerID: *shareAnna.CounterpartyID,
+		Amount: decimal.NewFromInt(80), OccurredAt: occurredAt,
+	}, nil)
+	s.runWorkflow(transactions.RecordExpense, tt.RecordExpenseInput{
+		IdempotencyKey: "book", BalanceLedgerAccountID: balances["Cash"], CategoryID: groceries.CategoryID, OwnedByMe: true,
+		Amount: decimal.NewFromInt(10), OccurredAt: occurredAt,
+	}, nil)
+	s.requireBalance(balances["Cash"], 1320)
+	s.requireBalance(balances["Share: Anna"], 693)
 	s.requireBalance(balances["Share: Ben"], 182)
 }

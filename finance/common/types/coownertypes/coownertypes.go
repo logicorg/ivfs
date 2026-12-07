@@ -130,6 +130,8 @@ func (p *ListShareBalancesParams) Validate() error {
 type ShareBalance struct {
 	// LedgerAccountID is the share balance.
 	LedgerAccountID int64 `json:"ledgerAccountId"`
+	// CounterpartyID is the co-owner whose share balance it is.
+	CounterpartyID int64 `json:"counterpartyId"`
 	// Share is the fraction of the account the co-owner owns.
 	Share decimal.Decimal `json:"share"`
 }

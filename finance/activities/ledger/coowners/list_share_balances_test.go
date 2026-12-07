@@ -125,7 +125,9 @@ func (s *UnitTestSuite) Test_ListShareBalances() {
 			require.Equal(s.T(), tt.precision, result.Precision)
 			got := make([]share, len(result.ShareBalances))
 			for i, shareBalance := range result.ShareBalances {
-				got[i] = share{who: names[shareBalance.LedgerAccountID], ratio: shareBalance.Share.String()}
+				who := names[shareBalance.LedgerAccountID]
+				require.Equal(s.T(), counterparties[who], shareBalance.CounterpartyID, "the co-owner of %s's share balance", who)
+				got[i] = share{who: who, ratio: shareBalance.Share.String()}
 			}
 			require.Equal(s.T(), tt.want, got)
 		})

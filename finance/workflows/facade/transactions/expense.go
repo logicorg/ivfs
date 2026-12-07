@@ -12,11 +12,14 @@ import (
 // lines instead of a category, and "Expenses" is debited once per line, in the
 // one entry. Paid from a joint account, each line is split by the account's
 // ratio: every co-owner's share balance is debited their part, and "Expenses"
-// the person's. Paying by card credits a liability, so the amount owed grows.
-// A named counterparty is retrieved, or created, and set on the entry. It
-// fails with ErrInvalidParameter, writing nothing, when the balance is not a
-// balance or the category is not an expense one. A repeated idempotency key
-// returns the entry first posted with it, counterparty included.
+// the person's, unless the person owns all of it. One a co-owner owns, such as
+// their withdrawal, debits their share balance with all of it instead, and is
+// no expense of the person's. Paying by card credits a liability, so the
+// amount owed grows. A named counterparty is retrieved, or created, and set on
+// the entry. It fails with ErrInvalidParameter, writing nothing, when the
+// balance is not a balance, the category is not an expense one, or the owner
+// is not a co-owner of the account. A repeated idempotency key returns the
+// entry first posted with it, counterparty included.
 func RecordExpense(ctx workflow.Context, input tt.RecordExpenseInput) (*tt.RecordResult, error) {
 	if err := input.Validate(); err != nil {
 		return nil, err
@@ -34,30 +37,20 @@ func RecordExpense(ctx workflow.Context, input tt.RecordExpenseInput) (*tt.Recor
 // updating an entry to it. With lines, the first is the movement's own debit
 // and the others its splits.
 func expenseMovement(ctx workflow.Context, input tt.RecordExpenseInput) (movement, error) {
-	categoryID, others := input.CategoryID, input.Lines
-	if len(input.Lines) > 0 {
-		categoryID, others = input.Lines[0].CategoryID, input.Lines[1:]
-	}
-	balance, expenses, err := categorized(ctx, input.BalanceLedgerAccountID, categoryID, model.LedgerAccountExpense)
-	if err != nil {
-		return movement{}, err
-	}
-	splits, err := expenseSplits(ctx, others, balance.CurrencyID)
-	if err != nil {
-		return movement{}, err
-	}
-	m, err := splitByOwners(ctx, movement{
+	m := movement{
 		kind:           "expense",
 		idempotencyKey: input.IdempotencyKey,
-		from:           balance.ID,
-		to:             expenses,
-		toCategory:     categoryID,
-		splits:         splits,
 		amount:         input.Amount,
 		occurredAt:     input.OccurredAt,
 		description:    input.Description,
 		tagIDs:         input.TagIDs,
-	}, balance.ID, model.PostingDebit)
+	}
+	var err error
+	if input.OwnedByCoOwnerID != 0 {
+		m, err = ownedByCoOwner(ctx, m, input.BalanceLedgerAccountID, input.OwnedByCoOwnerID, model.PostingDebit)
+	} else {
+		m, err = categorizedExpense(ctx, m, input)
+	}
 	if err != nil {
 		return movement{}, err
 	}
@@ -66,4 +59,27 @@ func expenseMovement(ctx workflow.Context, input tt.RecordExpenseInput) (movemen
 		return movement{}, err
 	}
 	return m, nil
+}
+
+// categorizedExpense books m from the balance to "Expenses", with the category
+// or the lines, split between a joint account's owners unless the person owns
+// all of it.
+func categorizedExpense(ctx workflow.Context, m movement, input tt.RecordExpenseInput) (movement, error) {
+	categoryID, others := input.CategoryID, input.Lines
+	if len(input.Lines) > 0 {
+		categoryID, others = input.Lines[0].CategoryID, input.Lines[1:]
+	}
+	balance, expenses, err := categorized(ctx, input.BalanceLedgerAccountID, categoryID, model.LedgerAccountExpense)
+	if err != nil {
+		return movement{}, err
+	}
+	m.splits, err = expenseSplits(ctx, others, balance.CurrencyID)
+	if err != nil {
+		return movement{}, err
+	}
+	m.from, m.to, m.toCategory = balance.ID, expenses, categoryID
+	if input.OwnedByMe {
+		return m, nil
+	}
+	return splitByOwners(ctx, m, balance.ID, model.PostingDebit)
 }

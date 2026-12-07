@@ -6,6 +6,7 @@ import (
 
 	cot "github.com/logicorg/ivfs/finance/common/types/coownertypes"
 	coownerswf "github.com/logicorg/ivfs/finance/workflows/ledger/coowners"
+	internalerrors "github.com/logicorg/ivfs/internal/pkg/errors"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/shopspring/decimal"
 	"go.temporal.io/sdk/workflow"
@@ -30,10 +31,9 @@ import (
 // The co-owners and the currency's precision never change, so reading them
 // before posting cannot split by a stale ratio.
 func splitByOwners(ctx workflow.Context, m movement, balanceID int64, side model.PostingSide) (movement, error) {
-	var listed cot.ListShareBalancesResult
-	err := workflow.ExecuteChildWorkflow(ctx, coownerswf.ListShareBalances, cot.ListShareBalancesParams{BalanceLedgerAccountID: balanceID}).Get(ctx, &listed)
+	listed, err := shareBalancesOf(ctx, balanceID)
 	if err != nil {
-		return movement{}, fmt.Errorf("share balances of ledger account %d: %w", balanceID, err)
+		return movement{}, err
 	}
 	if len(listed.ShareBalances) == 0 {
 		return m, nil
@@ -93,4 +93,48 @@ func splitByOwners(ctx workflow.Context, m movement, balanceID int64, side model
 	splits = append(splits, others...)
 	m.splits = splits
 	return m, nil
+}
+
+// ownedByCoOwner books the whole movement between the balance and the share
+// balance of the co-owner who owns it, with no category: their deposit or
+// their withdrawal is not the person's income or expense. side is where the
+// share balance goes, debit for an expense and credit for an income. It fails
+// with ErrInvalidParameter when the balance is not a balance, or the
+// counterparty is not a co-owner of its account, which a share balance has
+// none of.
+func ownedByCoOwner(ctx workflow.Context, m movement, balanceID, coOwnerID int64, side model.PostingSide) (movement, error) {
+	accounts, err := retrieveLedgerAccounts(ctx, balanceID)
+	if err != nil {
+		return movement{}, err
+	}
+	if err := checkBalance(accounts[0]); err != nil {
+		return movement{}, err
+	}
+	listed, err := shareBalancesOf(ctx, balanceID)
+	if err != nil {
+		return movement{}, err
+	}
+	i := slices.IndexFunc(listed.ShareBalances, func(shareBalance cot.ShareBalance) bool { return shareBalance.CounterpartyID == coOwnerID })
+	if i < 0 {
+		return movement{}, internalerrors.ErrInvalidParameter{
+			Description: fmt.Sprintf("counterparty %d is not a co-owner of the account %q belongs to", coOwnerID, accounts[0].Name),
+		}
+	}
+
+	m.from, m.to = balanceID, listed.ShareBalances[i].LedgerAccountID
+	if side == model.PostingCredit {
+		m.from, m.to = m.to, m.from
+	}
+	return m, nil
+}
+
+// shareBalancesOf lists the share balances an amount on the balance is split
+// onto, none when its account is not joint.
+func shareBalancesOf(ctx workflow.Context, balanceID int64) (cot.ListShareBalancesResult, error) {
+	var listed cot.ListShareBalancesResult
+	err := workflow.ExecuteChildWorkflow(ctx, coownerswf.ListShareBalances, cot.ListShareBalancesParams{BalanceLedgerAccountID: balanceID}).Get(ctx, &listed)
+	if err != nil {
+		return cot.ListShareBalancesResult{}, fmt.Errorf("share balances of ledger account %d: %w", balanceID, err)
+	}
+	return listed, nil
 }

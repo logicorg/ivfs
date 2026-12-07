@@ -142,7 +142,9 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense_Lines() {
 // balance debits each co-owner's share balance with their part, rounded
 // half-even, and "Expenses" with the rest, splitting each line on its own and
 // putting its category on every part, and that one paid from a share balance
-// is not split.
+// is not split. An expense the person owns is not split either, and one a
+// co-owner owns, such as their withdrawal, goes whole onto their share
+// balance, with no category.
 func (s *WorkflowUnitTestSuite) TestRecordExpense_Joint() {
 	occurredAt := time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC)
 
@@ -152,8 +154,27 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense_Joint() {
 		amount   string
 		category *model.Category
 		lines    []tt.Split
-		want     []jt.PostingInput
+		// ownedByMe keeps the whole amount the person's.
+		ownedByMe bool
+		// coOwner is the counterparty id of the co-owner who owns the whole
+		// amount.
+		coOwner int64
+		want    []jt.PostingInput
 	}{
+		{
+			name: "groceries, all the person's", balance: jointCash, amount: "100", category: groceries, ownedByMe: true,
+			want: []jt.PostingInput{
+				{LedgerAccountID: expenses.ID, Amount: decimal.NewFromInt(100), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: jointCash.ID, Amount: decimal.NewFromInt(100), Side: model.PostingCredit},
+			},
+		},
+		{
+			name: "Ben's shoes", balance: jointCash, amount: "80", coOwner: 63,
+			want: []jt.PostingInput{
+				{LedgerAccountID: shareBen.ID, Amount: decimal.NewFromInt(80), Side: model.PostingDebit},
+				{LedgerAccountID: jointCash.ID, Amount: decimal.NewFromInt(80), Side: model.PostingCredit},
+			},
+		},
 		{
 			name: "groceries, shared", balance: jointCash, amount: "100", category: groceries,
 			want: []jt.PostingInput{
@@ -241,6 +262,7 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense_Joint() {
 			input := tt.RecordExpenseInput{
 				IdempotencyKey: "3f2a", BalanceLedgerAccountID: tc.balance.ID,
 				Amount: decimal.RequireFromString(tc.amount), OccurredAt: occurredAt, Lines: tc.lines,
+				OwnedByMe: tc.ownedByMe, OwnedByCoOwnerID: tc.coOwner,
 			}
 			if tc.category != nil {
 				input.CategoryID = tc.category.ID
@@ -276,8 +298,12 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense_Errors() {
 		counterpartyErr string
 		// shareBalancesErr is what ListShareBalances fails with.
 		shareBalancesErr string
-		wantError        string
+		// coOwner is the counterparty id the request says owns the amount.
+		coOwner   int64
+		wantError string
 	}{
+		{name: "owned by someone who is not a co-owner", key: "3f2a", balance: jointCash.ID, coOwner: 99, wantError: `counterparty 99 is not a co-owner of the account "Cash" belongs to`},
+		{name: "owned by a co-owner, paid from a share balance", key: "3f2a", balance: shareAnna.ID, coOwner: 62, wantError: "counterparty 62 is not a co-owner"},
 		{name: "an invalid request", balance: cash.ID, category: groceries.ID, wantError: "validation error"},
 		{name: "a balance that is a shared account", key: "3f2a", balance: income.ID, category: groceries.ID, wantError: `invalid parameter: "Income" is not a balance`},
 		{name: "a balance of no financial account", key: "3f2a", balance: fxClearing.ID, category: groceries.ID, wantError: `invalid parameter: "FX clearing" is not a balance`},
@@ -333,7 +359,7 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense_Errors() {
 				IdempotencyKey: tc.key, BalanceLedgerAccountID: tc.balance, CategoryID: tc.category,
 				Amount: decimal.RequireFromString("12.50"), OccurredAt: time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC),
 				Lines:        tc.lines,
-				Counterparty: shop.Name,
+				Counterparty: shop.Name, OwnedByCoOwnerID: tc.coOwner,
 			})
 
 			require.ErrorContains(s.T(), env.GetWorkflowError(), tc.wantError)

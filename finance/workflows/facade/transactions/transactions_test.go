@@ -84,8 +84,8 @@ func mockLedgerAccounts(env *testsuite.TestWorkflowEnvironment) {
 		listed := &cot.ListShareBalancesResult{ShareBalances: []cot.ShareBalance{}, Precision: 2}
 		if balance == jointCash {
 			listed.ShareBalances = []cot.ShareBalance{
-				{LedgerAccountID: shareAnna.ID, Share: decimal.RequireFromString("0.3")},
-				{LedgerAccountID: shareBen.ID, Share: decimal.RequireFromString("0.2")},
+				{LedgerAccountID: shareAnna.ID, CounterpartyID: *shareAnna.CounterpartyID, Share: decimal.RequireFromString("0.3")},
+				{LedgerAccountID: shareBen.ID, CounterpartyID: *shareBen.CounterpartyID, Share: decimal.RequireFromString("0.2")},
 			}
 		}
 		env.OnWorkflow(coownerswf.ListShareBalances, mock.Anything, cot.ListShareBalancesParams{BalanceLedgerAccountID: balance.ID}).
