@@ -20,6 +20,32 @@
         ],
         "type": "object"
       },
+      "AccountCoOwner": {
+        "additionalProperties": false,
+        "properties": {
+          "counterpartyId": {
+            "description": "the co-owner's counterparty, which ownedByCoOwnerId names",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "share": {
+            "description": "the fraction of the account they own, such as 0.5",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "counterpartyId",
+          "name",
+          "share"
+        ],
+        "type": "object"
+      },
       "AccountDeletion": {
         "additionalProperties": false,
         "properties": {
@@ -89,6 +115,13 @@
           "accountName": {
             "description": "the account's name; the institution's name, or Wallet for cash, if omitted",
             "type": "string"
+          },
+          "coOwners": {
+            "description": "everyone besides the person who owns a share of a joint bank, card or cash account; fixed once the account is opened, so a later request for the same account keeps the first ones",
+            "items": {
+              "$ref": "#/components/schemas/CoOwner"
+            },
+            "type": "array"
           },
           "createInstitution": {
             "description": "create the institution if it does not exist, once the person has confirmed its name",
@@ -686,6 +719,29 @@
         },
         "required": [
           "totals"
+        ],
+        "type": "object"
+      },
+      "CoOwner": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "the co-owner's name, such as Anna; a counterparty of that name is created if none has it",
+            "minLength": 1,
+            "type": "string"
+          },
+          "share": {
+            "description": "the fraction of the account they own, such as 0.5: above 0, and below 1 with the others', which leaves the person the rest",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "share"
         ],
         "type": "object"
       },
@@ -1446,6 +1502,13 @@
           "closed": {
             "type": "boolean"
           },
+          "coOwners": {
+            "description": "everyone besides the person who owns a share of the account, by name; empty when it is not joint",
+            "items": {
+              "$ref": "#/components/schemas/AccountCoOwner"
+            },
+            "type": "array"
+          },
           "id": {
             "type": "integer"
           },
@@ -1468,7 +1531,8 @@
           "institutionId",
           "institutionName",
           "institutionClosed",
-          "closed"
+          "closed",
+          "coOwners"
         ],
         "type": "object"
       },
@@ -2092,6 +2156,13 @@
       "OpenedAccount": {
         "additionalProperties": false,
         "properties": {
+          "coOwners": {
+            "description": "the account's co-owners, by name; the earlier ones when it already had some; none when it is not joint",
+            "items": {
+              "$ref": "#/components/schemas/CoOwner"
+            },
+            "type": "array"
+          },
           "financialAccountId": {
             "type": "integer"
           },

@@ -2,6 +2,12 @@
 
 import * as z from 'zod';
 
+export const zAccountCoOwner = z.object({
+    counterpartyId: z.int(),
+    name: z.string(),
+    share: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/)
+});
+
 export const zAccountName = z.object({
     name: z.string().min(1)
 });
@@ -140,6 +146,11 @@ export const zCategoryTotalList = z.object({
     totals: z.array(zCategoryTotal)
 });
 
+export const zCoOwner = z.object({
+    name: z.string().min(1),
+    share: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/)
+});
+
 export const zConversionRate = z.object({
     date: z.iso.date(),
     observedAt: z.iso.datetime(),
@@ -246,6 +257,7 @@ export const zErrorModel = z.object({
 
 export const zFinancialAccount = z.object({
     closed: z.boolean(),
+    coOwners: z.array(zAccountCoOwner),
     id: z.int(),
     institutionClosed: z.boolean(),
     institutionId: z.int(),
@@ -415,6 +427,7 @@ export const zNewTag = z.object({
 });
 
 export const zOpenedAccount = z.object({
+    coOwners: z.array(zCoOwner).optional(),
     financialAccountId: z.int().optional(),
     financialAccountName: z.string().optional(),
     institutionId: z.int().optional(),
@@ -462,6 +475,7 @@ export const zOpeningCurrency = z.object({
 
 export const zAccountForm = z.object({
     accountName: z.string().optional(),
+    coOwners: z.array(zCoOwner).optional(),
     createInstitution: z.boolean().optional(),
     currencies: z.array(zOpeningCurrency).min(1),
     institutionName: z.string().optional(),

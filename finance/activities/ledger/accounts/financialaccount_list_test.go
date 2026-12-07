@@ -5,6 +5,7 @@ import (
 	"github.com/logicorg/ivfs/internal/pkg/temporaltesting"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/logicorg/ivfs/pkg/ptr"
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/require"
 	"time"
 )
@@ -122,4 +123,40 @@ func (s *UnitTestSuite) Test_ListFinancialAccounts_LoadsDisambiguatingRelations(
 	require.Equal(s.T(), model.LedgerAccountAsset, got.LedgerAccounts[0].Kind)
 	require.NotNil(s.T(), got.LedgerAccounts[0].Currency)
 	require.Equal(s.T(), "EUR", got.LedgerAccounts[0].Currency.Code)
+}
+
+// Test_ListFinancialAccounts_LoadsCoOwners checks that a joint account carries
+// its co-owners with their counterparty, by name whatever the casing, which a
+// form needs to offer who owns an expense.
+func (s *UnitTestSuite) Test_ListFinancialAccounts_LoadsCoOwners() {
+	t := s.T()
+	institution := &model.Institution{Name: "N26", Kind: "bank"}
+	temporaltesting.Insert(t, s.DB, institution)
+	joint := &model.FinancialAccount{InstitutionID: institution.ID, Name: "N26 joint"}
+	temporaltesting.Insert(t, s.DB, joint)
+	single := &model.FinancialAccount{InstitutionID: institution.ID, Name: "N26 main"}
+	temporaltesting.Insert(t, s.DB, single)
+	ben := &model.Counterparty{Name: "ben"}
+	temporaltesting.Insert(t, s.DB, ben)
+	anna := &model.Counterparty{Name: "Anna"}
+	temporaltesting.Insert(t, s.DB, anna)
+	temporaltesting.InsertCoOwners(t, s.DB,
+		model.FinancialAccountCoOwner{FinancialAccountID: joint.ID, CounterpartyID: ben.ID, Share: decimal.RequireFromString("0.2")},
+		model.FinancialAccountCoOwner{FinancialAccountID: joint.ID, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.3")},
+	)
+
+	activityResult, err := s.Env.ExecuteActivity(s.aa.ListFinancialAccounts, act.ListFinancialAccountsParams{InstitutionID: &institution.ID})
+	require.NoError(t, err)
+
+	var result act.ListFinancialAccountsResult
+	require.NoError(t, activityResult.Get(&result))
+	got := map[string][]string{}
+	for _, account := range result.FinancialAccounts {
+		got[account.Name] = []string{}
+		for _, coOwner := range account.CoOwners {
+			require.NotNil(t, coOwner.Counterparty)
+			got[account.Name] = append(got[account.Name], coOwner.Counterparty.Name+" "+coOwner.Share.String())
+		}
+	}
+	require.Equal(t, map[string][]string{"N26 joint": {"Anna 0.3", "ben 0.2"}, "N26 main": {}}, got)
 }

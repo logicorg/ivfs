@@ -95,6 +95,8 @@ type FinancialAccount struct {
 
 	Institution    *Institution    `bun:"rel:belongs-to,join:institution_id=id,on_delete:restrict" json:"institution,omitempty"`
 	LedgerAccounts []LedgerAccount `bun:"rel:has-many,join:id=financial_account_id" json:"ledgerAccounts,omitempty"`
+	// CoOwners make the account joint, when the query loads them.
+	CoOwners []FinancialAccountCoOwner `bun:"rel:has-many,join:id=financial_account_id" json:"coOwners,omitempty"`
 }
 
 // LedgerAccount is the smallest balance-bearing account. Every monetary

@@ -28,13 +28,17 @@ func registerOpen(api huma.API, c client.Client) {
 		if err != nil {
 			return nil, err
 		}
-		return &OpenAccountOutput{Body: OpenedAccount{
+		out := &OpenAccountOutput{Body: OpenedAccount{
 			Outcome:              string(result.Outcome),
 			InstitutionID:        result.InstitutionID,
 			InstitutionName:      result.InstitutionName,
 			FinancialAccountID:   result.FinancialAccountID,
 			FinancialAccountName: result.FinancialAccountName,
-		}}, nil
+		}}
+		for _, coOwner := range result.CoOwners {
+			out.Body.CoOwners = append(out.Body.CoOwners, CoOwner{Name: coOwner.Name, Share: gateway.NewAmount(coOwner.Share)})
+		}
+		return out, nil
 	})
 }
 
@@ -44,6 +48,10 @@ func newOpenAccountInput(form AccountForm) ast.OpenAccountInput {
 	for _, currency := range form.Currencies {
 		currencies = append(currencies, ast.CurrencyBalance{Code: currency.Code, OpeningBalance: currency.OpeningBalance.Decimal})
 	}
+	var coOwners []ast.CoOwner
+	for _, coOwner := range form.CoOwners {
+		coOwners = append(coOwners, ast.CoOwner{Name: coOwner.Name, Share: coOwner.Share.Decimal})
+	}
 	return ast.OpenAccountInput{
 		Type:              ast.AccountType(form.Type),
 		InstitutionName:   form.InstitutionName,
@@ -51,5 +59,6 @@ func newOpenAccountInput(form AccountForm) ast.OpenAccountInput {
 		AccountName:       form.AccountName,
 		Currencies:        currencies,
 		OpeningBalancesAt: form.OpeningBalancesAt,
+		CoOwners:          coOwners,
 	}
 }

@@ -9,6 +9,18 @@ export type AccountBalances = {
     financialAccountId: number;
 };
 
+export type AccountCoOwner = {
+    /**
+     * the co-owner's counterparty, which ownedByCoOwnerId names
+     */
+    counterpartyId: number;
+    name: string;
+    /**
+     * the fraction of the account they own, such as 0.5
+     */
+    share: string;
+};
+
 export type AccountDeletion = {
     warnings?: Array<NegativeHolding>;
     /**
@@ -47,6 +59,10 @@ export type AccountForm = {
      * the account's name; the institution's name, or Wallet for cash, if omitted
      */
     accountName?: string;
+    /**
+     * everyone besides the person who owns a share of a joint bank, card or cash account; fixed once the account is opened, so a later request for the same account keeps the first ones
+     */
+    coOwners?: Array<CoOwner>;
     /**
      * create the institution if it does not exist, once the person has confirmed its name
      */
@@ -283,6 +299,17 @@ export type CategoryTotal = {
 
 export type CategoryTotalList = {
     totals: Array<CategoryTotal>;
+};
+
+export type CoOwner = {
+    /**
+     * the co-owner's name, such as Anna; a counterparty of that name is created if none has it
+     */
+    name: string;
+    /**
+     * the fraction of the account they own, such as 0.5: above 0, and below 1 with the others', which leaves the person the rest
+     */
+    share: string;
 };
 
 export type ConversionRate = {
@@ -611,6 +638,10 @@ export type ExpenseForm = {
 
 export type FinancialAccount = {
     closed: boolean;
+    /**
+     * everyone besides the person who owns a share of the account, by name; empty when it is not joint
+     */
+    coOwners: Array<AccountCoOwner>;
     id: number;
     institutionClosed: boolean;
     institutionId: number;
@@ -887,6 +918,10 @@ export type NewTag = {
 };
 
 export type OpenedAccount = {
+    /**
+     * the account's co-owners, by name; the earlier ones when it already had some; none when it is not joint
+     */
+    coOwners?: Array<CoOwner>;
     financialAccountId?: number;
     financialAccountName?: string;
     institutionId?: number;

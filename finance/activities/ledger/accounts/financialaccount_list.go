@@ -5,14 +5,16 @@ import (
 	"fmt"
 	act "github.com/logicorg/ivfs/finance/common/types/accounttypes"
 	"github.com/logicorg/ivfs/pkg/model"
+	"github.com/uptrace/bun"
 )
 
 // ListFinancialAccounts searches financial accounts by institution and/or a
 // case-insensitive substring of the account's or the institution's name, the
 // way a caller resolving something like "revolut eur" from natural language
-// would. Each result carries its Institution and its LedgerAccounts (with
-// their Currency) so the caller can disambiguate between candidates without
-// a further round trip.
+// would. Each result carries its Institution, its LedgerAccounts (with their
+// Currency) and its CoOwners (with their Counterparty), so the caller can
+// disambiguate between candidates, and tell a joint account, without a further
+// round trip.
 func (a *Activities) ListFinancialAccounts(ctx context.Context, params act.ListFinancialAccountsParams) (*act.ListFinancialAccountsResult, error) {
 	db, err := a.Pools.For(ctx)
 	if err != nil {
@@ -28,6 +30,11 @@ func (a *Activities) ListFinancialAccounts(ctx context.Context, params act.ListF
 		Relation("Institution").
 		Relation("LedgerAccounts").
 		Relation("LedgerAccounts.Currency").
+		// Ordered as ListCoOwners orders them, so every form lists them alike.
+		Relation("CoOwners", func(q *bun.SelectQuery) *bun.SelectQuery {
+			return q.OrderExpr("lower(counterparty.name), fco.counterparty_id")
+		}).
+		Relation("CoOwners.Counterparty").
 		OrderExpr("fa.name ASC").
 		Limit(act.MaxFinancialAccountsResult)
 	if params.InstitutionID != nil {

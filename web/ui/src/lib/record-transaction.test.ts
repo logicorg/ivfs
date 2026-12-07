@@ -16,7 +16,7 @@ import {
 } from "./record-transaction"
 
 function account(id: number, name: string, closed = false, institutionName = "Revolut"): FinancialAccount {
-  return { id, name, closed, institutionId: 1, institutionName, institutionClosed: false }
+  return { id, name, closed, institutionId: 1, institutionName, institutionClosed: false, coOwners: [] }
 }
 
 function balance(ledgerAccountId: number, ledgerAccountName: string, currencyCode: string, extra?: Partial<Balance>): Balance {

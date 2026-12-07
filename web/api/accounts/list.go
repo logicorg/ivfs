@@ -30,6 +30,14 @@ func registerList(api huma.API, c client.Client) {
 		for _, account := range result.FinancialAccounts {
 			summary := FinancialAccount{
 				ID: account.ID, Name: account.Name, InstitutionID: account.InstitutionID, Closed: account.ClosedAt != nil,
+				CoOwners: make([]AccountCoOwner, 0, len(account.CoOwners)),
+			}
+			for _, coOwner := range account.CoOwners {
+				owner := AccountCoOwner{CounterpartyID: coOwner.CounterpartyID, Share: gateway.NewAmount(coOwner.Share)}
+				if coOwner.Counterparty != nil {
+					owner.Name = coOwner.Counterparty.Name
+				}
+				summary.CoOwners = append(summary.CoOwners, owner)
 			}
 			if account.Institution != nil {
 				summary.InstitutionName = account.Institution.Name
