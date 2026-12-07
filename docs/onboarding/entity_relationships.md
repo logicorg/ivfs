@@ -15,8 +15,9 @@ Institution: Revolut
 │   ├── LedgerAccount: Cash                (asset, EUR)
 │   ├── LedgerAccount: Savings vault       (asset, EUR)
 │   └── LedgerAccount: Cash                (asset, USD)
-├── FinancialAccount: Revolut Joint
-│   └── LedgerAccount: Cash                (asset, EUR)
+├── FinancialAccount: Revolut Joint      (co-owned by Anna, at 0.5)
+│   ├── LedgerAccount: Cash                (asset, EUR)
+│   └── LedgerAccount: Share: Anna         (liability, EUR)
 └── FinancialAccount: Revolut Business
     └── LedgerAccount: Cash                (asset, GBP)
 
@@ -58,6 +59,10 @@ No institution, no financial account:
   clearing", "Expenses", and "Income".
 - Shares are not a balance: units of an asset are held by the financial account
   itself, through position movements.
+- A joint account has co-owners, each a counterparty with a fixed share, and a
+  "Share" balance for each of them in each currency: what the account owes
+  that co-owner. The person's part is the rest
+  ([ADR 0024](../adrs/0024-joint-accounts.md)).
 - Equity and clearing accounts, "Expenses", and "Income" belong to no
   institution.
 - A category is not a ledger account. It has a kind and no currency, and nests
@@ -87,6 +92,9 @@ erDiagram
     Institution ||--o{ FinancialAccount : "holds"
     FinancialAccount |o--o{ LedgerAccount : "groups"
     Currency ||--o{ LedgerAccount : "denominates"
+    FinancialAccount ||--o{ FinancialAccountCoOwner : "is co-owned by"
+    Counterparty ||--o{ FinancialAccountCoOwner : "co-owns"
+    Counterparty |o--o{ LedgerAccount : "is owed a share balance"
 
     Institution {
         int64 id PK
@@ -103,8 +111,14 @@ erDiagram
         int64 id PK
         int64 financial_account_id FK "optional"
         int64 currency_id FK
+        int64 counterparty_id FK "optional, a share balance's co-owner"
         string name
         string kind "asset, liability, equity, income, expense"
+    }
+    FinancialAccountCoOwner {
+        int64 financial_account_id PK, FK
+        int64 counterparty_id PK, FK
+        decimal share "above 0; below 1 with the others'"
     }
     Currency {
         int64 id PK
@@ -125,6 +139,13 @@ financial account.
 the "Expenses" and "Income" of each currency belong to no institution, so
 they have none. Those two are the only expense and income accounts: what the
 money was for is the category of a posting, below.
+
+A joint account's co-owners are `FinancialAccountCoOwner` rows, fixed once the
+account is open: a trigger refuses updates, and they are deleted only with
+their account. A co-owner's share balance is a liability of the account whose
+`counterparty_id` names them. The reference is `RESTRICT`, so a counterparty
+that co-owns an account cannot be deleted. The `Counterparty` fields are in
+the next diagram.
 
 ## Money movements
 

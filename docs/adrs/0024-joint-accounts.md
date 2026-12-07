@@ -1,13 +1,14 @@
 # ADR 0024: Joint accounts
 
-- Status: Proposed
-- Date: 2026-12-06
+- Status: Implemented
+- Date: 2026-12-06, revised 2026-12-07
 - Depends on: [ADR 0006](0006-intent-level-account-setup.md) (account setup),
   [ADR 0008](0008-intent-level-transactions.md) (recording transactions), and
   [ADR 0013](0013-users-and-per-user-databases.md) (one database per user)
 - Amends: ADR 0006 (co-owners and their share balances), ADR 0008 (expenses
   and incomes on a joint account are split), ADR 0016 (a co-owner cannot be
-  deleted), and ADR 0017 (an edit splits again)
+  deleted), ADR 0017 (an edit splits again), and ADR 0018 (the flow of an
+  entry on a share balance)
 - Related: Issue: logicorg/ivfs#116
 
 ## Context
@@ -44,7 +45,8 @@ so nothing is lost silently.
 - the list is fixed when the account is created and never updated. A different
   ratio means settling the account and opening a new one;
 - the types `bank`, `card`, and `cash` may have co-owners. The others are
-  refused with `ErrInvalidParameter`.
+  refused with `ErrInvalidParameter`, wrapped in a `ValidationError` so the
+  workflow fails before writing anything and is not retried.
 
 Co-owners live in `account.financial_account_co_owner` (`financial_account_id`,
 `counterparty_id`, `share`), keyed on the first two. A trigger refuses
@@ -54,8 +56,13 @@ to the counterparty is `RESTRICT`, so a co-owner cannot be deleted.
 ### Share balances
 
 `OpenAccount` and `AddBalance` create, in each currency of the account and for
-each co-owner, a liability ledger account named "Share: <counterparty>". An
-opening balance is split by the ratio, like an income.
+each co-owner, a liability ledger account named "Share: <counterparty>". Its
+`counterparty_id` names the co-owner, so a share balance is told from the
+account's own balances without reading its name, which a rename would break.
+An opening balance is split by the ratio, like an income.
+
+A share balance goes only with its account: deleting the joint account deletes
+it, and closing, previewing the deletion of, or deleting one alone is refused.
 
 ### Splitting
 
@@ -97,9 +104,26 @@ account whose kind differs from the category's.
 
 Share balances are liabilities. Net worth (ADR 0015) and cashflow total
 categories only on "Expenses" and "Income", so the category on a share
-posting is not counted, and they count only the person's part with no change. The transactions
-page shows the full amount and the person's part: "Groceries −100.00 (yours
-−50.00)".
+posting is not counted, and they count only the person's part with no change.
+
+The API marks each posting and balance on a share balance with `coOwnerId`,
+and lists each account's co-owners, with the counterparty id `ownedByCoOwnerId`
+takes. The transactions page shows the full amount and, under it, the
+person's part: what its "Expenses" and "Income" postings take. It shows the
+part only on an entry with a share posting, and only when it differs from the
+amount, so a gift from a share balance shows none.
+
+The flow of an entry (ADR 0018) changes on a share balance:
+
+- a share posting with a category is a co-owner's part of a shared amount,
+  and is not counted as a balance, so a shared expense or income keeps its
+  flow;
+- a share posting without one is a balance. Against another balance of the
+  account it is all that co-owner's: an `expense` when their share is debited,
+  as by a withdrawal, and an `income` when it is credited, as by a deposit.
+  This is the one shape whose flow looks at sides, as the edit form does;
+- an expense recorded on a share balance, such as a gift, is an `expense`,
+  its share being its one balance.
 
 ## Examples
 

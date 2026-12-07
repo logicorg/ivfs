@@ -346,6 +346,31 @@ No new entity or table: they are account types (ADR 0006) and asset kinds.
   old one's, with the accrued interest and fees as charges, and then closing
   the old financial account. The ADR walks through it step by step.
 
+## Example 10 — a joint account
+
+Revolut Joint, a `bank` account in EUR co-owned with Anna at 0.5
+(ADR 0024). Besides "Cash" it has "Share: Anna", a liability holding what the
+account owes her. Groceries for 100, shared:
+
+```text
+JournalEntry
+  Debit  Expenses:EUR                     50.00   (category = Groceries)
+  Debit  Liabilities:Joint:Share: Anna    50.00   (category = Groceries)
+  Credit Assets:Joint:Cash:EUR           100.00
+```
+
+- `RecordExpense` on a joint account's own balance splits the amount by the
+  shares; `ownedByMe` keeps it all on "Expenses", and `ownedByCoOwnerId` puts
+  it all on that co-owner's share, with no category. `RecordIncome` is the
+  same with "Income".
+- Anna's half is not an expense of the person's: net worth and cashflow count
+  "Expenses" and "Income" only. The transactions page shows 100 and, under
+  it, "yours 50".
+- Anna's own deposit is an income she owns: `Dr Cash, Cr Share: Anna`. Money
+  the person moves in is a plain transfer, all theirs.
+- Rounding: a co-owner's part is rounded half-even to the currency's
+  precision, and the person's takes the rest.
+
 ## Reading entries back
 
 `ListJournalEntries` returns a page of entries, each with its postings. Filter
@@ -369,6 +394,7 @@ use `ListPostings`, and for what an account holds, `LedgerAccountBalance` or
 | Record any plain expense/income/transfer movement | `LedgerAccount`(s), optional `Counterparty` | `PostJournalEntry` |
 | Split one payment across expense categories | "Expenses" postings, one `Category` each | `RecordExpense` with `lines` |
 | Pay an instalment, or a transfer with fees | the two balances + "Expenses" postings for the charges | `RecordTransfer` with `charges` |
+| Share an account with someone | `FinancialAccount` with `FinancialAccountCoOwner` rows, a "Share" liability per co-owner and currency | `OpenAccount` with `coOwners`, then `RecordExpense` and `RecordIncome`, split or with `ownedByMe` or `ownedByCoOwnerId` |
 | Track a credit card, loan or mortgage | `FinancialAccount` of type `card` or `loan`, a liability `LedgerAccount` | `OpenAccount` |
 | Hold a house or a car | `FinancialAccount` of type `real_asset`, an `Asset` of kind `real_estate` or `vehicle`, `AssetValue` | `OpenAccount`, then `RecordInvestment` |
 | Convert money between two currencies | source/destination/clearing `LedgerAccount`s, a fee `Category` | `RegisterFXConversion` |

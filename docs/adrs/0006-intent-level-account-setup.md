@@ -8,7 +8,8 @@
   are shared accounts), and [#88](https://github.com/logicorg/ivfs/issues/88) (an opening
   balance set or changed later, and a differing one refused), and
   [ADR 0023](0023-transfers-in.md) (a "Contributions" account; opening holdings
-  are transfers in)
+  are transfers in), and [ADR 0024](0024-joint-accounts.md) (co-owners and
+  their share balances)
 - Related: [RFC 0001](../rfcs/0001-financial-account-identifiers.md) (recording account identifiers)
 
 ## Context
