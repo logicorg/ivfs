@@ -17,6 +17,7 @@ import {
 } from "@/api/@tanstack/react-query.gen"
 import { AddBalanceDialog } from "@/components/add-balance-dialog"
 import { CloseDialog } from "@/components/close-dialog"
+import { CoOwnerMovementDialog } from "@/components/co-owner-movement-dialog"
 import { DeleteDialog } from "@/components/delete-dialog"
 import { ProblemMessages } from "@/components/form-fields"
 import { OpenAccountDialog } from "@/components/open-account-dialog"
@@ -28,6 +29,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
+import type { Movement } from "@/lib/co-owner-movement"
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table"
 
 // AccountsSearch is the screen's filter, kept in the URL.
@@ -158,6 +160,7 @@ function AccountCard({ account, precisions }: { account: FinancialAccount; preci
   const [adding, setAdding] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [movement, setMovement] = useState<Movement | undefined>()
   const path = { id: account.id }
   const formatAmount = useFormatAmount()
 
@@ -174,6 +177,16 @@ function AccountCard({ account, precisions }: { account: FinancialAccount; preci
             <Badge variant="outline">closed</Badge>
           ) : (
             <>
+              {account.coOwners.length > 0 && (
+                <>
+                  <Button variant="ghost" size="sm" onClick={() => setMovement("deposit")}>
+                    Deposit by co-owner
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setMovement("withdrawal")}>
+                    Withdrawal by co-owner
+                  </Button>
+                </>
+              )}
               <Button variant="ghost" size="sm" onClick={() => setAdding(true)}>
                 Add balance
               </Button>
@@ -223,6 +236,15 @@ function AccountCard({ account, precisions }: { account: FinancialAccount; preci
         )}
       </CardContent>
       <AddBalanceDialog account={account} open={adding} onOpenChange={setAdding} />
+      {movement && (
+        <CoOwnerMovementDialog
+          account={account}
+          balances={balances.data?.balances ?? []}
+          movement={movement}
+          open
+          onOpenChange={(open) => !open && setMovement(undefined)}
+        />
+      )}
       <RenameDialog
         open={renaming}
         onOpenChange={setRenaming}
