@@ -101,6 +101,7 @@ function HoldingHeader({ holding }: { holding: HoldingRow }) {
         <div className="flex items-center gap-2 text-muted-foreground">
           {holding.ticker && <Badge variant="outline">{holding.ticker}</Badge>}
           {holding.financialAccountName}
+          {holding.institutionName && ` · ${holding.institutionName}`}
         </div>
       </div>
       <div className="text-right">

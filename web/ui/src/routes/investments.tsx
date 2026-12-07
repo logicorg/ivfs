@@ -141,7 +141,12 @@ function HoldingTable({
       <TableBody>
         {rows.map((row) => (
           <TableRow key={`${row.financialAccountId}-${row.assetId}`}>
-            <TableCell>{row.financialAccountName}</TableCell>
+            <TableCell>
+              <span className="flex flex-col">
+                {row.financialAccountName}
+                {row.institutionName && <span className="text-muted-foreground">{row.institutionName}</span>}
+              </span>
+            </TableCell>
             <TableCell>
               <Link
                 to="/holdings/$financialAccountId/$assetId"

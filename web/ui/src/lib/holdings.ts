@@ -15,6 +15,9 @@ export type Money = {
 export type HoldingRow = {
   financialAccountId: number
   financialAccountName: string
+  // institutionName tells apart same-named accounts at different
+  // institutions; absent when the account is missing from the list.
+  institutionName?: string
   assetId: number
   assetName: string
   ticker?: string
@@ -25,8 +28,9 @@ export type HoldingRow = {
 }
 
 // holdingRows names each holding's account, asset and currencies, sorted by
-// account and then by asset. The API returns only ids, so an id missing from a
-// list, such as an account deleted since, is shown as one rather than dropped.
+// account, then by institution, then by asset. The API returns only ids, so an
+// id missing from a list, such as an account deleted since, is shown as one
+// rather than dropped.
 // A holding sold to zero is left out unless includeSold is set.
 export function holdingRows(
   holdings: Holding[],
@@ -35,7 +39,7 @@ export function holdingRows(
   currencies: Currency[],
   includeSold = false,
 ): HoldingRow[] {
-  const accountNames = new Map(accounts.map((account) => [account.id, account.name]))
+  const accountsById = new Map(accounts.map((account) => [account.id, account]))
   const assetsById = new Map(assets.map((asset) => [asset.id, asset]))
   const currenciesById = new Map(currencies.map((currency) => [currency.id, currency]))
   const money = ({ amount, currencyId }: CostBasis): Money => {
@@ -47,9 +51,11 @@ export function holdingRows(
     .filter((holding) => includeSold || compareDecimals(holding.units, "0") !== 0)
     .map((holding) => {
       const asset = assetsById.get(holding.assetId)
+      const account = accountsById.get(holding.financialAccountId)
       return {
         financialAccountId: holding.financialAccountId,
-        financialAccountName: accountNames.get(holding.financialAccountId) ?? `account ${holding.financialAccountId}`,
+        financialAccountName: account?.name ?? `account ${holding.financialAccountId}`,
+        institutionName: account?.institutionName,
         assetId: holding.assetId,
         assetName: asset?.name ?? `asset ${holding.assetId}`,
         ticker: asset?.ticker,
@@ -59,7 +65,12 @@ export function holdingRows(
         unknownCostBasis: holding.unknownCostBasis,
       }
     })
-    .sort((a, b) => a.financialAccountName.localeCompare(b.financialAccountName) || a.assetName.localeCompare(b.assetName))
+    .sort(
+      (a, b) =>
+        a.financialAccountName.localeCompare(b.financialAccountName) ||
+        (a.institutionName ?? "").localeCompare(b.institutionName ?? "") ||
+        a.assetName.localeCompare(b.assetName),
+    )
 }
 
 // formatUnits shows an exact number of units, such as "12.5", in the reader's

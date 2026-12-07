@@ -4,16 +4,16 @@ import type { Asset, Currency, FinancialAccount, Holding } from "@/api"
 
 import { formatUnits, holdingRows, type HoldingRow } from "./holdings"
 
-const account = (id: number, name: string): FinancialAccount => ({
+const account = (id: number, name: string, institutionName = "IBKR"): FinancialAccount => ({
   id,
   name,
   institutionId: 1,
-  institutionName: "IBKR",
+  institutionName,
   closed: false,
   institutionClosed: false,
   coOwners: [],
 })
-const accounts = [account(3, "Broker"), account(4, "Pension")]
+const accounts = [account(3, "Broker"), account(4, "Pension"), account(5, "Broker", "Degiro")]
 const assets: Asset[] = [
   { id: 7, name: "Vanguard FTSE All-World", ticker: "VWCE", kind: "etf" },
   { id: 8, name: "Apple", kind: "stock" },
@@ -33,6 +33,7 @@ const holding = (financialAccountId: number, assetId: number, units: string, ext
 const row = (financialAccountId: number, assetId: number, units: string, extra: Partial<HoldingRow> = {}): HoldingRow => ({
   financialAccountId,
   financialAccountName: accounts.find((a) => a.id === financialAccountId)?.name ?? `account ${financialAccountId}`,
+  institutionName: accounts.find((a) => a.id === financialAccountId)?.institutionName,
   assetId,
   assetName: assets.find((a) => a.id === assetId)?.name ?? `asset ${assetId}`,
   ticker: assets.find((a) => a.id === assetId)?.ticker,
@@ -86,6 +87,11 @@ describe("holdingRows", () => {
       name: "sorted by account and then by asset",
       holdings: [holding(4, 7, "1"), holding(3, 7, "2"), holding(3, 8, "3")],
       want: [row(3, 8, "3"), row(3, 7, "2"), row(4, 7, "1")],
+    },
+    {
+      name: "same-named accounts told apart and sorted by institution",
+      holdings: [holding(3, 7, "1"), holding(5, 7, "2")],
+      want: [row(5, 7, "2", { institutionName: "Degiro" }), row(3, 7, "1", { institutionName: "IBKR" })],
     },
     {
       name: "a holding sold to zero left out",
