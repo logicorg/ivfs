@@ -13,8 +13,8 @@ import (
 
 // Test_LedgerAccountBalance checks that a balance is reported in the account's
 // natural direction, cut off at the requested instant, and together with the
-// account's name, kind, and currency code, whether it is closed, and its
-// opening entry whatever the cut-off. The
+// account's name, kind, and currency code, whether it is closed, the co-owner
+// of a share balance, and its opening entry whatever the cut-off. The
 // entries are seeded once and only read by the cases, since a posted entry
 // cannot be deleted.
 func (s *UnitTestSuite) Test_LedgerAccountBalance() {
@@ -31,6 +31,16 @@ func (s *UnitTestSuite) Test_LedgerAccountBalance() {
 	for _, account := range []*model.LedgerAccount{cash, card, salary, groceries, gifts, savings, opening} {
 		temporaltesting.Insert(s.T(), s.DB, account)
 	}
+	anna := &model.Counterparty{Name: "Anna"}
+	temporaltesting.Insert(s.T(), s.DB, anna)
+	temporaltesting.InsertCoOwners(s.T(), s.DB, model.FinancialAccountCoOwner{
+		FinancialAccountID: fixture.BankFinancialAccount.ID, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.5"),
+	})
+	annasShare := &model.LedgerAccount{
+		FinancialAccountID: &fixture.BankFinancialAccount.ID, CurrencyID: fixture.Currency.ID, Name: "Share: Anna",
+		Kind: model.LedgerAccountLiability, CounterpartyID: &anna.ID,
+	}
+	temporaltesting.Insert(s.T(), s.DB, annasShare)
 
 	january := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
 	february := january.AddDate(0, 1, 0)
@@ -64,6 +74,7 @@ func (s *UnitTestSuite) Test_LedgerAccountBalance() {
 		"before its first entry":     {account: func() *model.LedgerAccount { return groceries }, at: january, wantBalance: 0},
 		"at the instant of an entry": {account: func() *model.LedgerAccount { return cash }, at: january, wantBalance: 1000},
 		"a closed account":           {account: func() *model.LedgerAccount { return gifts }, wantBalance: 0},
+		"a co-owner's share balance": {account: func() *model.LedgerAccount { return annasShare }, wantBalance: 0},
 		"with an opening balance": {
 			account: func() *model.LedgerAccount { return savings }, wantBalance: 200, wantOpening: ptr.NewPtr(int64(200)),
 		},
@@ -96,6 +107,7 @@ func (s *UnitTestSuite) Test_LedgerAccountBalance() {
 				CurrencyID:        fixture.Currency.ID,
 				CurrencyCode:      "EUR",
 				Closed:            account.ClosedAt != nil,
+				CoOwnerID:         account.CounterpartyID,
 				OpeningBalance:    wantOpening,
 			}, got)
 		})

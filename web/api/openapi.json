@@ -427,6 +427,10 @@
           "closed": {
             "type": "boolean"
           },
+          "coOwnerId": {
+            "description": "the co-owner whose share balance of a joint account this is; absent on every other balance",
+            "type": "integer"
+          },
           "currencyCode": {
             "type": "string"
           },
@@ -2275,6 +2279,10 @@
           },
           "categoryName": {
             "type": "string"
+          },
+          "coOwnerId": {
+            "description": "the co-owner whose share balance the ledger account is; absent on every other ledger account",
+            "type": "integer"
           },
           "currencyId": {
             "type": "integer"

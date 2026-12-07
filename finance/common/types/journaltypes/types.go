@@ -128,6 +128,9 @@ type LedgerAccountBalanceResult struct {
 	CurrencyCode      string                  `json:"currencyCode"`
 	Balance           decimal.Decimal         `json:"balance"`
 	Closed            bool                    `json:"closed"`
+	// CoOwnerID is the co-owner whose share balance of a joint account this
+	// is, and nil on every other ledger account.
+	CoOwnerID *int64 `json:"coOwnerId,omitempty"`
 	// OpeningBalance is the balance's opening entry, none when it has none.
 	// Only LedgerAccountBalance fills it.
 	OpeningBalance *OpeningBalance `json:"openingBalance,omitempty"`

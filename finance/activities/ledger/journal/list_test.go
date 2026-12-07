@@ -592,6 +592,22 @@ func (s *UnitTestSuite) Test_ListJournalEntries_ByFlow() {
 	credit := func(account *model.LedgerAccount, amount int64) model.Posting {
 		return model.Posting{LedgerAccountID: account.ID, Amount: decimal.NewFromInt(amount), Side: model.PostingCredit}
 	}
+	anna := &model.Counterparty{Name: "Anna"}
+	temporaltesting.Insert(s.T(), s.DB, anna)
+	temporaltesting.InsertCoOwners(s.T(), s.DB, model.FinancialAccountCoOwner{
+		FinancialAccountID: bank.ID, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.5"),
+	})
+	share := &model.LedgerAccount{FinancialAccountID: &bank.ID, CurrencyID: eur.ID, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CounterpartyID: &anna.ID}
+	temporaltesting.Insert(s.T(), s.DB, share)
+	groceries := &model.Category{Kind: model.LedgerAccountExpense, Name: "Groceries"}
+	temporaltesting.Insert(s.T(), s.DB, groceries)
+	salary := &model.Category{Kind: model.LedgerAccountIncome, Name: "Salary"}
+	temporaltesting.Insert(s.T(), s.DB, salary)
+	// part is a posting in category, as a split posts each part of a shared amount.
+	part := func(posting model.Posting, category *model.Category) model.Posting {
+		posting.CategoryID = &category.ID
+		return posting
+	}
 
 	// shapes are posted one a day, in this order.
 	shapes := []struct {
@@ -613,6 +629,15 @@ func (s *UnitTestSuite) Test_ListJournalEntries_ByFlow() {
 		{name: "a payslip with tax withheld", postings: []model.Posting{debit(cash, 80), debit(expenses, 20), credit(income, 100)}},
 		{name: "a trade", postings: []model.Posting{debit(investments, 100), credit(cash, 100)}},
 		{name: "an opening balance", postings: []model.Posting{debit(cash, 10), credit(opening, 10)}},
+		{name: "a shared expense", postings: []model.Posting{
+			part(debit(expenses, 5), groceries), part(debit(share, 5), groceries), credit(cash, 10),
+		}, want: model.JournalEntryFlowExpense},
+		{name: "a shared income", postings: []model.Posting{
+			debit(cash, 10), part(credit(income, 5), salary), part(credit(share, 5), salary),
+		}, want: model.JournalEntryFlowIncome},
+		{name: "a co-owner's withdrawal", postings: []model.Posting{debit(share, 8), credit(cash, 8)}, want: model.JournalEntryFlowExpense},
+		{name: "a co-owner's deposit", postings: []model.Posting{debit(cash, 50), credit(share, 50)}, want: model.JournalEntryFlowIncome},
+		{name: "a gift from a co-owner's share", postings: []model.Posting{part(debit(expenses, 4), groceries), credit(share, 4)}, want: model.JournalEntryFlowExpense},
 	}
 	byFlow := map[model.JournalEntryFlow][]int64{}
 	for day, shape := range shapes {
@@ -645,6 +670,6 @@ func (s *UnitTestSuite) Test_ListJournalEntries_ByFlow() {
 	s.Run("a flow and a status together", func() {
 		result := s.listEntries(jt.ListJournalEntriesParams{Flow: model.JournalEntryFlowExpense, Statuses: []model.JournalEntryStatus{model.JournalEntryDraft}})
 
-		require.Equal(s.T(), byFlow[model.JournalEntryFlowExpense][3:], entryIDs(result.Entries))
+		require.Equal(s.T(), byFlow[model.JournalEntryFlowExpense][3:4], entryIDs(result.Entries))
 	})
 }

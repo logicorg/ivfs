@@ -65,6 +65,7 @@ func (a *Activities) LedgerAccountBalance(ctx context.Context, params jt.LedgerA
 		CurrencyCode:      account.Currency.Code,
 		Balance:           balance,
 		Closed:            account.ClosedAt != nil,
+		CoOwnerID:         account.CounterpartyID,
 		OpeningBalance:    opening,
 	}, nil
 }

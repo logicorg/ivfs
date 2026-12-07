@@ -49,14 +49,17 @@ type ListFinancialAccountsOutput struct {
 // such as its Cash in EUR, in the ledger account's natural direction: what
 // an asset holds, or what a liability owes.
 type Balance struct {
-	LedgerAccountID   int64           `json:"ledgerAccountId"`
-	LedgerAccountName string          `json:"ledgerAccountName"`
-	Kind              string          `json:"kind" enum:"asset,liability,equity,income,expense"`
-	CurrencyID        int64           `json:"currencyId"`
-	CurrencyCode      string          `json:"currencyCode"`
-	Balance           gateway.Amount  `json:"balance"`
-	Closed            bool            `json:"closed"`
-	OpeningBalance    *OpeningBalance `json:"openingBalance,omitempty" doc:"the balance's opening entry; only GET /api/ledger-accounts/{id}/balance returns it, and not when there is none"`
+	LedgerAccountID   int64          `json:"ledgerAccountId"`
+	LedgerAccountName string         `json:"ledgerAccountName"`
+	Kind              string         `json:"kind" enum:"asset,liability,equity,income,expense"`
+	CurrencyID        int64          `json:"currencyId"`
+	CurrencyCode      string         `json:"currencyCode"`
+	Balance           gateway.Amount `json:"balance"`
+	Closed            bool           `json:"closed"`
+	// CoOwnerID tells a share balance of a joint account, which an expense
+	// or income never splits, from the account's own balances.
+	CoOwnerID      *int64          `json:"coOwnerId,omitempty" doc:"the co-owner whose share balance of a joint account this is; absent on every other balance"`
+	OpeningBalance *OpeningBalance `json:"openingBalance,omitempty" doc:"the balance's opening entry; only GET /api/ledger-accounts/{id}/balance returns it, and not when there is none"`
 }
 
 // AccountBalances is every balance of a financial account.
@@ -96,7 +99,7 @@ func newBalance(balance jt.LedgerAccountBalanceResult) Balance {
 	out := Balance{
 		LedgerAccountID: balance.LedgerAccountID, LedgerAccountName: balance.LedgerAccountName,
 		Kind: string(balance.Kind), CurrencyID: balance.CurrencyID, CurrencyCode: balance.CurrencyCode,
-		Balance: gateway.NewAmount(balance.Balance), Closed: balance.Closed,
+		Balance: gateway.NewAmount(balance.Balance), Closed: balance.Closed, CoOwnerID: balance.CoOwnerID,
 	}
 	if opening := balance.OpeningBalance; opening != nil {
 		out.OpeningBalance = &OpeningBalance{Amount: gateway.NewAmount(opening.Amount), At: opening.At, JournalEntryID: opening.JournalEntryID}
