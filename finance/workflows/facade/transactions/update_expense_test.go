@@ -35,11 +35,24 @@ func (s *WorkflowUnitTestSuite) TestUpdateExpense() {
 		// case without one clears it on an update.
 		counterparty *model.Counterparty
 		warnings     []lt.NegativeHolding
+		// ownedByMe makes the expense all the person's.
+		ownedByMe bool
+		// coOwner is the counterparty id of the co-owner who owns the expense,
+		// 0 for none; the request then names no category.
+		coOwner int64
 		// postings are those the entry is replaced with, when not the balance's
 		// credit and the debit of "Expenses".
 		postings []jt.PostingInput
 	}{
 		{name: "paid by card, with a note and a tag", balance: cardBalance, description: "Esselunga", tags: []int64{5}},
+		{name: "paid from a joint account, now all the person's", balance: jointCash, ownedByMe: true},
+		{
+			name: "paid from a joint account, now Ben's", balance: jointCash, coOwner: 63,
+			postings: []jt.PostingInput{
+				{LedgerAccountID: shareBen.ID, Amount: decimal.RequireFromString("12.50"), Side: model.PostingDebit},
+				{LedgerAccountID: jointCash.ID, Amount: decimal.RequireFromString("12.50"), Side: model.PostingCredit},
+			},
+		},
 		{
 			name: "paid from a joint account, split again", balance: jointCash,
 			postings: []jt.PostingInput{
@@ -79,8 +92,13 @@ func (s *WorkflowUnitTestSuite) TestUpdateExpense() {
 			env.OnWorkflow(journalwf.ReplaceJournalEntry, mock.Anything, replacement(want)).
 				Return(&jt.ReplaceJournalEntryResult{JournalEntryID: 41, Warnings: tc.warnings}, nil).Once()
 
+			categoryID := groceries.ID
+			if tc.coOwner != 0 {
+				categoryID = 0
+			}
 			env.ExecuteWorkflow(UpdateExpense, tt.UpdateExpenseInput{
-				JournalEntryID: 41, BalanceLedgerAccountID: tc.balance.ID, CategoryID: groceries.ID,
+				JournalEntryID: 41, BalanceLedgerAccountID: tc.balance.ID, CategoryID: categoryID,
+				OwnedByMe: tc.ownedByMe, OwnedByCoOwnerID: tc.coOwner,
 				Amount: decimal.RequireFromString("12.50"), OccurredAt: occurredAt, Description: tc.description,
 				TagIDs: tc.tags, Counterparty: nameOf(tc.counterparty),
 			})
