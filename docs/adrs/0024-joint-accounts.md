@@ -64,7 +64,7 @@ optional `ownedBy`:
 
 | `ownedBy` | Postings, besides the balance |
 | --- | --- |
-| omitted | each co-owner's share balance gets their part, and "Expenses" or "Income" the rest, with the category |
+| omitted | each co-owner's share balance gets their part, and "Expenses" or "Income" the rest, all with the category |
 | `me` | "Expenses" or "Income" the full amount, as today |
 | a co-owner | that co-owner's share balance the full amount. No category, refused if given |
 
@@ -73,17 +73,27 @@ expense owned by them: neither is the person's income or expense. A co-owner's
 part is rounded half-even to the currency's precision, and the person's part
 takes the remainder, so the entry balances.
 
+An expense of several lines is split line by line, after lines of one
+category are merged, and each co-owner gets a posting per line, with its
+category. A part that rounds to zero is not posted.
+
 `RecordTransfer` is unchanged. Money the person moves in or out of a joint
 account is theirs, so it moves their part only. A share balance is never split:
 an expense recorded on it, such as a gift, is the person's.
 
 Editing an entry (ADR 0017) splits it again with the account's ratio, which
-never changes. The edit form reads `ownedBy` back from the postings.
+never changes. The edit form reads `ownedBy` back from the postings: share
+postings with a category are a shared amount, one without is owned by that
+co-owner, and none is the person's. A line is the sum of its category's
+postings, so it reads back exactly even when the person's part of it rounds
+to zero. The database allows a category on a share balance, and on no other
+account whose kind differs from the category's.
 
 ### Reports
 
-Share balances are liabilities and carry no category, so net worth (ADR 0015)
-and cashflow count only the person's part with no change. The transactions
+Share balances are liabilities. Net worth (ADR 0015) and cashflow total
+categories only on "Expenses" and "Income", so the category on a share
+posting is not counted, and they count only the person's part with no change. The transactions
 page shows the full amount and the person's part: "Groceries −100.00 (yours
 −50.00)".
 
@@ -106,7 +116,7 @@ Revolut Joint, a `bank` account in EUR, with Anna at `0.5`. Its balances are
    ```text
    RecordExpense{balance: Joint/Cash, category: Groceries, amount: 100}
      Dr Expenses 50 (Groceries)
-     Dr Share: Anna 50             Cr Joint/Cash 100
+     Dr Share: Anna 50 (Groceries) Cr Joint/Cash 100
    ```
 
    Cash 900, Anna's share 450, the person's part 450. Cashflow shows 50.

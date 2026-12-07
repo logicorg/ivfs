@@ -155,6 +155,7 @@ func Register(r worker.Registry, pools tenancy.Pools) {
 	r.RegisterWorkflow(ledgeraccountswf.CreateLedgerAccount)
 	r.RegisterWorkflow(ledgercoownerswf.CreateCoOwners)
 	r.RegisterWorkflow(ledgercoownerswf.ListCoOwners)
+	r.RegisterWorkflow(ledgercoownerswf.ListShareBalances)
 	r.RegisterWorkflow(ledgercounterpartieswf.CreateCounterparty)
 	r.RegisterWorkflow(ledgercounterpartieswf.RetrieveCounterparty)
 	r.RegisterWorkflow(ledgercounterpartieswf.ListCounterparties)

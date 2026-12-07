@@ -9,11 +9,13 @@ import (
 
 	act "github.com/logicorg/ivfs/finance/common/types/accounttypes"
 	ct "github.com/logicorg/ivfs/finance/common/types/categorytypes"
+	cot "github.com/logicorg/ivfs/finance/common/types/coownertypes"
 	cpt "github.com/logicorg/ivfs/finance/common/types/counterpartytypes"
 	jt "github.com/logicorg/ivfs/finance/common/types/journaltypes"
 	lt "github.com/logicorg/ivfs/finance/common/types/ledgertypes"
 	ledgeraccountswf "github.com/logicorg/ivfs/finance/workflows/ledger/accounts"
 	categorieswf "github.com/logicorg/ivfs/finance/workflows/ledger/categories"
+	coownerswf "github.com/logicorg/ivfs/finance/workflows/ledger/coowners"
 	counterpartieswf "github.com/logicorg/ivfs/finance/workflows/ledger/counterparties"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/logicorg/ivfs/pkg/ptr"
@@ -58,14 +60,36 @@ var (
 	salary    = &model.Category{ID: 30, Name: "Salary", Kind: model.LedgerAccountIncome}
 )
 
+// The balances of Revolut Joint (12), a joint account of which Anna owns 0.3
+// and Ben 0.2: its cash, and each co-owner's share balance.
+var (
+	jointCash = &model.LedgerAccount{ID: 105, FinancialAccountID: ptr.Int64(12), CurrencyID: 1, Name: "Cash", Kind: model.LedgerAccountAsset}
+	shareAnna = &model.LedgerAccount{ID: 106, FinancialAccountID: ptr.Int64(12), CurrencyID: 1, Name: "Share: Anna", Kind: model.LedgerAccountLiability, CounterpartyID: ptr.Int64(62)}
+	shareBen  = &model.LedgerAccount{ID: 107, FinancialAccountID: ptr.Int64(12), CurrencyID: 1, Name: "Share: Ben", Kind: model.LedgerAccountLiability, CounterpartyID: ptr.Int64(63)}
+)
+
 // mockLedgerAccounts lets RetrieveLedgerAccount find every fixture account,
-// and CreateLedgerAccount find the "Expenses" and "Income" account of each
-// fixture currency. The mocks are optional, as each case uses only some.
+// CreateLedgerAccount find the "Expenses" and "Income" account of each
+// fixture currency, and ListShareBalances find Anna's and Ben's share
+// balances for the joint cash, and none for any other balance. The mocks are
+// optional, as each case uses only some.
 func mockLedgerAccounts(env *testsuite.TestWorkflowEnvironment) {
 	shared := []*model.LedgerAccount{expenses, expensesUSD, income, incomeUSD}
-	for _, account := range append([]*model.LedgerAccount{cash, cardBalance, savingsVault, cashUSD, principal, openingBalance, fxClearing, fxClearingUSD}, shared...) {
+	balances := []*model.LedgerAccount{cash, cardBalance, savingsVault, cashUSD, principal, jointCash, shareAnna, shareBen}
+	for _, account := range append(append(balances, openingBalance, fxClearing, fxClearingUSD), shared...) {
 		env.OnWorkflow(ledgeraccountswf.RetrieveLedgerAccount, mock.Anything, act.RetrieveLedgerAccountParams{ID: account.ID}).
 			Return(&act.RetrieveLedgerAccountResult{LedgerAccount: account}, nil).Maybe()
+	}
+	for _, balance := range balances {
+		listed := &cot.ListShareBalancesResult{ShareBalances: []cot.ShareBalance{}, Precision: 2}
+		if balance == jointCash {
+			listed.ShareBalances = []cot.ShareBalance{
+				{LedgerAccountID: shareAnna.ID, Share: decimal.RequireFromString("0.3")},
+				{LedgerAccountID: shareBen.ID, Share: decimal.RequireFromString("0.2")},
+			}
+		}
+		env.OnWorkflow(coownerswf.ListShareBalances, mock.Anything, cot.ListShareBalancesParams{BalanceLedgerAccountID: balance.ID}).
+			Return(listed, nil).Maybe()
 	}
 	for _, account := range shared {
 		env.OnWorkflow(ledgeraccountswf.CreateLedgerAccount, mock.Anything, act.CreateLedgerAccountInput{

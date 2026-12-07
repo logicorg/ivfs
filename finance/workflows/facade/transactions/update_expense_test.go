@@ -35,8 +35,20 @@ func (s *WorkflowUnitTestSuite) TestUpdateExpense() {
 		// case without one clears it on an update.
 		counterparty *model.Counterparty
 		warnings     []lt.NegativeHolding
+		// postings are those the entry is replaced with, when not the balance's
+		// credit and the debit of "Expenses".
+		postings []jt.PostingInput
 	}{
 		{name: "paid by card, with a note and a tag", balance: cardBalance, description: "Esselunga", tags: []int64{5}},
+		{
+			name: "paid from a joint account, split again", balance: jointCash,
+			postings: []jt.PostingInput{
+				{LedgerAccountID: expenses.ID, Amount: decimal.RequireFromString("6.25"), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.RequireFromString("3.75"), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: shareBen.ID, Amount: decimal.RequireFromString("2.50"), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: jointCash.ID, Amount: decimal.RequireFromString("12.50"), Side: model.PostingCredit},
+			},
+		},
 		{name: "paid from cash, without a note", balance: cash},
 		{name: "an entry that was a trade", balance: cash, warnings: soldSince},
 		{name: "paid to a shop, set or changed", balance: cardBalance, counterparty: shop},
@@ -55,6 +67,9 @@ func (s *WorkflowUnitTestSuite) TestUpdateExpense() {
 					{LedgerAccountID: expenses.ID, Amount: decimal.RequireFromString("12.50"), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
 					{LedgerAccountID: tc.balance.ID, Amount: decimal.RequireFromString("12.50"), Side: model.PostingCredit},
 				},
+			}
+			if tc.postings != nil {
+				want.Postings = tc.postings
 			}
 			if tc.description != "" {
 				want.Description = ptr.NewPtr(tc.description)

@@ -5,6 +5,7 @@ package transactions
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	act "github.com/logicorg/ivfs/finance/common/types/accounttypes"
@@ -32,8 +33,8 @@ type movement struct {
 	// fromCategory and toCategory classify the posting of that side, which is
 	// then on "Income" or "Expenses". Zero is no category.
 	fromCategory, toCategory int64
-	// splits are debited besides to, out of amount, so to receives what they
-	// leave of it.
+	// splits are booked besides to and from, out of amount: to receives what
+	// the debits leave of it, and from gives what the credits leave.
 	splits      []split
 	amount      decimal.Decimal
 	occurredAt  time.Time
@@ -45,11 +46,14 @@ type movement struct {
 	counterpartyID *int64
 }
 
-// split is part of a movement's amount debited on an account of its own,
-// under a category.
+// split is part of a movement's amount booked on an account of its own, under
+// a category or none.
 type split struct {
 	account, category int64
 	amount            decimal.Decimal
+	// side is debit for a part taken out of what to receives, and credit for
+	// one taken out of what from gives.
+	side model.PostingSide
 }
 
 // retrieveLedgerAccounts retrieves the given ledger accounts concurrently.
@@ -105,18 +109,27 @@ func categorized(ctx workflow.Context, balanceID, categoryID int64, kind model.L
 }
 
 // entry is the movement as one journal entry, crediting the account the money
-// leaves and debiting the one it reaches, and each split.
+// leaves and debiting the one it reaches, and booking each split. A posting of
+// nothing, which a co-owner's part can round to, is left out.
 func (m movement) entry() jt.PostJournalEntryInput {
-	reaching := m.amount
-	splits := make([]jt.PostingInput, len(m.splits))
-	for i, split := range m.splits {
-		reaching = reaching.Sub(split.amount)
-		splits[i] = jt.PostingInput{LedgerAccountID: split.account, Amount: split.amount, Side: model.PostingDebit, CategoryID: categoryOf(split.category)}
+	reaching, leaving := m.amount, m.amount
+	var debits, credits []jt.PostingInput
+	for _, split := range m.splits {
+		posting := jt.PostingInput{LedgerAccountID: split.account, Amount: split.amount, Side: split.side, CategoryID: categoryOf(split.category)}
+		if split.side == model.PostingCredit {
+			leaving = leaving.Sub(split.amount)
+			credits = append(credits, posting)
+		} else {
+			reaching = reaching.Sub(split.amount)
+			debits = append(debits, posting)
+		}
 	}
 
 	postings := []jt.PostingInput{{LedgerAccountID: m.to, Amount: reaching, Side: model.PostingDebit, CategoryID: categoryOf(m.toCategory)}}
-	postings = append(postings, splits...)
-	postings = append(postings, jt.PostingInput{LedgerAccountID: m.from, Amount: m.amount, Side: model.PostingCredit, CategoryID: categoryOf(m.fromCategory)})
+	postings = append(postings, debits...)
+	postings = append(postings, jt.PostingInput{LedgerAccountID: m.from, Amount: leaving, Side: model.PostingCredit, CategoryID: categoryOf(m.fromCategory)})
+	postings = append(postings, credits...)
+	postings = slices.DeleteFunc(postings, func(posting jt.PostingInput) bool { return posting.Amount.IsZero() })
 	input := jt.PostJournalEntryInput{
 		IdempotencyKey: m.kind + ":" + m.idempotencyKey,
 		OccurredAt:     m.occurredAt,
@@ -184,7 +197,7 @@ func expenseSplits(ctx workflow.Context, splits []tt.Split, currencyID int64) ([
 		if err != nil {
 			return nil, err
 		}
-		resolved[i] = split{account: account, category: s.CategoryID, amount: s.Amount}
+		resolved[i] = split{account: account, category: s.CategoryID, amount: s.Amount, side: model.PostingDebit}
 	}
 	return resolved, nil
 }

@@ -18,7 +18,11 @@ type PostingInput struct {
 	Amount          decimal.Decimal   `json:"amount"`
 	Side            model.PostingSide `json:"side"`
 	// CategoryID classifies a posting to an income or expense account, and is
-	// nil on any other posting and on an uncategorized one.
+	// nil on an uncategorized one. On a co-owner's share balance it is the
+	// category of the line their part was split from, so the entry can be read
+	// back; it is nil on any other posting. A total by category must count only
+	// income and expense accounts, or it counts the co-owners' parts as the
+	// person's.
 	CategoryID *int64 `json:"categoryId,omitempty"`
 }
 

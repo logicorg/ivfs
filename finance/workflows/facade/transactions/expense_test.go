@@ -10,6 +10,7 @@ import (
 	tt "github.com/logicorg/ivfs/finance/common/types/transactiontypes"
 	ledgeraccountswf "github.com/logicorg/ivfs/finance/workflows/ledger/accounts"
 	categorieswf "github.com/logicorg/ivfs/finance/workflows/ledger/categories"
+	coownerswf "github.com/logicorg/ivfs/finance/workflows/ledger/coowners"
 	journalwf "github.com/logicorg/ivfs/finance/workflows/ledger/journal"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/logicorg/ivfs/pkg/ptr"
@@ -137,6 +138,124 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense_Lines() {
 	}
 }
 
+// TestRecordExpense_Joint checks that an expense paid from a joint account's
+// balance debits each co-owner's share balance with their part, rounded
+// half-even, and "Expenses" with the rest, splitting each line on its own and
+// putting its category on every part, and that one paid from a share balance
+// is not split.
+func (s *WorkflowUnitTestSuite) TestRecordExpense_Joint() {
+	occurredAt := time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name     string
+		balance  *model.LedgerAccount
+		amount   string
+		category *model.Category
+		lines    []tt.Split
+		want     []jt.PostingInput
+	}{
+		{
+			name: "groceries, shared", balance: jointCash, amount: "100", category: groceries,
+			want: []jt.PostingInput{
+				{LedgerAccountID: expenses.ID, Amount: decimal.NewFromInt(50), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.NewFromInt(30), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: shareBen.ID, Amount: decimal.NewFromInt(20), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: jointCash.ID, Amount: decimal.NewFromInt(100), Side: model.PostingCredit},
+			},
+		},
+		{
+			name: "five cents, Ben's part rounded away", balance: jointCash, amount: "0.05", category: groceries,
+			want: []jt.PostingInput{
+				{LedgerAccountID: expenses.ID, Amount: decimal.RequireFromString("0.03"), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.RequireFromString("0.02"), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: jointCash.ID, Amount: decimal.RequireFromString("0.05"), Side: model.PostingCredit},
+			},
+		},
+		{
+			name: "a cent, all the person's", balance: jointCash, amount: "0.01", category: groceries,
+			want: []jt.PostingInput{
+				{LedgerAccountID: expenses.ID, Amount: decimal.RequireFromString("0.01"), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: jointCash.ID, Amount: decimal.RequireFromString("0.01"), Side: model.PostingCredit},
+			},
+		},
+		{
+			name: "two lines, each split", balance: jointCash, amount: "12.50",
+			lines: []tt.Split{{CategoryID: groceries.ID, Amount: decimal.NewFromInt(10)}, {CategoryID: oldHobby.ID, Amount: decimal.RequireFromString("2.50")}},
+			want: []jt.PostingInput{
+				{LedgerAccountID: expenses.ID, Amount: decimal.NewFromInt(5), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.NewFromInt(3), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: shareBen.ID, Amount: decimal.NewFromInt(2), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: expenses.ID, Amount: decimal.RequireFromString("1.25"), Side: model.PostingDebit, CategoryID: ptr.Int64(oldHobby.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.RequireFromString("0.75"), Side: model.PostingDebit, CategoryID: ptr.Int64(oldHobby.ID)},
+				{LedgerAccountID: shareBen.ID, Amount: decimal.RequireFromString("0.50"), Side: model.PostingDebit, CategoryID: ptr.Int64(oldHobby.ID)},
+				{LedgerAccountID: jointCash.ID, Amount: decimal.RequireFromString("12.50"), Side: model.PostingCredit},
+			},
+		},
+		{
+			name: "two lines of five cents, rounded each", balance: jointCash, amount: "0.10",
+			lines: []tt.Split{{CategoryID: groceries.ID, Amount: decimal.RequireFromString("0.05")}, {CategoryID: oldHobby.ID, Amount: decimal.RequireFromString("0.05")}},
+			want: []jt.PostingInput{
+				{LedgerAccountID: expenses.ID, Amount: decimal.RequireFromString("0.03"), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.RequireFromString("0.02"), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: expenses.ID, Amount: decimal.RequireFromString("0.03"), Side: model.PostingDebit, CategoryID: ptr.Int64(oldHobby.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.RequireFromString("0.02"), Side: model.PostingDebit, CategoryID: ptr.Int64(oldHobby.ID)},
+				{LedgerAccountID: jointCash.ID, Amount: decimal.RequireFromString("0.10"), Side: model.PostingCredit},
+			},
+		},
+		{
+			// Split one by one, each five cents would be 0.03 the person's, 0.02
+			// Anna's, and nothing Ben's.
+			name: "lines of one category, merged before the split", balance: jointCash, amount: "0.20",
+			lines: []tt.Split{
+				{CategoryID: groceries.ID, Amount: decimal.RequireFromString("0.05")}, {CategoryID: oldHobby.ID, Amount: decimal.RequireFromString("0.05")},
+				{CategoryID: oldHobby.ID, Amount: decimal.RequireFromString("0.05")}, {CategoryID: groceries.ID, Amount: decimal.RequireFromString("0.05")},
+			},
+			want: []jt.PostingInput{
+				{LedgerAccountID: expenses.ID, Amount: decimal.RequireFromString("0.05"), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.RequireFromString("0.03"), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: shareBen.ID, Amount: decimal.RequireFromString("0.02"), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: expenses.ID, Amount: decimal.RequireFromString("0.05"), Side: model.PostingDebit, CategoryID: ptr.Int64(oldHobby.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.RequireFromString("0.03"), Side: model.PostingDebit, CategoryID: ptr.Int64(oldHobby.ID)},
+				{LedgerAccountID: shareBen.ID, Amount: decimal.RequireFromString("0.02"), Side: model.PostingDebit, CategoryID: ptr.Int64(oldHobby.ID)},
+				{LedgerAccountID: jointCash.ID, Amount: decimal.RequireFromString("0.20"), Side: model.PostingCredit},
+			},
+		},
+		{
+			name: "paid from a share balance, not split", balance: shareAnna, amount: "40", category: groceries,
+			want: []jt.PostingInput{
+				{LedgerAccountID: expenses.ID, Amount: decimal.NewFromInt(40), Side: model.PostingDebit, CategoryID: ptr.Int64(groceries.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.NewFromInt(40), Side: model.PostingCredit},
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			env := s.NewTestWorkflowEnvironment()
+			mockLedgerAccounts(env)
+			mockCategories(env)
+			want := jt.PostJournalEntryInput{IdempotencyKey: "expense:3f2a", OccurredAt: occurredAt, Postings: tc.want}
+			env.OnWorkflow(journalwf.PostJournalEntry, mock.Anything, entry(want)).
+				Return(&jt.PostJournalEntryResult{JournalEntryID: 41}, nil).Once()
+
+			input := tt.RecordExpenseInput{
+				IdempotencyKey: "3f2a", BalanceLedgerAccountID: tc.balance.ID,
+				Amount: decimal.RequireFromString(tc.amount), OccurredAt: occurredAt, Lines: tc.lines,
+			}
+			if tc.category != nil {
+				input.CategoryID = tc.category.ID
+			}
+			env.ExecuteWorkflow(RecordExpense, input)
+
+			require.NoError(s.T(), env.GetWorkflowError())
+			var got *tt.RecordResult
+			require.NoError(s.T(), env.GetWorkflowResult(&got))
+			require.Equal(s.T(), &tt.RecordResult{JournalEntryID: 41}, got)
+			env.AssertExpectations(s.T())
+		})
+	}
+}
+
 // TestRecordExpense_Errors checks that an invalid request, or a balance or a
 // category that cannot play its role, fails before anything is posted, since
 // PostJournalEntry is mocked only where a case reaches it, and that a failing
@@ -155,7 +274,9 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense_Errors() {
 		accountErr, postErr string
 		// counterpartyErr is what CreateCounterparty fails with, when reached.
 		counterpartyErr string
-		wantError       string
+		// shareBalancesErr is what ListShareBalances fails with.
+		shareBalancesErr string
+		wantError        string
 	}{
 		{name: "an invalid request", balance: cash.ID, category: groceries.ID, wantError: "validation error"},
 		{name: "a balance that is a shared account", key: "3f2a", balance: income.ID, category: groceries.ID, wantError: `invalid parameter: "Income" is not a balance`},
@@ -174,6 +295,10 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense_Errors() {
 		{name: "an unknown account", key: "3f2a", balance: 999, category: groceries.ID, unknownAccount: 999, wantError: "retrieve ledger account 999"},
 		{name: "an unknown category", key: "3f2a", balance: cash.ID, category: 999, unknownCategory: 999, wantError: "retrieve category 999"},
 		{name: "a shared account that cannot be found", key: "3f2a", balance: cash.ID, category: groceries.ID, accountErr: "resource Currency with ID: 1 is closed", wantError: "find the Expenses account of currency 1"},
+		{
+			name: "a joint account whose co-owner has no share balance", key: "3f2a", balance: jointCash.ID, category: groceries.ID,
+			shareBalancesErr: "co-owner Ben has no share balance", wantError: "co-owner Ben has no share balance",
+		},
 		{name: "a counterparty that cannot be created", key: "3f2a", balance: cash.ID, category: groceries.ID, counterpartyErr: "insert counterparty: connection reset", wantError: `counterparty "Esselunga"`},
 		{name: "a failed posting", key: "3f2a", balance: cash.ID, category: groceries.ID, postErr: "resource LedgerAccount with ID: 100 is closed", wantError: "resource LedgerAccount with ID: 100 is closed"},
 	}
@@ -194,6 +319,9 @@ func (s *WorkflowUnitTestSuite) TestRecordExpense_Errors() {
 			}
 			if tc.postErr != "" {
 				env.OnWorkflow(journalwf.PostJournalEntry, mock.Anything, mock.Anything).Return(nil, errors.New(tc.postErr))
+			}
+			if tc.shareBalancesErr != "" {
+				env.OnWorkflow(coownerswf.ListShareBalances, mock.Anything, mock.Anything).Return(nil, errors.New(tc.shareBalancesErr))
 			}
 			// The shop is named in every case, so one refused by the checks shows
 			// it creates no counterparty.

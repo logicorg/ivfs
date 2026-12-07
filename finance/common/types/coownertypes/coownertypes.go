@@ -110,3 +110,36 @@ type ListCoOwnersResult struct {
 	// CoOwners are ordered by counterparty name, with the counterparty joined.
 	CoOwners []model.FinancialAccountCoOwner `json:"coOwners"`
 }
+
+// ListShareBalancesParams names the balance an amount is split from.
+type ListShareBalancesParams struct {
+	// BalanceLedgerAccountID is the balance, a ledger account.
+	BalanceLedgerAccountID int64 `json:"balanceLedgerAccountId"`
+}
+
+// Validate checks that the params name a balance.
+func (p *ListShareBalancesParams) Validate() error {
+	if p.BalanceLedgerAccountID <= 0 {
+		return internalerrors.ErrMissingRequiredParameter{Parameters: []string{"BalanceLedgerAccountID"}}
+	}
+	return nil
+}
+
+// ShareBalance is a co-owner's share balance, with the share of the account
+// they own.
+type ShareBalance struct {
+	// LedgerAccountID is the share balance.
+	LedgerAccountID int64 `json:"ledgerAccountId"`
+	// Share is the fraction of the account the co-owner owns.
+	Share decimal.Decimal `json:"share"`
+}
+
+// ListShareBalancesResult holds what an amount on a balance is split onto.
+type ListShareBalancesResult struct {
+	// ShareBalances are ordered by co-owner name, none when an amount on the
+	// balance is not split.
+	ShareBalances []ShareBalance `json:"shareBalances"`
+	// Precision is the number of decimals of the balance's currency, to which
+	// each co-owner's part is rounded.
+	Precision int32 `json:"precision"`
+}

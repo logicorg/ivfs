@@ -8,7 +8,9 @@ import (
 
 // RecordIncome records money from an income category arriving in a balance:
 // "Income" in the balance's currency is credited, with the category on that
-// posting, and the balance debited (ADR 0008). A cashback paid onto a card
+// posting, and the balance debited (ADR 0008). Arriving in a joint account, it
+// is split by the account's ratio: every co-owner's share balance is credited
+// their part, and "Income" the person's. A cashback paid onto a card
 // debits a liability, so the amount owed shrinks. A named counterparty is
 // retrieved, or created, and set on the entry. It fails with
 // ErrInvalidParameter, writing nothing, when the balance is not a balance or
@@ -34,12 +36,7 @@ func incomeMovement(ctx workflow.Context, input tt.RecordIncomeInput) (movement,
 	if err != nil {
 		return movement{}, err
 	}
-	counterpartyID, err := counterpartyOf(ctx, input.Counterparty)
-	if err != nil {
-		return movement{}, err
-	}
-
-	return movement{
+	m, err := splitByOwners(ctx, movement{
 		kind:           "income",
 		idempotencyKey: input.IdempotencyKey,
 		from:           income,
@@ -49,6 +46,13 @@ func incomeMovement(ctx workflow.Context, input tt.RecordIncomeInput) (movement,
 		occurredAt:     input.OccurredAt,
 		description:    input.Description,
 		tagIDs:         input.TagIDs,
-		counterpartyID: counterpartyID,
-	}, nil
+	}, balance.ID, model.PostingCredit)
+	if err != nil {
+		return movement{}, err
+	}
+	m.counterpartyID, err = counterpartyOf(ctx, input.Counterparty)
+	if err != nil {
+		return movement{}, err
+	}
+	return m, nil
 }

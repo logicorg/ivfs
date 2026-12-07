@@ -10,6 +10,7 @@ import (
 	tt "github.com/logicorg/ivfs/finance/common/types/transactiontypes"
 	ledgeraccountswf "github.com/logicorg/ivfs/finance/workflows/ledger/accounts"
 	categorieswf "github.com/logicorg/ivfs/finance/workflows/ledger/categories"
+	coownerswf "github.com/logicorg/ivfs/finance/workflows/ledger/coowners"
 	journalwf "github.com/logicorg/ivfs/finance/workflows/ledger/journal"
 	"github.com/logicorg/ivfs/pkg/model"
 	"github.com/logicorg/ivfs/pkg/ptr"
@@ -80,6 +81,68 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome() {
 	}
 }
 
+// TestRecordIncome_Joint checks that an income arriving in a joint account's
+// balance credits each co-owner's share balance with their part, rounded
+// half-even, and "Income" with the rest, and that one arriving in a share
+// balance is not split.
+func (s *WorkflowUnitTestSuite) TestRecordIncome_Joint() {
+	occurredAt := time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name    string
+		balance *model.LedgerAccount
+		amount  string
+		want    []jt.PostingInput
+	}{
+		{
+			name: "a salary, shared", balance: jointCash, amount: "100",
+			want: []jt.PostingInput{
+				{LedgerAccountID: jointCash.ID, Amount: decimal.NewFromInt(100), Side: model.PostingDebit},
+				{LedgerAccountID: income.ID, Amount: decimal.NewFromInt(50), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.NewFromInt(30), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
+				{LedgerAccountID: shareBen.ID, Amount: decimal.NewFromInt(20), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
+			},
+		},
+		{
+			name: "five cents, Ben's part rounded away", balance: jointCash, amount: "0.05",
+			want: []jt.PostingInput{
+				{LedgerAccountID: jointCash.ID, Amount: decimal.RequireFromString("0.05"), Side: model.PostingDebit},
+				{LedgerAccountID: income.ID, Amount: decimal.RequireFromString("0.03"), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.RequireFromString("0.02"), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
+			},
+		},
+		{
+			name: "arriving in a share balance, not split", balance: shareAnna, amount: "100",
+			want: []jt.PostingInput{
+				{LedgerAccountID: shareAnna.ID, Amount: decimal.NewFromInt(100), Side: model.PostingDebit},
+				{LedgerAccountID: income.ID, Amount: decimal.NewFromInt(100), Side: model.PostingCredit, CategoryID: ptr.Int64(salary.ID)},
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		s.Run(tc.name, func() {
+			env := s.NewTestWorkflowEnvironment()
+			mockLedgerAccounts(env)
+			mockCategories(env)
+			want := jt.PostJournalEntryInput{IdempotencyKey: "income:77ab", OccurredAt: occurredAt, Postings: tc.want}
+			env.OnWorkflow(journalwf.PostJournalEntry, mock.Anything, entry(want)).
+				Return(&jt.PostJournalEntryResult{JournalEntryID: 43}, nil).Once()
+
+			env.ExecuteWorkflow(RecordIncome, tt.RecordIncomeInput{
+				IdempotencyKey: "77ab", BalanceLedgerAccountID: tc.balance.ID, CategoryID: salary.ID,
+				Amount: decimal.RequireFromString(tc.amount), OccurredAt: occurredAt,
+			})
+
+			require.NoError(s.T(), env.GetWorkflowError())
+			var got *tt.RecordResult
+			require.NoError(s.T(), env.GetWorkflowResult(&got))
+			require.Equal(s.T(), &tt.RecordResult{JournalEntryID: 43}, got)
+			env.AssertExpectations(s.T())
+		})
+	}
+}
+
 // TestRecordIncome_Errors checks that an invalid request, or a balance or a
 // category that cannot play its role, fails before anything is posted, since
 // PostJournalEntry is mocked only where a case reaches it, and that a failing
@@ -97,7 +160,9 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome_Errors() {
 		accountErr, postErr string
 		// counterpartyErr is what CreateCounterparty fails with, when reached.
 		counterpartyErr string
-		wantError       string
+		// shareBalancesErr is what ListShareBalances fails with.
+		shareBalancesErr string
+		wantError        string
 	}{
 		{name: "an invalid request", balance: cash.ID, category: salary.ID, wantError: "validation error"},
 		{name: "a balance that is a shared account", key: "77ab", balance: expenses.ID, category: salary.ID, wantError: `invalid parameter: "Expenses" is not a balance`},
@@ -106,6 +171,10 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome_Errors() {
 		{name: "an unknown account", key: "77ab", balance: 999, category: salary.ID, unknownAccount: 999, wantError: "retrieve ledger account 999"},
 		{name: "an unknown category", key: "77ab", balance: cash.ID, category: 999, unknownCategory: 999, wantError: "retrieve category 999"},
 		{name: "a shared account that cannot be found", key: "77ab", balance: cash.ID, category: salary.ID, accountErr: "resource Currency with ID: 1 is closed", wantError: "find the Income account of currency 1"},
+		{
+			name: "a joint account whose co-owner has no share balance", key: "77ab", balance: jointCash.ID, category: salary.ID,
+			shareBalancesErr: "co-owner Ben has no share balance", wantError: "co-owner Ben has no share balance",
+		},
 		{name: "a counterparty that cannot be created", key: "77ab", balance: cash.ID, category: salary.ID, counterpartyErr: "insert counterparty: connection reset", wantError: `counterparty "Esselunga"`},
 		{name: "a failed posting", key: "77ab", balance: cash.ID, category: salary.ID, postErr: "resource LedgerAccount with ID: 100 is closed", wantError: "resource LedgerAccount with ID: 100 is closed"},
 	}
@@ -126,6 +195,9 @@ func (s *WorkflowUnitTestSuite) TestRecordIncome_Errors() {
 			}
 			if tc.postErr != "" {
 				env.OnWorkflow(journalwf.PostJournalEntry, mock.Anything, mock.Anything).Return(nil, errors.New(tc.postErr))
+			}
+			if tc.shareBalancesErr != "" {
+				env.OnWorkflow(coownerswf.ListShareBalances, mock.Anything, mock.Anything).Return(nil, errors.New(tc.shareBalancesErr))
 			}
 			// The shop is named in every case, so one refused by the checks shows
 			// it creates no counterparty.

@@ -10,11 +10,13 @@ import (
 // balance is credited and "Expenses" in its currency debited, with the
 // category on that posting (ADR 0008). A payment spent on several things gives
 // lines instead of a category, and "Expenses" is debited once per line, in the
-// one entry. Paying by card credits a liability, so the amount owed grows. A
-// named counterparty is retrieved, or created, and set on the entry. It fails
-// with ErrInvalidParameter, writing nothing, when the balance is not a balance
-// or the category is not an expense one. A repeated idempotency key returns
-// the entry first posted with it, counterparty included.
+// one entry. Paid from a joint account, each line is split by the account's
+// ratio: every co-owner's share balance is debited their part, and "Expenses"
+// the person's. Paying by card credits a liability, so the amount owed grows.
+// A named counterparty is retrieved, or created, and set on the entry. It
+// fails with ErrInvalidParameter, writing nothing, when the balance is not a
+// balance or the category is not an expense one. A repeated idempotency key
+// returns the entry first posted with it, counterparty included.
 func RecordExpense(ctx workflow.Context, input tt.RecordExpenseInput) (*tt.RecordResult, error) {
 	if err := input.Validate(); err != nil {
 		return nil, err
@@ -44,12 +46,7 @@ func expenseMovement(ctx workflow.Context, input tt.RecordExpenseInput) (movemen
 	if err != nil {
 		return movement{}, err
 	}
-	counterpartyID, err := counterpartyOf(ctx, input.Counterparty)
-	if err != nil {
-		return movement{}, err
-	}
-
-	return movement{
+	m, err := splitByOwners(ctx, movement{
 		kind:           "expense",
 		idempotencyKey: input.IdempotencyKey,
 		from:           balance.ID,
@@ -60,6 +57,13 @@ func expenseMovement(ctx workflow.Context, input tt.RecordExpenseInput) (movemen
 		occurredAt:     input.OccurredAt,
 		description:    input.Description,
 		tagIDs:         input.TagIDs,
-		counterpartyID: counterpartyID,
-	}, nil
+	}, balance.ID, model.PostingDebit)
+	if err != nil {
+		return movement{}, err
+	}
+	m.counterpartyID, err = counterpartyOf(ctx, input.Counterparty)
+	if err != nil {
+		return movement{}, err
+	}
+	return m, nil
 }
