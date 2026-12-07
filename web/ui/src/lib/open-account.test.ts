@@ -10,7 +10,9 @@ const revolut: OpenAccountFormValues = {
   accountName: "",
   currencies: [{ code: "EUR", openingBalance: "1200.50" }],
   openingBalancesAt: "",
+  coOwners: [],
 }
+const joint: OpenAccountFormValues = { ...revolut, coOwners: [{ name: "Anna", share: "0.5" }] }
 
 describe("openAccountForm", () => {
   const cases: { name: string; values: OpenAccountFormValues; wantErrors: string[] }[] = [
@@ -28,6 +30,23 @@ describe("openAccountForm", () => {
       wantErrors: ["currencies.0.openingBalance"],
     },
     { name: "no currencies", values: { ...revolut, currencies: [] }, wantErrors: ["currencies"] },
+    { name: "a joint account", values: joint, wantErrors: [] },
+    {
+      name: "two co-owners leaving the person a part",
+      values: { ...revolut, coOwners: [{ name: "Anna", share: ".3" }, { name: "Ben", share: "0.25" }] },
+      wantErrors: [],
+    },
+    { name: "a co-owner with no name", values: { ...joint, coOwners: [{ name: " ", share: "0.5" }] }, wantErrors: ["coOwners.0.name"] },
+    {
+      name: "shares that are not a fraction below 1",
+      values: { ...revolut, coOwners: [{ name: "Anna", share: "1" }, { name: "Ben", share: "0" }, { name: "Cleo", share: "50%" }] },
+      wantErrors: ["coOwners.0.share", "coOwners.1.share", "coOwners.2.share"],
+    },
+    {
+      name: "shares that leave the person nothing",
+      values: { ...revolut, coOwners: [{ name: "Anna", share: "0.5" }, { name: "Ben", share: "0.50" }] },
+      wantErrors: ["coOwners"],
+    },
   ]
 
   for (const { name, values, wantErrors } of cases) {
@@ -54,6 +73,21 @@ describe("newAccountForm", () => {
       name: "a real asset with no institution leaves it to the gateway",
       values: { ...revolut, type: "real_asset", institutionName: "", accountName: "Home" },
       want: { type: "real_asset", accountName: "Home", currencies: [{ code: "EUR", openingBalance: "1200.50" }] },
+    },
+    {
+      name: "a joint account with its co-owners",
+      values: joint,
+      want: {
+        type: "bank",
+        institutionName: "Revolut",
+        currencies: [{ code: "EUR", openingBalance: "1200.50" }],
+        coOwners: [{ name: "Anna", share: "0.5" }],
+      },
+    },
+    {
+      name: "co-owners dropped from a type that cannot be joint",
+      values: { ...joint, type: "brokerage" },
+      want: { type: "brokerage", institutionName: "Revolut", currencies: [{ code: "EUR", openingBalance: "1200.50" }] },
     },
     {
       name: "the day as its start in the browser's time zone",

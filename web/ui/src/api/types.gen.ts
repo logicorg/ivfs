@@ -170,6 +170,10 @@ export type Balance = {
      */
     balance: string;
     closed: boolean;
+    /**
+     * the co-owner whose share balance of a joint account this is; absent on every other balance
+     */
+    coOwnerId?: number;
     currencyCode: string;
     currencyId: number;
     kind: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
@@ -967,6 +971,10 @@ export type Posting = {
     amount: string;
     categoryId?: number;
     categoryName?: string;
+    /**
+     * the co-owner whose share balance the ledger account is; absent on every other ledger account
+     */
+    coOwnerId?: number;
     currencyId: number;
     kind: 'asset' | 'liability' | 'equity' | 'income' | 'expense';
     ledgerAccountId: number;

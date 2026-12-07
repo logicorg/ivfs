@@ -19,8 +19,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { FieldError, FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field"
-import { newAccountForm, openAccountForm, type OpenAccountFormValues } from "@/lib/open-account"
+import { FieldDescription, FieldError, FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field"
+import { canBeJoint, newAccountForm, openAccountForm, type OpenAccountFormValues } from "@/lib/open-account"
 
 const accountTypes = [
   { value: "bank", label: "Bank account" },
@@ -71,9 +71,11 @@ function OpenAccountForm({ onDone }: { onDone: () => void }) {
       accountName: "",
       currencies: [{ code: "", openingBalance: "" }],
       openingBalancesAt: "",
+      coOwners: [],
     },
   })
   const rows = useFieldArray({ control: form.control, name: "currencies" })
+  const coOwners = useFieldArray({ control: form.control, name: "coOwners" })
   const type = useWatch({ control: form.control, name: "type" })
   // unconfirmed is the form whose institution was not found, waiting for
   // the person to confirm that it should be created.
@@ -139,7 +141,14 @@ function OpenAccountForm({ onDone }: { onDone: () => void }) {
               id="type"
               label="Type"
               value={field.value}
-              onChange={field.onChange}
+              onChange={(value) => {
+                field.onChange(value)
+                // Co-owners the type cannot have would block the form with
+                // errors on fields it hides.
+                if (!canBeJoint(value)) {
+                  coOwners.replace([])
+                }
+              }}
               options={accountTypes}
               error={fieldState.error}
             />
@@ -223,6 +232,50 @@ function OpenAccountForm({ onDone }: { onDone: () => void }) {
             Add a currency
           </Button>
         </FieldSet>
+        {canBeJoint(type) && (
+          <FieldSet>
+            <FieldLegend variant="label">Co-owners</FieldLegend>
+            <FieldDescription>
+              Everyone else who owns part of a joint account, with the fraction they own; you own the rest. They cannot be
+              changed once the account is open.
+            </FieldDescription>
+            {coOwners.fields.map((row, index) => (
+              <div key={row.id} className="flex items-start gap-2">
+                <div className="flex-1">
+                  <TextField
+                    label="Name"
+                    placeholder="Anna"
+                    autoComplete="off"
+                    error={form.formState.errors.coOwners?.[index]?.name}
+                    {...form.register(`coOwners.${index}.name`)}
+                  />
+                </div>
+                <div className="w-28">
+                  <TextField
+                    label="Share"
+                    placeholder="0.5"
+                    inputMode="decimal"
+                    error={form.formState.errors.coOwners?.[index]?.share}
+                    {...form.register(`coOwners.${index}.share`)}
+                  />
+                </div>
+                <Button type="button" variant="ghost" size="sm" className="mt-7" onClick={() => coOwners.remove(index)}>
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <FieldError errors={[form.formState.errors.coOwners?.root]} />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="self-start"
+              onClick={() => coOwners.append({ name: "", share: "" })}
+            >
+              Add a co-owner
+            </Button>
+          </FieldSet>
+        )}
         <TextField
           label="Balances as of"
           description="Today if left empty."

@@ -27,6 +27,7 @@ import {
   crossesCurrencies,
   newTransaction,
   offers,
+  ownedByCoOwner,
   pickers,
   recordTransactionForm,
   type Choice,
@@ -84,6 +85,7 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
       counterparty: "",
       tagIds: [],
       splits: [],
+      ownedBy: "",
     },
   })
   const splits = useFieldArray({ control: form.control, name: "splits" })
@@ -125,6 +127,23 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
   const crossing = crossesCurrencies(values, balances)
   const expenseCategories = categoryChoices(allCategories, "expense")
   const mutation = recording[values.type]
+  // An expense leaves its balance and an income reaches it; on a joint
+  // account's own balance the person says who owns it.
+  const balanceSide = values.type === "expense" ? "fromId" : values.type === "income" ? "toId" : undefined
+  const coOwnersOf = (id: string) => balances.find((choice) => String(choice.id) === id)?.coOwners
+  const coOwners = balanceSide && coOwnersOf(values[balanceSide])
+  const coOwned = ownedByCoOwner(values.ownedBy) !== undefined
+  // keepOwner clears an owner the newly chosen balance cannot have.
+  const keepOwner = (side: "fromId" | "toId", id: string) => {
+    if (side !== balanceSide || values.ownedBy === "") {
+      return
+    }
+    const owners = coOwnersOf(id)
+    const coOwner = ownedByCoOwner(values.ownedBy)
+    if (!owners || (coOwner !== undefined && !owners.some((owner) => owner.id === coOwner))) {
+      form.setValue("ownedBy", "")
+    }
+  }
 
   const submit = form.handleSubmit((submitted) => {
     if (crossing && submitted.toAmount === "") {
@@ -171,6 +190,7 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
                   form.resetField("fromId")
                   form.resetField("toId")
                   form.resetField("toAmount")
+                  form.setValue("ownedBy", "")
                   splits.replace([])
                 }}
                 options={typeOptions}
@@ -178,43 +198,76 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
             )}
           />
         )}
-        <Controller
-          control={form.control}
-          name="fromId"
-          render={({ field, fieldState }) => (
-            <SelectField
-              id="fromId"
-              label={sides.from.label}
-              value={field.value}
-              onChange={(fromId) => {
-                field.onChange(fromId)
-                // Only a choice the new one rules out is cleared, so the
-                // sides can be chosen in either order.
-                if (!offers(pickers(values.type, balances, allCategories, fromId).to, values.toId)) {
-                  form.resetField("toId")
+        {!(coOwned && values.type === "income") && (
+          <Controller
+            control={form.control}
+            name="fromId"
+            render={({ field, fieldState }) => (
+              <SelectField
+                id="fromId"
+                label={sides.from.label}
+                value={field.value}
+                onChange={(fromId) => {
+                  field.onChange(fromId)
+                  keepOwner("fromId", fromId)
+                  // Only a choice the new one rules out is cleared, so the
+                  // sides can be chosen in either order.
+                  if (!offers(pickers(values.type, balances, allCategories, fromId).to, values.toId)) {
+                    form.resetField("toId")
+                  }
+                }}
+                options={choiceOptions(sides.from.choices)}
+                placeholder="Choose…"
+                error={fieldState.error}
+              />
+            )}
+          />
+        )}
+        {!(coOwned && values.type === "expense") && (
+          <Controller
+            control={form.control}
+            name="toId"
+            render={({ field, fieldState }) => (
+              <SelectField
+                id="toId"
+                label={sides.to.label}
+                value={field.value}
+                onChange={(toId) => {
+                  field.onChange(toId)
+                  keepOwner("toId", toId)
+                }}
+                options={choiceOptions(sides.to.choices)}
+                placeholder="Choose…"
+                error={fieldState.error}
+              />
+            )}
+          />
+        )}
+        {coOwners && (
+          <Controller
+            control={form.control}
+            name="ownedBy"
+            render={({ field }) => (
+              <SelectField
+                id="ownedBy"
+                label="Owned by"
+                description={
+                  coOwned
+                    ? `All ${values.type === "expense" ? "spent" : "paid in"} by them, with no category: none of it is yours.`
+                    : "Shared splits it by the account's shares."
                 }
-              }}
-              options={choiceOptions(sides.from.choices)}
-              placeholder="Choose…"
-              error={fieldState.error}
-            />
-          )}
-        />
-        <Controller
-          control={form.control}
-          name="toId"
-          render={({ field, fieldState }) => (
-            <SelectField
-              id="toId"
-              label={sides.to.label}
-              value={field.value}
-              onChange={field.onChange}
-              options={choiceOptions(sides.to.choices)}
-              placeholder="Choose…"
-              error={fieldState.error}
-            />
-          )}
-        />
+                // A select cannot hold an empty value, so shared has a name.
+                value={field.value || "shared"}
+                onChange={(ownedBy) => field.onChange(ownedBy === "shared" ? "" : ownedBy)}
+                options={[
+                  { value: "shared", label: "Shared" },
+                  { value: "me", label: "Me" },
+                  ...coOwners.map((owner) => ({ value: String(owner.id), label: owner.name })),
+                ]}
+              />
+            )}
+          />
+        )}
         <TextField
           label={crossing ? "Amount that leaves" : "Amount"}
           placeholder="12.50"
@@ -232,7 +285,7 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
             {...form.register("toAmount")}
           />
         )}
-        {values.type !== "income" && (
+        {values.type !== "income" && !(coOwned && values.type === "expense") && (
           <FieldSet>
             <FieldLegend variant="label">{values.type === "expense" ? "Split" : "Charges"}</FieldLegend>
             <FieldDescription>

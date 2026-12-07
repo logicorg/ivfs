@@ -444,6 +444,7 @@ export const zOpeningBalance = z.object({
 export const zBalance = z.object({
     balance: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
     closed: z.boolean(),
+    coOwnerId: z.int().optional(),
     currencyCode: z.string(),
     currencyId: z.int(),
     kind: z.enum([
@@ -494,6 +495,7 @@ export const zPosting = z.object({
     amount: z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/),
     categoryId: z.int().optional(),
     categoryName: z.string().optional(),
+    coOwnerId: z.int().optional(),
     currencyId: z.int(),
     kind: z.enum([
         'asset',

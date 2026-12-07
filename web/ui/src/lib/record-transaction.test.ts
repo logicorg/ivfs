@@ -47,6 +47,7 @@ const groceries: RecordTransactionFormValues = {
   counterparty: "",
   tagIds: [],
   splits: [],
+  ownedBy: "",
 }
 
 describe("recordTransactionForm", () => {
@@ -81,6 +82,14 @@ describe("recordTransactionForm", () => {
       values: { ...groceries, type: "transfer", toAmount: "324,15" },
       wantErrors: ["toAmount"],
     },
+    { name: "an expense all the person's", values: { ...groceries, ownedBy: "me", toId: "" }, wantErrors: ["toId"] },
+    { name: "a co-owner's withdrawal, with no category", values: { ...groceries, ownedBy: "4", toId: "" }, wantErrors: [] },
+    {
+      name: "a co-owner's deposit, with no category",
+      values: { ...groceries, type: "income", fromId: "", toId: "100", ownedBy: "4" },
+      wantErrors: [],
+    },
+    { name: "a co-owner's withdrawal still needs its balance", values: { ...groceries, ownedBy: "4", fromId: "" }, wantErrors: ["fromId"] },
   ]
 
   for (const { name, values, wantErrors } of cases) {
@@ -142,6 +151,36 @@ describe("balanceChoices", () => {
         { financialAccountId: 2, balances: [balance(105, "Old bank", "EUR")] },
       ],
       want: [{ id: 100, label: "Revolut · Cash", currencyCode: "EUR" }],
+    },
+    {
+      name: "a joint account's own balance carries its co-owners, and a share balance none",
+      accounts: [
+        {
+          ...account(1, "Joint"),
+          coOwners: [
+            { counterpartyId: 4, name: "Anna", share: "0.3" },
+            { counterpartyId: 5, name: "Ben", share: "0.2" },
+          ],
+        },
+      ],
+      balances: [
+        {
+          financialAccountId: 1,
+          balances: [balance(100, "Joint", "EUR"), balance(106, "Share: Anna", "EUR", { kind: "liability", coOwnerId: 4 })],
+        },
+      ],
+      want: [
+        {
+          id: 100,
+          label: "Revolut · Joint",
+          currencyCode: "EUR",
+          coOwners: [
+            { id: 4, name: "Anna" },
+            { id: 5, name: "Ben" },
+          ],
+        },
+        { id: 106, label: "Revolut · Joint · Share: Anna", currencyCode: "EUR" },
+      ],
     },
     {
       name: "an account whose balances have not loaded",
@@ -285,6 +324,59 @@ describe("crossesCurrencies", () => {
 describe("newTransaction", () => {
   const now = new Date("2026-10-04T08:30:00Z")
   const cases: { name: string; values: RecordTransactionFormValues; crossing: boolean; want: TransactionRequest }[] = [
+    {
+      name: "an expense on a joint account, all the person's",
+      values: { ...groceries, ownedBy: "me" },
+      crossing: false,
+      want: {
+        type: "expense",
+        body: {
+          idempotencyKey: "3f2a",
+          balanceLedgerAccountId: 100,
+          categoryId: 200,
+          amount: "12.50",
+          occurredAt: "2026-10-04T08:30:00.000Z",
+          ownedByMe: true,
+        },
+      },
+    },
+    {
+      name: "a split expense on a joint account, all the person's",
+      values: { ...groceries, ownedBy: "me", splits: [{ categoryId: "201", amount: "4.5" }] },
+      crossing: false,
+      want: {
+        type: "expense",
+        body: {
+          idempotencyKey: "3f2a",
+          balanceLedgerAccountId: 100,
+          amount: "12.50",
+          occurredAt: "2026-10-04T08:30:00.000Z",
+          lines: [
+            { categoryId: 200, amount: "8" },
+            { categoryId: 201, amount: "4.5" },
+          ],
+          ownedByMe: true,
+        },
+      },
+    },
+    {
+      name: "a co-owner's withdrawal drops the category and splits it hid",
+      values: { ...groceries, ownedBy: "4", splits: [{ categoryId: "201", amount: "4.5" }] },
+      crossing: false,
+      want: {
+        type: "expense",
+        body: { idempotencyKey: "3f2a", balanceLedgerAccountId: 100, amount: "12.50", occurredAt: "2026-10-04T08:30:00.000Z", ownedByCoOwnerId: 4 },
+      },
+    },
+    {
+      name: "a co-owner's deposit drops the category it hid",
+      values: { ...groceries, type: "income", fromId: "210", toId: "100", ownedBy: "4" },
+      crossing: false,
+      want: {
+        type: "income",
+        body: { idempotencyKey: "3f2a", balanceLedgerAccountId: 100, amount: "12.50", occurredAt: "2026-10-04T08:30:00.000Z", ownedByCoOwnerId: 4 },
+      },
+    },
     {
       name: "an expense, now, with no note",
       values: groceries,
