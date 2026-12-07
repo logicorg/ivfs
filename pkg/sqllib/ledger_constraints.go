@@ -42,7 +42,10 @@ func ensureLedgerConstraints(ctx context.Context, db *bun.DB) error {
 	// A posted entry has at least two postings and balances in each currency,
 	// and a category only on a posting to an account of the category's kind. A
 	// category is income or expense, so that also keeps one off every other
-	// kind of account. Nothing freezes the entry, so the check runs for every
+	// kind of account, except a co-owner's share balance: its part of a joint
+	// account's expense or income carries the line's category, so the entry
+	// can be read back, and totals by category count only income and expense
+	// accounts. Nothing freezes the entry, so the check runs for every
 	// entry a transaction touched, through the entry or through one of its
 	// postings, and at commit, when a write made of several statements is
 	// complete. An entry that is gone by then, or is not posted, has nothing to
@@ -75,7 +78,7 @@ func ensureLedgerConstraints(ctx context.Context, db *bun.DB) error {
 					SELECT 1 FROM ledger.posting p
 					JOIN ledger.ledger_account a ON a.id = p.ledger_account_id
 					JOIN ledger.category c ON c.id = p.category_id
-					WHERE p.journal_entry_id = entry_id AND c.kind <> a.kind
+					WHERE p.journal_entry_id = entry_id AND c.kind <> a.kind AND a.counterparty_id IS NULL
 				) THEN
 					RAISE EXCEPTION 'posted journal entry % has a category on an account of another kind', entry_id;
 				END IF;

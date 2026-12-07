@@ -111,6 +111,9 @@ func (s *UnitTestSuite) Test_PostEntryCategories() {
 		closed, parent bool
 		// onCash puts the category on the credit to cash, not on the expense.
 		onCash bool
+		// onShare puts it on a credit to a co-owner's share balance instead of
+		// cash.
+		onShare bool
 		// unknownID is a category id that is not a category's.
 		unknownID int64
 		wantErr   string
@@ -119,6 +122,7 @@ func (s *UnitTestSuite) Test_PostEntryCategories() {
 		{name: "an expense category on the expense", kind: model.LedgerAccountExpense},
 		{name: "an income category on the expense", kind: model.LedgerAccountIncome, wantErr: "is of kind income"},
 		{name: "an expense category on the cash", kind: model.LedgerAccountExpense, onCash: true, wantErr: "of kind asset"},
+		{name: "an expense category on a co-owner's share balance", kind: model.LedgerAccountExpense, onCash: true, onShare: true},
 		{name: "a closed category is accepted", kind: model.LedgerAccountExpense, closed: true},
 		{name: "a category with children", kind: model.LedgerAccountExpense, parent: true, wantErr: "has children"},
 		{name: "a category that does not exist", unknownID: 999999, wantErr: "Category not found"},
@@ -149,12 +153,22 @@ func (s *UnitTestSuite) Test_PostEntryCategories() {
 				categoryID = &category.ID
 			}
 
+			credited := s.debit.ID
+			if tt.onShare {
+				anna := &model.Counterparty{Name: "Anna"}
+				temporaltesting.Insert(s.T(), s.DB, anna)
+				temporaltesting.InsertCoOwners(s.T(), s.DB, model.FinancialAccountCoOwner{FinancialAccountID: s.financialAccount.ID, CounterpartyID: anna.ID, Share: decimal.RequireFromString("0.5")})
+				share := &model.LedgerAccount{CurrencyID: s.debit.CurrencyID, FinancialAccountID: &s.financialAccount.ID, CounterpartyID: &anna.ID, Name: "Share: Anna", Kind: model.LedgerAccountLiability}
+				temporaltesting.Insert(s.T(), s.DB, share)
+				credited = share.ID
+			}
+
 			input := jt.PostJournalEntryInput{
 				IdempotencyKey: tt.name,
 				OccurredAt:     time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC),
 				Postings: []jt.PostingInput{
 					{LedgerAccountID: expenses.ID, Amount: decimal.NewFromInt(10), Side: model.PostingDebit},
-					{LedgerAccountID: s.debit.ID, Amount: decimal.NewFromInt(10), Side: model.PostingCredit},
+					{LedgerAccountID: credited, Amount: decimal.NewFromInt(10), Side: model.PostingCredit},
 				},
 			}
 			categorized := 0
@@ -179,8 +193,8 @@ func (s *UnitTestSuite) Test_PostEntryCategories() {
 			var postings []model.Posting
 			require.NoError(s.T(), s.DB.NewSelect().Model(&postings).Where("journal_entry_id = ?", entryID).Order("line_number").Scan(ctx))
 			require.Len(s.T(), postings, 2)
-			require.Equal(s.T(), categoryID, postings[0].CategoryID)
-			require.Nil(s.T(), postings[1].CategoryID)
+			require.Equal(s.T(), categoryID, postings[categorized].CategoryID)
+			require.Nil(s.T(), postings[1-categorized].CategoryID)
 		})
 	}
 }
