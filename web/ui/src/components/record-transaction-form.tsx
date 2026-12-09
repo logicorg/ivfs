@@ -50,8 +50,8 @@ type RecordTransactionFormProps = {
   // transaction without it.
   correcting?: { entryId: number; occurredAt: string; values: RecordTransactionFormValues }
   // onRecorded is given the holdings a correction left negative, none when
-  // recording.
-  onRecorded: (warnings: NegativeHolding[]) => void
+  // recording, and the type of the transaction recorded.
+  onRecorded: (warnings: NegativeHolding[], type: TransactionType) => void
   // Footer holds the submit button, laid out as the form's container lays
   // out its actions.
   Footer: ComponentType<{ children: ReactNode }>
@@ -105,7 +105,7 @@ export function RecordTransactionForm({ type, correcting, onRecorded, Footer }: 
     ]) {
       void queryClient.invalidateQueries({ queryKey: [{ _id }] })
     }
-    onRecorded("warnings" in result ? (result.warnings ?? []) : [])
+    onRecorded("warnings" in result ? (result.warnings ?? []) : [], form.getValues("type"))
   }
   const recordExpense = useMutation({ ...recordExpenseMutation(), onSuccess })
   const recordIncome = useMutation({ ...recordIncomeMutation(), onSuccess })
