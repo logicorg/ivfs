@@ -1,32 +1,31 @@
 import { useState, type ReactNode } from "react"
+import { toast } from "sonner"
 
 import { RecordTransactionForm } from "@/components/record-transaction-form"
-import type { TransactionType } from "@/lib/record-transaction"
+import { recordedMessages, type TransactionType } from "@/lib/record-transaction"
 
-const copy: Record<TransactionType, { title: string; description: string; recorded: string }> = {
+const copy: Record<TransactionType, { title: string; description: string }> = {
   expense: {
     title: "Record an expense",
     description: "Money spent from one of your balances, filed under a category.",
-    recorded: "Expense recorded.",
   },
   income: {
     title: "Record an income",
     description: "Money received into one of your balances, filed under a category.",
-    recorded: "Income recorded.",
   },
   transfer: {
     title: "Record a transfer",
     description: "Money moved between two of your balances, in one currency or across two.",
-    recorded: "Transfer recorded.",
   },
 }
 
 // RecordTransactionPage records transactions of one type, one after another:
 // each recording remounts the form, which clears it and makes a new
-// idempotency key for the next.
+// idempotency key for the next, and confirms it with a toast, since the
+// cleared form alone looks the same as one never sent.
 export function RecordTransactionPage({ type }: { type: TransactionType }) {
   const [recorded, setRecorded] = useState(0)
-  const { title, description, recorded: confirmation } = copy[type]
+  const { title, description } = copy[type]
 
   return (
     <div className="flex max-w-md flex-col gap-6">
@@ -37,14 +36,12 @@ export function RecordTransactionPage({ type }: { type: TransactionType }) {
       <RecordTransactionForm
         key={recorded}
         type={type}
-        onRecorded={() => setRecorded((count) => count + 1)}
+        onRecorded={() => {
+          toast.success(recordedMessages[type])
+          setRecorded((count) => count + 1)
+        }}
         Footer={Footer}
       />
-      {recorded > 0 && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {confirmation}
-        </p>
-      )}
     </div>
   )
 }

@@ -12,6 +12,13 @@ export const transactionTypes = ["expense", "income", "transfer"] as const
 
 export type TransactionType = (typeof transactionTypes)[number]
 
+// recordedMessages confirm a recording, once the form has cleared or closed.
+export const recordedMessages: Record<TransactionType, string> = {
+  expense: "Expense recorded.",
+  income: "Income recorded.",
+  transfer: "Transfer recorded.",
+}
+
 // recordTransactionForm is the form as the person fills it in. The money
 // moves from fromId to toId, ids as the selects hold them: a balance's ledger
 // account to a category for an expense, a category to a balance for an
