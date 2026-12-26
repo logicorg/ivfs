@@ -1,6 +1,6 @@
 import type { CurrencyFlows } from "@/api"
 
-import { addDecimals, compareDecimals, negate } from "./decimal"
+import { addDecimals, compareDecimals, negate, percentOf } from "./decimal"
 import type { CurrencyPeriod } from "./period-totals"
 
 // A FlowKind is what a CashflowNode stands for: a category's row, or one of
@@ -111,6 +111,38 @@ export function cashflows(periods: CurrencyPeriod[], flows: CurrencyFlows[]): Cu
     putFlow(isPositive(left) ? "saved" : "fromSavings", left, false)
     return { currencyCode, sources, targets, total: sum(sources), gainUnknown: flow?.gainUnknown ?? false }
   })
+}
+
+// netFlow is a pair of nodes' net amount: what went out under one kind less
+// what came back under the other.
+export function netFlow(nodes: CashflowNode[], out: FlowKind, back: FlowKind): string {
+  return addDecimals(nodes.find((node) => node.kind === out)?.amount ?? "0", negate(nodes.find((node) => node.kind === back)?.amount ?? "0"))
+}
+
+// keptOf is what a cashflow kept out of its total: what was saved plus what
+// was invested, negative when savings or investments were drawn on.
+export function keptOf({ sources, targets }: CurrencyCashflow): string {
+  const nodes = [...sources, ...targets]
+  return addDecimals(netFlow(nodes, "saved", "fromSavings"), netFlow(nodes, "invested", "fromInvestments"))
+}
+
+// PeriodSummary is one currency's period in a nutshell: what came in, what
+// went out, the difference, and what share of the income was kept.
+export type PeriodSummary = {
+  income: string
+  expenses: string
+  net: string
+  // savingsRate is the kept share of the income as a percentage, or undefined
+  // when there was no income.
+  savingsRate: string | undefined
+}
+
+// periodSummary sums up one currency's period. The savings rate comes from the
+// cashflow's saved and invested nodes; without one, everything left over
+// counts as saved.
+export function periodSummary(period: CurrencyPeriod, cashflow?: CurrencyCashflow, places = 2): PeriodSummary {
+  const kept = cashflow ? keptOf(cashflow) : period.net
+  return { income: period.income, expenses: period.expenses, net: period.net, savingsRate: percentOf(kept, period.income, places) }
 }
 
 // SankeyData is a currency's cashflow as a Sankey chart draws it: every

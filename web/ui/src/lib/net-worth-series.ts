@@ -1,7 +1,7 @@
 import type { Asset, AssetValue, AssetValues, ConversionRate, ConversionRates, Currency, NetWorthSeries } from "@/api"
 
 import type { ProviderChoices } from "./asset-values"
-import { addDecimals, compareDecimals, multiplyDecimals, negate } from "./decimal"
+import { addDecimals, compareDecimals, multiplyDecimals, negate, percentOf } from "./decimal"
 
 // Interval is how far apart a chart's dates are, as the values and rates
 // endpoints take it.
@@ -80,7 +80,36 @@ export type Valuation = {
 // before the date. Gaps follow the exclude policy: a holding without a value,
 // or anything in a currency without a rate, is left out of the point and
 // named in its flags, never guessed.
-export function valueNetWorth({ series, dates, currencyId, currencies, assets, values, chosen, rates }: Valuation): NetWorthPoint[] {
+export function valueNetWorth(valuation: Valuation): NetWorthPoint[] {
+  const { valueAt } = valuer(valuation)
+  return valuation.dates.map((date) => {
+    // The per-asset split is the allocation view's; a point keeps only the
+    // totals.
+    const { assets, ...point } = valueAt(date)
+    return { date, ...point }
+  })
+}
+
+// An AssetAllocation is one held asset's market value on a date, in the
+// reporting currency.
+export type AssetAllocation = { assetId: number; name: string; value: string }
+
+// An Allocation is net worth on one date, with the market value of each held
+// asset on its own.
+export type Allocation = NetWorthPoint & {
+  // assets lists each held asset's market value, the largest first.
+  assets: AssetAllocation[]
+}
+
+// allocationAt values the series on one date, split into each held asset's
+// market value, for the allocation view.
+export function allocationAt(date: string, valuation: Valuation): Allocation {
+  return { date, ...valuer(valuation).valueAt(date) }
+}
+
+// valuer builds the carried lookups of a valuation once, then values any date
+// with them.
+function valuer({ series, currencyId, currencies, assets, values, chosen, rates }: Valuation) {
   const codes = new Map(currencies.map((currency) => [currency.id, currency.code]))
   const code = (id: number) => codes.get(id) ?? `currency ${id}`
   const names = new Map(assets.map((asset) => [asset.id, asset.ticker ?? asset.name]))
@@ -94,11 +123,12 @@ export function valueNetWorth({ series, dates, currencyId, currencies, assets, v
   const rate = (id: number, date: string): string | undefined =>
     id === currencyId ? "1" : quotes.get(id)?.(date)?.rate
 
-  return dates.map((date) => {
+  const valueAt = (date: string): Omit<NetWorthPoint, "date"> & { assets: AssetAllocation[] } => {
     const flags: string[] = []
     let held = "0"
     let owed = "0"
     let invested = "0"
+    const allocations: AssetAllocation[] = []
     for (const [id, at] of balances) {
       const balance = at(date)
       if (!balance || (isZero(balance.assets) && isZero(balance.liabilities))) {
@@ -128,17 +158,21 @@ export function valueNetWorth({ series, dates, currencyId, currencies, assets, v
         flags.push(`no ${code(price.currencyId)} rate for ${name}`)
         continue
       }
-      invested = addDecimals(invested, multiplyDecimals(multiplyDecimals(holding.units, price.value), r))
+      const value = multiplyDecimals(multiplyDecimals(holding.units, price.value), r)
+      invested = addDecimals(invested, value)
+      allocations.push({ assetId: id, name, value })
     }
+    allocations.sort((a, b) => compareDecimals(b.value, a.value))
     return {
-      date,
       balances: held,
       investments: invested,
       liabilities: owed,
       netWorth: addDecimals(addDecimals(held, invested), negate(owed)),
       flags,
+      assets: allocations,
     }
-  })
+  }
+  return { valueAt }
 }
 
 // chosenValues are the chosen provider's values, or the first provider's
@@ -217,6 +251,60 @@ export function flaggedStretches(points: NetWorthPoint[]): Stretch[] {
     }
   }
   return stretches
+}
+
+// A Delta is the change in net worth over one interval, ending at date.
+export type Delta = { date: string; delta: string }
+
+// deltas are the net worth changes between consecutive points, oldest first.
+export function deltas(points: NetWorthPoint[]): Delta[] {
+  return points.slice(1).map((point, n) => ({ date: point.date, delta: addDecimals(point.netWorth, negate(points[n].netWorth)) }))
+}
+
+// RangeSummary is a range of points in a nutshell: the net worth at the end,
+// the change over the range and as a percentage of its start, and the best
+// and worst intervals.
+export type RangeSummary = {
+  current: string
+  change: string
+  // changePercent is undefined when the range starts at zero.
+  changePercent: string | undefined
+  best?: Delta
+  worst?: Delta
+}
+
+// rangeSummary sums up a range of points, or undefined without any.
+export function rangeSummary(points: NetWorthPoint[]): RangeSummary | undefined {
+  if (points.length === 0) {
+    return undefined
+  }
+  const first = points[0]
+  const last = points.at(-1)!
+  const change = addDecimals(last.netWorth, negate(first.netWorth))
+  const all = deltas(points)
+  const largest = [...all].sort((a, b) => compareDecimals(b.delta, a.delta))[0]
+  const smallest = [...all].sort((a, b) => compareDecimals(a.delta, b.delta))[0]
+  return {
+    current: last.netWorth,
+    change,
+    changePercent: percentOf(change, first.netWorth, 1),
+    best: largest,
+    worst: smallest,
+  }
+}
+
+// drawdown is each point's fall below the highest net worth so far, as a
+// percentage of that peak: "0" at a new peak, undefined while the peak is
+// not positive.
+export function drawdown(points: NetWorthPoint[]): (string | undefined)[] {
+  let peak: string | undefined
+  return points.map(({ netWorth }) => {
+    if (peak === undefined || compareDecimals(netWorth, peak) > 0) {
+      peak = netWorth
+      return "0"
+    }
+    return compareDecimals(peak, "0") > 0 ? percentOf(addDecimals(peak, negate(netWorth)), peak, 2) : undefined
+  })
 }
 
 // monthsBefore is the date months before date, such as "2025-10-31" for a

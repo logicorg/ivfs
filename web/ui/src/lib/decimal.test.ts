@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { addDecimals, compareDecimals, divideDecimals, multiplyDecimals, negate } from "./decimal"
+import { addDecimals, compareDecimals, divideDecimals, multiplyDecimals, negate, percentOf } from "./decimal"
 
 describe("addDecimals", () => {
   const cases: { name: string; a: string; b: string; want: string }[] = [
@@ -90,4 +90,22 @@ describe("divideDecimals", () => {
   it("refuses a zero divisor", () => {
     expect(() => divideDecimals("1", "0.00", 2)).toThrow("by zero")
   })
+})
+
+describe("percentOf", () => {
+  const cases: { name: string; part: string; whole: string; places: number; want: string | undefined }[] = [
+    { name: "a third", part: "1100", whole: "3000", places: 2, want: "36.67" },
+    { name: "exact", part: "2250", whole: "3000", places: 2, want: "75" },
+    { name: "over a hundred", part: "4000", whole: "3000", places: 1, want: "133.3" },
+    { name: "negative", part: "-200", whole: "1000", places: 2, want: "-20" },
+    { name: "zero part", part: "0", whole: "3000", places: 2, want: "0" },
+    { name: "no whole", part: "100", whole: "0", places: 2, want: undefined },
+    { name: "no places", part: "1", whole: "8", places: 0, want: "13" },
+  ]
+
+  for (const { name, part, whole, places, want } of cases) {
+    it(name, () => {
+      expect(percentOf(part, whole, places)).toBe(want)
+    })
+  }
 })

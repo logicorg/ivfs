@@ -140,6 +140,14 @@ export function addPeriods(period: Period, count: number): Period {
   return periodOf(new Date(span.year, span.first + count * span.months, 1), granularityOfSpan(span))
 }
 
+// samePeriodLastYear is the period a year before, of the same granularity:
+// "2026-03" becomes "2025-03", "2026-Q2" becomes "2025-Q2", "2026" becomes
+// "2025".
+export function samePeriodLastYear(period: Period): Period {
+  const span = mustSpan(period)
+  return addPeriods(period, span.months === 1 ? -12 : span.months === 3 ? -4 : -1)
+}
+
 // periodRange is the half-open range a period covers, from the start of its
 // first day to the start of the next period's, in the browser's time zone.
 export function periodRange(period: Period): { from: string; to: string } {

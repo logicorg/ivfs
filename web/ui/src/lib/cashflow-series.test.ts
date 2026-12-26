@@ -2,7 +2,18 @@ import { describe, expect, it } from "vitest"
 
 import type { Category, CategoryTotal, CurrencyFlows } from "@/api"
 
-import { currencySeries, maxOf, monthlyStats, seriesBounds, seriesMonths, shadeOf, type PeriodData } from "./cashflow-series"
+import {
+  cumulativeNet,
+  currencySeries,
+  maxOf,
+  monthlyStats,
+  savingsRates,
+  seriesBounds,
+  seriesMonths,
+  shadeOf,
+  type CurrencySeries,
+  type PeriodData,
+} from "./cashflow-series"
 
 const categories: Category[] = [
   { id: 1, name: "Salary", kind: "income" } as Category,
@@ -60,6 +71,7 @@ describe("currencySeries", () => {
             { key: "expense:2", name: "Home", amounts: ["0", "1000", "0"], total: "1000" },
             { key: "expense:", name: "Uncategorized", amounts: ["0", "0", "50"], total: "50" },
           ],
+          income: ["0", "3000", "3000"],
           saved: ["0", "1100", "2250"],
           invested: ["0", "500", "0"],
           first: 1,
@@ -70,19 +82,23 @@ describe("currencySeries", () => {
       name: "down to the leaves",
       periods: [{ totals: [total(3, "expense", "1000")], flows: [] }],
       leaves: true,
-      want: [{ currencyCode: "EUR", expenses: [{ key: "expense:3", name: "Rent", amounts: ["1000"], total: "1000" }], saved: ["-1000"], invested: ["0"], first: 0 }],
+      want: [
+        { currencyCode: "EUR", expenses: [{ key: "expense:3", name: "Rent", amounts: ["1000"], total: "1000" }], income: ["0"], saved: ["-1000"], invested: ["0"], first: 0 },
+      ],
     },
     {
       name: "drawing on savings and selling investments come out negative, a refund stays on its expense",
       periods: [{ totals: [total(4, "expense", "-30")], flows: [flows({ invested: "-200" })] }],
-      want: [{ currencyCode: "EUR", expenses: [{ key: "expense:4", name: "Food", amounts: ["-30"], total: "-30" }], saved: ["230"], invested: ["-200"], first: 0 }],
+      want: [
+        { currencyCode: "EUR", expenses: [{ key: "expense:4", name: "Food", amounts: ["-30"], total: "-30" }], income: ["0"], saved: ["230"], invested: ["-200"], first: 0 },
+      ],
     },
     {
       name: "each currency on its own, by code",
       periods: [{ totals: [total(4, "expense", "10", "USD"), total(4, "expense", "20")], flows: [] }],
       want: [
-        { currencyCode: "EUR", expenses: [{ key: "expense:4", name: "Food", amounts: ["20"], total: "20" }], saved: ["-20"], invested: ["0"], first: 0 },
-        { currencyCode: "USD", expenses: [{ key: "expense:4", name: "Food", amounts: ["10"], total: "10" }], saved: ["-10"], invested: ["0"], first: 0 },
+        { currencyCode: "EUR", expenses: [{ key: "expense:4", name: "Food", amounts: ["20"], total: "20" }], income: ["0"], saved: ["-20"], invested: ["0"], first: 0 },
+        { currencyCode: "USD", expenses: [{ key: "expense:4", name: "Food", amounts: ["10"], total: "10" }], income: ["0"], saved: ["-10"], invested: ["0"], first: 0 },
       ],
     },
     { name: "nothing at all", periods: [empty, empty], want: [] },
@@ -122,4 +138,58 @@ describe("maxOf", () => {
     expect(maxOf(["3", "12.5", "-40"])).toBe("12.5")
     expect(maxOf(["-1"])).toBe("0")
   })
+})
+
+describe("savingsRates", () => {
+  const series = (income: string[], saved: string[], invested: string[]): CurrencySeries => ({
+    currencyCode: "EUR",
+    expenses: [],
+    income,
+    saved,
+    invested,
+    first: 0,
+  })
+  const cases: { name: string; series: CurrencySeries; want: (string | undefined)[] }[] = [
+    {
+      name: "saved plus invested over income, nothing without income",
+      series: series(["3000", "3000", "0", "1000"], ["1100", "2250", "-500", "-200"], ["500", "0", "0", "0"]),
+      want: ["53.33", "75", undefined, "-20"],
+    },
+    {
+      name: "a month spending more than it earned",
+      series: series(["1000", "2000"], ["-300", "100"], ["0", "0"]),
+      want: ["-30", "5"],
+    },
+    { name: "no months", series: series([], [], []), want: [] },
+  ]
+  for (const { name, series, want } of cases) {
+    it(name, () => expect(savingsRates(series)).toEqual(want))
+  }
+})
+
+describe("cumulativeNet", () => {
+  const series = (saved: string[], invested: string[]): CurrencySeries => ({
+    currencyCode: "EUR",
+    expenses: [],
+    income: saved.map(() => "0"),
+    saved,
+    invested,
+    first: 0,
+  })
+  const cases: { name: string; series: CurrencySeries; want: string[] }[] = [
+    {
+      name: "the running total, drawing on savings counts negative",
+      series: series(["1100", "2250", "-500"], ["500", "0", "0"]),
+      want: ["1600", "3850", "3350"],
+    },
+    {
+      name: "selling investments adds back",
+      series: series(["-300", "100"], ["0", "-200"]),
+      want: ["-300", "-400"],
+    },
+    { name: "no months", series: series([], []), want: [] },
+  ]
+  for (const { name, series, want } of cases) {
+    it(name, () => expect(cumulativeNet(series)).toEqual(want))
+  }
 })

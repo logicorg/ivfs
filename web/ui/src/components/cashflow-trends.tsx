@@ -6,9 +6,11 @@ import type { Category } from "@/api"
 import { getCashflowSeriesOptions } from "@/api/@tanstack/react-query.gen"
 import { ProblemMessages } from "@/components/form-fields"
 import { useFormatAmount } from "@/components/privacy-provider"
+import { TrendCharts } from "@/components/cashflow-trend-charts"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
@@ -24,23 +26,30 @@ import {
 import { addDecimals } from "@/lib/decimal"
 import { addMonths, formatMonth, monthRange, type Month } from "@/lib/period-totals"
 
-// trendMonths is how many months the section shows: a year, so each month
-// of it appears once.
-const trendMonths = 12
+// trendSpans are how many months the section can show, oldest first; the
+// series endpoint takes at most 36 periods, so no more than 3 years.
+const trendSpans = [
+  { months: 6, label: "6M" },
+  { months: 12, label: "1Y" },
+  { months: 24, label: "2Y" },
+  { months: 36, label: "3Y" },
+] as const
 
 type CashflowTrendsProps = {
   last: Month
   onLastChange: (next: Month) => void
+  span: number
+  onSpanChange: (next: number) => void
   categories: Category[]
   leaves: boolean
   precisions: Map<string, number>
 }
 
-// CashflowTrends shows, for each currency, what each expense category cost
-// month by month over a year, and what was saved and invested in a typical
-// month.
-export function CashflowTrends({ last, onLastChange, categories, leaves, precisions }: CashflowTrendsProps) {
-  const months = seriesMonths(last, trendMonths)
+// CashflowTrends shows, for each currency, what came in and went out month by
+// month, what each expense category cost, and what was saved and invested in
+// a typical month.
+export function CashflowTrends({ last, onLastChange, span, onSpanChange, categories, leaves, precisions }: CashflowTrendsProps) {
+  const months = seriesMonths(last, span)
   // The last year stays on screen while the shifted one loads, so the page
   // keeps its height.
   const series = useQuery({ ...getCashflowSeriesOptions({ query: { bounds: seriesBounds(months) } }), placeholderData: keepPreviousData })
@@ -52,19 +61,36 @@ export function CashflowTrends({ last, onLastChange, categories, leaves, precisi
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 className="text-xl font-semibold">Over a year</h2>
-        <div className="flex flex-col gap-2">
-          <Label>Months</Label>
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" aria-label="Months: earlier" onClick={() => onLastChange(addMonths(last, -1))}>
-              <ChevronLeft />
-            </Button>
-            <span className="min-w-48 text-center tabular-nums">
-              {formatMonth(months[0])} – {formatMonth(last)}
-            </span>
-            <Button variant="ghost" size="icon" aria-label="Months: later" onClick={() => onLastChange(addMonths(last, 1))}>
-              <ChevronRight />
-            </Button>
+        <h2 className="text-xl font-semibold">Trends</h2>
+        <div className="flex flex-wrap items-end gap-4">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="cashflow-trend-span">Window</Label>
+            <Select value={String(span)} onValueChange={(value) => onSpanChange(Number(value))}>
+              <SelectTrigger id="cashflow-trend-span" className="w-24">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {trendSpans.map(({ months, label }) => (
+                  <SelectItem key={months} value={String(months)}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label>Months</Label>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="icon" aria-label="Months: earlier" onClick={() => onLastChange(addMonths(last, -1))}>
+                <ChevronLeft />
+              </Button>
+              <span className="min-w-48 text-center tabular-nums">
+                {formatMonth(months[0])} – {formatMonth(last)}
+              </span>
+              <Button variant="ghost" size="icon" aria-label="Months: later" onClick={() => onLastChange(addMonths(last, 1))}>
+                <ChevronRight />
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -131,6 +157,8 @@ function TrendCard({ currency, months, ended, precision }: TrendCardProps) {
             ))}
           </div>
         )}
+
+        <TrendCharts currency={currency} months={months} precision={precision} />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-medium">Expenses by month</h3>

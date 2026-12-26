@@ -14,6 +14,7 @@ import {
   periodOf,
   periodRange,
   periodTotals,
+  samePeriodLastYear,
   type CurrencyPeriod,
   type Granularity,
   type Month,
@@ -265,6 +266,18 @@ describe("periods", () => {
   for (const { period, count, want } of addCases) {
     it(`addPeriods(${period}, ${count}) is ${want}`, () => {
       expect(addPeriods(period, count)).toBe(want)
+    })
+  }
+
+  const lastYearCases: { period: Period; want: Period }[] = [
+    { period: "2026-03", want: "2025-03" },
+    { period: "2026-12", want: "2025-12" },
+    { period: "2026-Q2", want: "2025-Q2" },
+    { period: "2026", want: "2025" },
+  ]
+  for (const { period, want } of lastYearCases) {
+    it(`samePeriodLastYear(${period}) is ${want}`, () => {
+      expect(samePeriodLastYear(period)).toBe(want)
     })
   }
 

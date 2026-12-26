@@ -1,11 +1,15 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { Download } from "lucide-react"
+import { ChevronLeft, ChevronRight, Download } from "lucide-react"
+import { useState } from "react"
 import { Area, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 
 import type { Currency, ProviderError } from "@/api"
 import { listCurrenciesOptions, retrieveUserSettingsOptions } from "@/api/@tanstack/react-query.gen"
 import { ProblemMessages } from "@/components/form-fields"
+import { NetWorthAllocation } from "@/components/net-worth-allocation"
+import { NetWorthGrowth } from "@/components/net-worth-growth"
+import { SummaryChip } from "@/components/summary-chip"
 import { useFormatAmount, usePrivacy } from "@/components/privacy-provider"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -15,16 +19,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useNetWorth } from "@/hooks/use-net-worth"
 import { useProviderChoices } from "@/hooks/use-provider-choices"
+import { compareDecimals } from "@/lib/decimal"
 import { formatDate, localDate } from "@/lib/dates"
+import { amountMask } from "@/lib/money"
 import { netWorthCsv, netWorthCsvName } from "@/lib/net-worth-csv"
-import { flaggedStretches, monthsBefore, type NetWorthPoint } from "@/lib/net-worth-series"
+import { allocationAt, flaggedStretches, monthsBefore, rangeSummary, type Interval, type NetWorthPoint } from "@/lib/net-worth-series"
 
-// NetWorthSearch is the range and the reporting currency, kept in the URL so
-// a chart can be bookmarked; the last year and the default currency if
+// NetWorthSearch is the range, the reporting currency, the interval and the
+// tab shown, kept in the URL so a view can be bookmarked; the last year, the
+// default currency, the interval the range calls for and the chart tab if
 // omitted.
-type NetWorthSearch = { from?: string; to?: string; currencyId?: number }
+type NetWorthSearch = { from?: string; to?: string; currencyId?: number; interval?: Interval; tab?: "chart" | "allocation" | "growth" | "table" }
 
 const isDate = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+const isInterval = (value: unknown): value is Interval => value === "day" || value === "week" || value === "month"
+const isTab = (value: unknown): value is NonNullable<NetWorthSearch["tab"]> =>
+  value === "chart" || value === "allocation" || value === "growth" || value === "table"
 
 export const Route = createFileRoute("/net-worth")({
   validateSearch: (search: Record<string, unknown>): NetWorthSearch => {
@@ -35,16 +45,35 @@ export const Route = createFileRoute("/net-worth")({
       from: isDate(search.from) ? search.from : undefined,
       to: isDate(search.to) ? search.to : undefined,
       currencyId: Number.isInteger(currencyId) && currencyId > 0 ? currencyId : undefined,
+      interval: isInterval(search.interval) ? search.interval : undefined,
+      tab: isTab(search.tab) ? search.tab : undefined,
     }
   },
   component: NetWorthScreen,
 })
 
-// The ranges a click away, in months back from the end.
+// The ranges a click away, in months back from the end, plus the year to date
+// and everything, which set the start themselves.
 const presets = [
   { label: "3M", months: 3 },
   { label: "1Y", months: 12 },
   { label: "5Y", months: 60 },
+  { label: "YTD", ytd: true },
+  { label: "All", all: true },
+] as const
+
+const intervals: { value: Interval | "auto"; label: string }[] = [
+  { value: "auto", label: "Auto" },
+  { value: "day", label: "Daily" },
+  { value: "week", label: "Weekly" },
+  { value: "month", label: "Monthly" },
+]
+
+const tabs = [
+  { value: "chart", label: "Chart" },
+  { value: "allocation", label: "Allocation" },
+  { value: "growth", label: "Growth" },
+  { value: "table", label: "Table" },
 ] as const
 
 function NetWorthScreen() {
@@ -84,11 +113,41 @@ function NetWorthScreen() {
           />
         </div>
         <div className="flex gap-1">
-          {presets.map(({ label, months }) => (
-            <Button key={label} variant="outline" onClick={() => show({ from: monthsBefore(to, months) })}>
-              {label}
+          {presets.map((preset) => (
+            <Button
+              key={preset.label}
+              variant="outline"
+              onClick={() =>
+                show({
+                  from:
+                    "months" in preset
+                      ? monthsBefore(to, preset.months)
+                      : "ytd" in preset
+                        ? `${to.slice(0, 4)}-01-01`
+                        : // Everything the ledger has: far enough back that any
+                          // balance is included.
+                          "2000-01-01",
+                })
+              }
+            >
+              {preset.label}
             </Button>
           ))}
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="net-worth-interval">Interval</Label>
+          <Select value={search.interval ?? "auto"} onValueChange={(value) => show({ interval: value === "auto" ? undefined : (value as Interval) })}>
+            <SelectTrigger id="net-worth-interval" className="w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {intervals.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="net-worth-currency">Currency</Label>
@@ -127,15 +186,29 @@ function NetWorthScreen() {
       ) : from > to ? (
         <p className="text-muted-foreground">The range ends before it starts; move From or To.</p>
       ) : (
-        <NetWorthReport from={from} to={to} currencyId={currencyId} />
+        <NetWorthReport from={from} to={to} currencyId={currencyId} interval={search.interval} tab={search.tab ?? "chart"} />
       )}
     </div>
   )
 }
 
-function NetWorthReport({ from, to, currencyId }: { from: string; to: string; currencyId: number }) {
+function NetWorthReport({
+  from,
+  to,
+  currencyId,
+  interval,
+  tab,
+}: {
+  from: string
+  to: string
+  currencyId: number
+  interval?: Interval
+  tab: NonNullable<NetWorthSearch["tab"]>
+}) {
   const { chosen } = useProviderChoices()
-  const netWorth = useNetWorth(from, to, currencyId, chosen)
+  const navigate = Route.useNavigate()
+  const netWorth = useNetWorth(from, to, currencyId, chosen, interval)
+  const show = (next: NetWorthSearch) => navigate({ search: (previous) => ({ ...previous, ...next }), resetScroll: false })
 
   if (netWorth.status === "pending") {
     return <p className="text-muted-foreground">Loading…</p>
@@ -143,40 +216,99 @@ function NetWorthReport({ from, to, currencyId }: { from: string; to: string; cu
   if (netWorth.status === "error") {
     return <ProblemMessages error={netWorth.error} />
   }
-  const { points, currency, providerErrors } = netWorth
+  const { points, currency, providerErrors, valuation } = netWorth
+  const summary = rangeSummary(points)
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>Over time</CardTitle>
-          <CardDescription>
-            In {currency.code}, at each date's rates. Shaded dates leave out a holding without a value or money
-            without a rate; the table lists what.
-          </CardDescription>
-          <CardAction>
-            <Button
-              variant="outline"
-              onClick={() => download(netWorthCsv(points, currency.code), netWorthCsvName(currency.code, from, to))}
-            >
-              <Download />
-              CSV
-            </Button>
-          </CardAction>
-        </CardHeader>
-        <CardContent>
-          <NetWorthChart points={points} currency={currency} />
-          <ProviderErrors errors={providerErrors} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>By date</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <NetWorthTable points={points} currency={currency} />
-        </CardContent>
-      </Card>
+      {summary && <SummaryChips summary={summary} currency={currency} />}
+      <div className="flex gap-1">
+        {tabs.map(({ value, label }) => (
+          <Button key={value} variant={tab === value ? "default" : "outline"} onClick={() => show({ tab: value === "chart" ? undefined : value })}>
+            {label}
+          </Button>
+        ))}
+      </div>
+      {tab === "chart" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Over time</CardTitle>
+            <CardDescription>
+              In {currency.code}, at each date's rates. Shaded dates leave out a holding without a value or money
+              without a rate; the table lists what.
+            </CardDescription>
+            <CardAction>
+              <Button
+                variant="outline"
+                onClick={() => download(netWorthCsv(points, currency.code), netWorthCsvName(currency.code, from, to))}
+              >
+                <Download />
+                CSV
+              </Button>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <NetWorthChart points={points} currency={currency} />
+            <ProviderErrors errors={providerErrors} />
+          </CardContent>
+        </Card>
+      )}
+      {tab === "allocation" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Allocation</CardTitle>
+            <CardDescription>
+              What the net worth at {day(points.at(-1)?.date ?? to)} is made of, in {currency.code}.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <NetWorthAllocation allocation={allocationAt(points.at(-1)?.date ?? to, valuation)} currency={currency} />
+          </CardContent>
+        </Card>
+      )}
+      {tab === "growth" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Growth</CardTitle>
+            <CardDescription>The change in net worth over each interval, and the fall below the running peak.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <NetWorthGrowth points={points} currency={currency} />
+          </CardContent>
+        </Card>
+      )}
+      {tab === "table" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>By date</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <NetWorthTable points={points} currency={currency} />
+          </CardContent>
+        </Card>
+      )}
     </>
+  )
+}
+
+// SummaryChips is the range in a nutshell: the net worth at the end, the
+// change over the range and as a percentage, and the best and worst
+// intervals. Privacy mode masks the percentage and drops the signs, since
+// the mask hides which way they went.
+function SummaryChips({ summary, currency }: { summary: NonNullable<ReturnType<typeof rangeSummary>>; currency: Currency }) {
+  const formatAmount = useFormatAmount()
+  const { hidden } = usePrivacy()
+  const format = (amount: string) => formatAmount(amount, currency.code, currency.precision)
+  // Privacy mode drops the plus too, since the mask hides which way it went.
+  const signed = (amount: string) => (hidden || compareDecimals(amount, "0") <= 0 ? format(amount) : `+${format(amount)}`)
+  const interval = (delta?: { date: string; delta: string }) => (delta ? `${signed(delta.delta)} · ${day(delta.date)}` : "—")
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <SummaryChip label="Net worth" value={format(summary.current)} />
+      <SummaryChip label="Change" value={signed(summary.change)} />
+      <SummaryChip label="Change %" value={summary.changePercent === undefined ? "—" : hidden ? `${amountMask}%` : `${summary.changePercent}%`} />
+      <SummaryChip label="Best interval" value={interval(summary.best)} />
+      <SummaryChip label="Worst interval" value={interval(summary.worst)} />
+    </div>
   )
 }
 
@@ -220,6 +352,10 @@ function NetWorthChart({ points, currency }: { points: NetWorthPoint[]; currency
         <li className="flex items-center gap-2">
           <span className="h-0.5 w-4 bg-foreground" />
           Net worth
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="h-3 w-4 rounded-sm bg-muted-foreground/12" />
+          leaves something out
         </li>
       </ul>
       <div className="h-80">
@@ -300,34 +436,61 @@ function PointTooltip({ point, currency }: { point: NetWorthPoint; currency: Cur
   )
 }
 
+// tablePageSize is how many dates one page of the table lists; the rest are
+// a click away.
+const tablePageSize = 12
+
 function NetWorthTable({ points, currency }: { points: NetWorthPoint[]; currency: Currency }) {
   const formatAmount = useFormatAmount()
   const format = (amount: string) => formatAmount(amount, currency.code, currency.precision)
+  const [page, setPage] = useState(0)
+  // Newest first, so the page starts at the end of the range.
+  const rows = [...points].reverse()
+  const pages = Math.max(1, Math.ceil(rows.length / tablePageSize))
+  // The range can shrink under the page, so the page is clamped to the last
+  // one.
+  const current = Math.min(page, pages - 1)
+  const shown = rows.slice(current * tablePageSize, (current + 1) * tablePageSize)
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Date</TableHead>
-          <TableHead className="text-right">Balances</TableHead>
-          <TableHead className="text-right">Investments</TableHead>
-          <TableHead className="text-right">Liabilities</TableHead>
-          <TableHead className="text-right">Net worth</TableHead>
-          <TableHead>Leaves out</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {[...points].reverse().map((point) => (
-          <TableRow key={point.date}>
-            <TableCell>{day(point.date)}</TableCell>
-            <TableCell className="text-right tabular-nums">{format(point.balances)}</TableCell>
-            <TableCell className="text-right tabular-nums">{format(point.investments)}</TableCell>
-            <TableCell className="text-right tabular-nums">{format(point.liabilities)}</TableCell>
-            <TableCell className="text-right font-medium tabular-nums">{format(point.netWorth)}</TableCell>
-            <TableCell className="text-muted-foreground">{point.flags.join("; ")}</TableCell>
+    <div className="flex flex-col gap-3">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Date</TableHead>
+            <TableHead className="text-right">Balances</TableHead>
+            <TableHead className="text-right">Investments</TableHead>
+            <TableHead className="text-right">Liabilities</TableHead>
+            <TableHead className="text-right">Net worth</TableHead>
+            <TableHead>Leaves out</TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {shown.map((point) => (
+            <TableRow key={point.date}>
+              <TableCell>{day(point.date)}</TableCell>
+              <TableCell className="text-right tabular-nums">{format(point.balances)}</TableCell>
+              <TableCell className="text-right tabular-nums">{format(point.investments)}</TableCell>
+              <TableCell className="text-right tabular-nums">{format(point.liabilities)}</TableCell>
+              <TableCell className="text-right font-medium tabular-nums">{format(point.netWorth)}</TableCell>
+              <TableCell className="text-muted-foreground">{point.flags.join("; ")}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {pages > 1 && (
+        <div className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
+          <Button variant="outline" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)} aria-label="Earlier dates">
+            <ChevronLeft />
+          </Button>
+          <span className="tabular-nums">
+            {current * tablePageSize + 1}–{Math.min((current + 1) * tablePageSize, rows.length)} of {rows.length}
+          </span>
+          <Button variant="outline" size="sm" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} aria-label="Later dates">
+            <ChevronRight />
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }
 
