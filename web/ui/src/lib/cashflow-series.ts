@@ -2,7 +2,7 @@ import type { Category, CategoryTotal, CurrencyFlows } from "@/api"
 
 import { cashflows, netFlow } from "./cashflow"
 import { addDecimals, compareDecimals, divideDecimals, percentOf } from "./decimal"
-import { addMonths, monthRange, periodTotals, type Month } from "./period-totals"
+import { addMonths, monthOf, monthRange, periodTotals, type Month } from "./period-totals"
 
 // seriesMonths is the count months up to last, oldest first.
 export function seriesMonths(last: Month, count: number): Month[] {
@@ -14,6 +14,14 @@ export function seriesMonths(last: Month, count: number): Month[] {
 // takes them.
 export function seriesBounds(months: Month[]): string[] {
   return [...months.map((month) => monthRange(month).from), ...months.slice(-1).map((month) => monthRange(month).to)]
+}
+
+// monthsOf are the months a series' periods start in, oldest first, in the
+// browser's time zone. The months a view shows come from the data when it is
+// here, so they always line up with its per-month arrays even while
+// placeholder data of another window is on screen.
+export function monthsOf(periods: { from: string }[]): Month[] {
+  return periods.map((period) => monthOf(new Date(period.from)))
 }
 
 // ExpenseRow is what a category cost each month, "0" when nothing, negative

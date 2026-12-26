@@ -17,6 +17,7 @@ import {
   currencySeries,
   maxOf,
   monthlyStats,
+  monthsOf,
   seriesBounds,
   seriesMonths,
   shadeOf,
@@ -49,10 +50,14 @@ type CashflowTrendsProps = {
 // month, what each expense category cost, and what was saved and invested in
 // a typical month.
 export function CashflowTrends({ last, onLastChange, span, onSpanChange, categories, leaves, precisions }: CashflowTrendsProps) {
-  const months = seriesMonths(last, span)
-  // The last year stays on screen while the shifted one loads, so the page
+  const requested = seriesMonths(last, span)
+  // The last window stays on screen while the shifted one loads, so the page
   // keeps its height.
-  const series = useQuery({ ...getCashflowSeriesOptions({ query: { bounds: seriesBounds(months) } }), placeholderData: keepPreviousData })
+  const series = useQuery({ ...getCashflowSeriesOptions({ query: { bounds: seriesBounds(requested) } }), placeholderData: keepPreviousData })
+  // The months shown come from the data when it is here, so they always line
+  // up with its per-month arrays: placeholder data can be a window of another
+  // length while the new one loads.
+  const months = series.data ? monthsOf(series.data.periods) : requested
   const currencies = series.data ? currencySeries(series.data.periods, categories, { leaves }) : []
   // A month still running would drag the averages down, so they stop at the
   // last one that has ended.
