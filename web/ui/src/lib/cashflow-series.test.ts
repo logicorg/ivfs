@@ -166,12 +166,12 @@ describe("savingsRates", () => {
     {
       name: "saved plus invested over income, nothing without income",
       series: series(["3000", "3000", "0", "1000"], ["1100", "2250", "-500", "-200"], ["500", "0", "0", "0"]),
-      want: ["53.33", "75", undefined, "-20"],
+      want: ["53.33", "75", undefined, "0"],
     },
     {
-      name: "a month spending more than it earned",
+      name: "a month spending more than it earned saved nothing of its income",
       series: series(["1000", "2000"], ["-300", "100"], ["0", "0"]),
-      want: ["-30", "5"],
+      want: ["0", "5"],
     },
     { name: "no months", series: series([], [], []), want: [] },
   ]

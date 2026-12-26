@@ -124,9 +124,14 @@ export function monthlyStats(amounts: string[], places: number): MonthlyStats | 
 }
 
 // savingsRates is each month's saved plus invested as a percentage of its
-// income, rounded to places, or undefined for a month without income.
+// income, rounded to places, floored at zero, or undefined for a month
+// without income. A month that drew on savings kept nothing of its income,
+// so its rate is 0, not negative; the drawdown shows in cumulativeNet.
 export function savingsRates(series: CurrencySeries, places = 2): (string | undefined)[] {
-  return series.income.map((income, n) => percentOf(addDecimals(series.saved[n], series.invested[n]), income, places))
+  return series.income.map((income, n) => {
+    const rate = percentOf(addDecimals(series.saved[n], series.invested[n]), income, places)
+    return rate !== undefined && compareDecimals(rate, "0") < 0 ? "0" : rate
+  })
 }
 
 // cumulativeNet is the running total of what each month generated, saved plus

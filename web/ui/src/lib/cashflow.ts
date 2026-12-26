@@ -132,17 +132,24 @@ export type PeriodSummary = {
   income: string
   expenses: string
   net: string
-  // savingsRate is the kept share of the income as a percentage, or undefined
-  // when there was no income.
+  // savingsRate is the kept share of the income as a percentage, floored at
+  // zero, or undefined when there was no income.
   savingsRate: string | undefined
 }
 
 // periodSummary sums up one currency's period. The savings rate comes from the
-// cashflow's saved and invested nodes; without one, everything left over
-// counts as saved.
+// cashflow's saved and invested nodes, floored at zero: a period that drew on
+// savings kept nothing of its income; without a cashflow, everything left
+// over counts as saved.
 export function periodSummary(period: CurrencyPeriod, cashflow?: CurrencyCashflow, places = 2): PeriodSummary {
   const kept = cashflow ? keptOf(cashflow) : period.net
-  return { income: period.income, expenses: period.expenses, net: period.net, savingsRate: percentOf(kept, period.income, places) }
+  const rate = percentOf(kept, period.income, places)
+  return {
+    income: period.income,
+    expenses: period.expenses,
+    net: period.net,
+    savingsRate: rate !== undefined && compareDecimals(rate, "0") < 0 ? "0" : rate,
+  }
 }
 
 // SankeyData is a currency's cashflow as a Sankey chart draws it: every
