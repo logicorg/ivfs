@@ -241,7 +241,7 @@ describe("periodSummary", () => {
       want: { income: "3000", expenses: "1400", net: "1600", savingsRate: "53.33" },
     },
     {
-      name: "drawing on savings or selling investments counts negative",
+      name: "drawing on savings or selling investments floors the rate at zero",
       period: summary("200", "300", "-100"),
       cashflow: {
         currencyCode: "EUR",
@@ -250,7 +250,7 @@ describe("periodSummary", () => {
         total: "150",
         gainUnknown: false,
       },
-      want: { income: "200", expenses: "300", net: "-100", savingsRate: "-75" },
+      want: { income: "200", expenses: "300", net: "-100", savingsRate: "0" },
     },
     {
       name: "without a cashflow everything left over counts as saved",
@@ -262,6 +262,11 @@ describe("periodSummary", () => {
       period: summary("0", "50", "-50"),
       cashflow: { currencyCode: "EUR", sources: [node("fromSavings", "From savings", "50")], targets: [], total: "50", gainUnknown: false },
       want: { income: "0", expenses: "50", net: "-50", savingsRate: undefined },
+    },
+    {
+      name: "a period spending more than it earned saved nothing of its income",
+      period: summary("1000", "1400", "-400"),
+      want: { income: "1000", expenses: "1400", net: "-400", savingsRate: "0" },
     },
   ]
 
