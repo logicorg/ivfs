@@ -7,6 +7,7 @@ import {
   currencySeries,
   maxOf,
   monthlyStats,
+  monthsOf,
   savingsRates,
   seriesBounds,
   seriesMonths,
@@ -47,6 +48,18 @@ describe("seriesMonths and seriesBounds", () => {
     expect(bounds).toHaveLength(4)
     expect(bounds[0]).toBe(new Date(2025, 11, 1).toISOString())
     expect(bounds[3]).toBe(new Date(2026, 2, 1).toISOString())
+  })
+})
+
+describe("monthsOf", () => {
+  it("the months the periods start in, oldest first", () => {
+    // The bounds are local midnights as the series endpoint takes them.
+    const periods = seriesBounds(seriesMonths("2026-03", 3)).slice(0, 3).map((from) => ({ from }))
+    expect(monthsOf(periods)).toEqual(["2026-01", "2026-02", "2026-03"])
+  })
+
+  it("no periods", () => {
+    expect(monthsOf([])).toEqual([])
   })
 })
 
