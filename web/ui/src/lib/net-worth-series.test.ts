@@ -4,11 +4,15 @@ import type { Asset, AssetValues, ConversionRates, Currency, NetWorthSeries } fr
 
 import type { ProviderChoices } from "./asset-values"
 import {
+  allocationAt,
   chartDates,
   chartInterval,
+  deltas,
+  drawdown,
   flaggedStretches,
   heldAssetIds,
   monthsBefore,
+  rangeSummary,
   rateCurrencyIds,
   valueNetWorth,
   type Interval,
@@ -191,6 +195,119 @@ describe("valueNetWorth", () => {
       const values = new Map([[apple, appleValues]])
       expect(valueNetWorth({ series, dates, currencyId: euro, currencies, assets, values, chosen, rates })).toEqual(want)
     })
+  }
+})
+
+describe("allocationAt", () => {
+  const series: NetWorthSeries = {
+    balances: [
+      { date: "2026-01-01", currencyId: euro, assets: "1000", liabilities: "50" },
+      { date: "2026-01-05", currencyId: dollar, assets: "200", liabilities: "0" },
+      { date: "2026-01-15", currencyId: euro, assets: "700", liabilities: "0" },
+      { date: "2026-01-15", currencyId: pound, assets: "10", liabilities: "0" },
+    ],
+    units: [
+      { date: "2026-01-01", assetId: apple, units: "2.5" },
+      { date: "2026-01-12", assetId: bitcoin, units: "0.1" },
+    ],
+  }
+  const valuation = { series, dates: ["2026-01-10"], currencyId: euro, currencies, assets, values: new Map([[apple, appleValues]]), chosen: {}, rates: new Map([[dollar, dollarRates]]) }
+
+  const cases: { name: string; date: string; want: ReturnType<typeof allocationAt> }[] = [
+    {
+      name: "each held asset's market value, the totals as a point",
+      date: "2026-01-10",
+      want: {
+        date: "2026-01-10",
+        balances: "1180",
+        investments: "450",
+        liabilities: "50",
+        netWorth: "1580",
+        flags: [],
+        assets: [{ assetId: apple, name: "AAPL", value: "450" }],
+      },
+    },
+    {
+      name: "a holding without a value is flagged and left out of the assets",
+      date: "2026-01-20",
+      want: {
+        date: "2026-01-20",
+        balances: "860",
+        investments: "421",
+        liabilities: "0",
+        netWorth: "1281",
+        flags: ["no GBP rate", "no value for Bitcoin"],
+        assets: [{ assetId: apple, name: "AAPL", value: "421" }],
+      },
+    },
+  ]
+  for (const { name, date, want } of cases) {
+    it(name, () => expect(allocationAt(date, valuation)).toEqual(want))
+  }
+})
+
+describe("deltas", () => {
+  const at = (date: string, netWorth: string): NetWorthPoint => ({ date, balances: "0", investments: "0", liabilities: "0", netWorth, flags: [] })
+  const cases: { name: string; points: NetWorthPoint[]; want: { date: string; delta: string }[] }[] = [
+    {
+      name: "the change from each point to the next",
+      points: [at("2026-01-01", "100"), at("2026-01-02", "150"), at("2026-01-03", "120"), at("2026-01-04", "200")],
+      want: [
+        { date: "2026-01-02", delta: "50" },
+        { date: "2026-01-03", delta: "-30" },
+        { date: "2026-01-04", delta: "80" },
+      ],
+    },
+    { name: "one point has no interval", points: [at("2026-01-01", "100")], want: [] },
+    { name: "no points", points: [], want: [] },
+  ]
+  for (const { name, points, want } of cases) {
+    it(name, () => expect(deltas(points)).toEqual(want))
+  }
+})
+
+describe("rangeSummary", () => {
+  const at = (date: string, netWorth: string): NetWorthPoint => ({ date, balances: "0", investments: "0", liabilities: "0", netWorth, flags: [] })
+  const cases: { name: string; points: NetWorthPoint[]; want: ReturnType<typeof rangeSummary> }[] = [
+    {
+      name: "the end, the change and its percentage, the best and worst intervals",
+      points: [at("2026-01-01", "100"), at("2026-01-02", "150"), at("2026-01-03", "120"), at("2026-01-04", "200")],
+      want: { current: "200", change: "100", changePercent: "100", best: { date: "2026-01-04", delta: "80" }, worst: { date: "2026-01-03", delta: "-30" } },
+    },
+    {
+      name: "a range starting at zero has no percentage",
+      points: [at("2026-01-01", "0"), at("2026-01-02", "50")],
+      want: { current: "50", change: "50", changePercent: undefined, best: { date: "2026-01-02", delta: "50" }, worst: { date: "2026-01-02", delta: "50" } },
+    },
+    {
+      name: "a single point changes by nothing, with no intervals",
+      points: [at("2026-01-01", "100")],
+      want: { current: "100", change: "0", changePercent: "0", best: undefined, worst: undefined },
+    },
+    { name: "no points", points: [], want: undefined },
+  ]
+  for (const { name, points, want } of cases) {
+    it(name, () => expect(rangeSummary(points)).toEqual(want))
+  }
+})
+
+describe("drawdown", () => {
+  const at = (netWorth: string): NetWorthPoint => ({ date: "2026-01-01", balances: "0", investments: "0", liabilities: "0", netWorth, flags: [] })
+  const cases: { name: string; points: NetWorthPoint[]; want: (string | undefined)[] }[] = [
+    {
+      name: "the fall below the running peak, zero at a new one",
+      points: [at("100"), at("150"), at("120"), at("200"), at("180")].map((point, n) => ({ ...point, date: `2026-01-0${n + 1}` })),
+      want: ["0", "0", "20", "0", "10"],
+    },
+    {
+      name: "undefined while the peak is not positive",
+      points: [at("-50"), at("-100")].map((point, n) => ({ ...point, date: `2026-01-0${n + 1}` })),
+      want: ["0", undefined],
+    },
+    { name: "no points", points: [], want: [] },
+  ]
+  for (const { name, points, want } of cases) {
+    it(name, () => expect(drawdown(points)).toEqual(want))
   }
 })
 

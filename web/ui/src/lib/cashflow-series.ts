@@ -1,7 +1,7 @@
 import type { Category, CategoryTotal, CurrencyFlows } from "@/api"
 
-import { cashflows, type CashflowNode } from "./cashflow"
-import { addDecimals, compareDecimals, divideDecimals, negate } from "./decimal"
+import { cashflows, netFlow } from "./cashflow"
+import { addDecimals, compareDecimals, divideDecimals, percentOf } from "./decimal"
 import { addMonths, monthRange, periodTotals, type Month } from "./period-totals"
 
 // seriesMonths is the count months up to last, oldest first.
@@ -26,6 +26,8 @@ export type CurrencySeries = {
   currencyCode: string
   // expenses lists the expense rows, the largest total first.
   expenses: ExpenseRow[]
+  // income is what came in each month, so rates against it can be told.
+  income: string[]
   // saved is what was left over, as the Sankey's "Saved" node, negative when
   // savings were drawn on.
   saved: string[]
@@ -55,19 +57,17 @@ export function currencySeries(periods: PeriodData[], categories: Category[], { 
 
   return codes.map((currencyCode) => {
     const rows = new Map<string, ExpenseRow>()
+    const income: string[] = []
     const saved: string[] = []
     const invested: string[] = []
     let first = -1
 
     months.forEach((month, n) => {
       const cashflow = month.cashflows.find((c) => c.currencyCode === currencyCode)
+      income.push(month.rows.find((p) => p.currencyCode === currencyCode)?.income ?? "0")
       const nodes = [...(cashflow?.sources ?? []), ...(cashflow?.targets ?? [])]
-      // amountOf is a pair of nodes' net amount: what went out under one
-      // kind less what came back under the other.
-      const amountOf = (out: CashflowNode["kind"], back: CashflowNode["kind"]) =>
-        addDecimals(nodes.find((node) => node.kind === out)?.amount ?? "0", negate(nodes.find((node) => node.kind === back)?.amount ?? "0"))
-      saved.push(amountOf("saved", "fromSavings"))
-      invested.push(amountOf("invested", "fromInvestments"))
+      saved.push(netFlow(nodes, "saved", "fromSavings"))
+      invested.push(netFlow(nodes, "invested", "fromInvestments"))
       if (first === -1 && cashflow && cashflow.total !== "0") {
         first = n
       }
@@ -90,6 +90,7 @@ export function currencySeries(periods: PeriodData[], categories: Category[], { 
     return {
       currencyCode,
       expenses: [...rows.values()].sort((a, b) => compareDecimals(b.total, a.total)),
+      income,
       saved,
       invested,
       first: first === -1 ? periods.length : first,
@@ -112,6 +113,23 @@ export function monthlyStats(amounts: string[], places: number): MonthlyStats | 
   const median =
     sorted.length % 2 === 1 ? sorted[middle] : divideDecimals(addDecimals(sorted[middle - 1], sorted[middle]), "2", places)
   return { mean: divideDecimals(sum, String(amounts.length), places), median }
+}
+
+// savingsRates is each month's saved plus invested as a percentage of its
+// income, rounded to places, or undefined for a month without income.
+export function savingsRates(series: CurrencySeries, places = 2): (string | undefined)[] {
+  return series.income.map((income, n) => percentOf(addDecimals(series.saved[n], series.invested[n]), income, places))
+}
+
+// cumulativeNet is the running total of what each month generated, saved plus
+// invested, so a month drawing on savings or selling investments counts
+// negative.
+export function cumulativeNet(series: CurrencySeries): string[] {
+  let total = "0"
+  return series.saved.map((saved, n) => {
+    total = addDecimals(total, addDecimals(saved, series.invested[n]))
+    return total
+  })
 }
 
 // shadeSteps is how many shades a heatmap tells apart; more would be hard

@@ -65,6 +65,16 @@ function fromScaled(value: bigint, scale: number): string {
   return sign + whole + (fraction ? `.${fraction}` : "")
 }
 
+// percentOf is part as a percentage of whole, such as "36.67" for 1100 of
+// 3000, rounded to places fraction digits, or undefined when whole is zero,
+// so a rate can be told apart from an undefined one.
+export function percentOf(part: string, whole: string, places: number): string | undefined {
+  if (compareDecimals(whole, "0") === 0) {
+    return undefined
+  }
+  return multiplyDecimals(divideDecimals(part, whole, places + 2), "100")
+}
+
 // compareDecimals orders two decimal strings by value, exactly: negative when
 // a is less than b, positive when it is more, and zero when they are equal.
 export function compareDecimals(a: string, b: string): number {

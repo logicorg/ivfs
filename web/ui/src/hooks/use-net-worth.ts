@@ -15,22 +15,25 @@ import {
   heldAssetIds,
   rateCurrencyIds,
   valueNetWorth,
+  type Interval,
   type NetWorthPoint,
+  type Valuation,
 } from "@/lib/net-worth-series"
 
 // NetWorth is the state of a valued series: loading, failed, or its points,
-// with the providers that did not answer, which explain some of its flags.
+// with the providers that did not answer, which explain some of its flags,
+// and the valuation itself, for views that value one date on its own.
 export type NetWorth =
   | { status: "pending" }
   | { status: "error"; error: unknown }
-  | { status: "success"; points: NetWorthPoint[]; currency: Currency; providerErrors: ProviderError[] }
+  | { status: "success"; points: NetWorthPoint[]; currency: Currency; providerErrors: ProviderError[]; valuation: Valuation }
 
 // useNetWorth fetches the series, then the values of the assets it holds,
 // then the rates of the currencies those and its balances are in, each on the
 // chart's dates: one request per asset and per currency whatever the range
 // (ADR 0015). Each step waits for the one before, since it names what to ask.
-export function useNetWorth(from: string, to: string, currencyId: number, chosen: ProviderChoices): NetWorth {
-  const interval = chartInterval(from, to)
+// The interval defaults to what the range calls for, and can be overridden.
+export function useNetWorth(from: string, to: string, currencyId: number, chosen: ProviderChoices, interval: Interval = chartInterval(from, to)): NetWorth {
   const series = useQuery(getNetWorthSeriesOptions({ query: { from, to } }))
   const assets = useQuery(listAssetsOptions())
   const currencies = useQuery(listCurrenciesOptions())
@@ -68,7 +71,7 @@ export function useNetWorth(from: string, to: string, currencyId: number, chosen
   const ratesByCurrency = new Map<number, ConversionRates>(
     currencyIds.map((id, n) => [id, rates[n].data as ConversionRates]),
   )
-  const points = valueNetWorth({
+  const valuation: Valuation = {
     series: series.data,
     dates: chartDates(from, to, interval),
     currencyId,
@@ -77,7 +80,8 @@ export function useNetWorth(from: string, to: string, currencyId: number, chosen
     values: valuesByAsset,
     chosen,
     rates: ratesByCurrency,
-  })
+  }
+  const points = valueNetWorth(valuation)
   const providerErrors = [...valuesByAsset.values(), ...ratesByCurrency.values()].flatMap((answer) => answer.errors)
-  return { status: "success", points, currency, providerErrors }
+  return { status: "success", points, currency, providerErrors, valuation }
 }

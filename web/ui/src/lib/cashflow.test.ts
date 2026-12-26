@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { CurrencyFlows } from "@/api"
 
-import { cashflows, sankeyData, type CashflowNode, type CurrencyCashflow } from "./cashflow"
+import { cashflows, periodSummary, sankeyData, type CashflowNode, type CurrencyCashflow, type PeriodSummary } from "./cashflow"
 import type { CurrencyPeriod, PeriodRow } from "./period-totals"
 
 // period is a currency's category rows; the totals cashflows does not read
@@ -227,6 +227,47 @@ describe("cashflows", () => {
   for (const { name, periods, flows, want } of cases) {
     it(name, () => {
       expect(cashflows(periods, flows)).toEqual(want)
+    })
+  }
+})
+
+describe("periodSummary", () => {
+  const summary = (income: string, expenses: string, net: string): CurrencyPeriod => ({ currencyCode: "EUR", income, expenses, net, rows: [] })
+  const cases: { name: string; period: CurrencyPeriod; cashflow?: CurrencyCashflow; want: PeriodSummary }[] = [
+    {
+      name: "saved plus invested over income",
+      period: summary("3000", "1400", "1600"),
+      cashflow: { currencyCode: "EUR", sources: [], targets: [node("saved", "Saved", "1100"), node("invested", "Invested", "500")], total: "1600", gainUnknown: false },
+      want: { income: "3000", expenses: "1400", net: "1600", savingsRate: "53.33" },
+    },
+    {
+      name: "drawing on savings or selling investments counts negative",
+      period: summary("200", "300", "-100"),
+      cashflow: {
+        currencyCode: "EUR",
+        sources: [node("fromSavings", "From savings", "100"), node("fromInvestments", "From investments", "50")],
+        targets: [],
+        total: "150",
+        gainUnknown: false,
+      },
+      want: { income: "200", expenses: "300", net: "-100", savingsRate: "-75" },
+    },
+    {
+      name: "without a cashflow everything left over counts as saved",
+      period: summary("1000", "400", "600"),
+      want: { income: "1000", expenses: "400", net: "600", savingsRate: "60" },
+    },
+    {
+      name: "no income, no rate",
+      period: summary("0", "50", "-50"),
+      cashflow: { currencyCode: "EUR", sources: [node("fromSavings", "From savings", "50")], targets: [], total: "50", gainUnknown: false },
+      want: { income: "0", expenses: "50", net: "-50", savingsRate: undefined },
+    },
+  ]
+
+  for (const { name, period, cashflow, want } of cases) {
+    it(name, () => {
+      expect(periodSummary(period, cashflow)).toEqual(want)
     })
   }
 })
