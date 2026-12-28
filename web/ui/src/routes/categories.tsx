@@ -156,8 +156,8 @@ function CategoryMenu({ category, onAction }: { category: Category; onAction: (a
       <DropdownMenuContent align="end">
         {!category.closed && (
           <>
-            <DropdownMenuItem onSelect={() => onAction({ kind: "add-subcategory", category })}>
-              Add subcategory
+            <DropdownMenuItem onSelect={() => onAction({ kind: "add-subcategory", category })} className="whitespace-nowrap">
+              Add Subcategory
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => onAction({ kind: "rename", category })}>Rename</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => onAction({ kind: "move", category })}>Move</DropdownMenuItem>
