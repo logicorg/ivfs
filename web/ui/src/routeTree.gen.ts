@@ -14,6 +14,7 @@ import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as CashflowRouteImport } from './routes/cashflow'
 import { Route as CategoriesRouteImport } from './routes/categories'
 import { Route as CurrenciesRouteImport } from './routes/currencies'
+import { Route as EntryFlowPocRouteImport } from './routes/entry-flow-poc'
 import { Route as InvestmentsRouteImport } from './routes/investments'
 import { Route as NetWorthRouteImport } from './routes/net-worth'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -53,6 +54,11 @@ const CategoriesRoute = CategoriesRouteImport.update({
 const CurrenciesRoute = CurrenciesRouteImport.update({
   id: '/currencies',
   path: '/currencies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntryFlowPocRoute = EntryFlowPocRouteImport.update({
+  id: '/entry-flow-poc',
+  path: '/entry-flow-poc',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InvestmentsRoute = InvestmentsRouteImport.update({
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/cashflow': typeof CashflowRoute
   '/categories': typeof CategoriesRoute
   '/currencies': typeof CurrenciesRoute
+  '/entry-flow-poc': typeof EntryFlowPocRoute
   '/investments': typeof InvestmentsRoute
   '/net-worth': typeof NetWorthRoute
   '/settings': typeof SettingsRoute
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   '/cashflow': typeof CashflowRoute
   '/categories': typeof CategoriesRoute
   '/currencies': typeof CurrenciesRoute
+  '/entry-flow-poc': typeof EntryFlowPocRoute
   '/investments': typeof InvestmentsRoute
   '/net-worth': typeof NetWorthRoute
   '/settings': typeof SettingsRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/cashflow': typeof CashflowRoute
   '/categories': typeof CategoriesRoute
   '/currencies': typeof CurrenciesRoute
+  '/entry-flow-poc': typeof EntryFlowPocRoute
   '/investments': typeof InvestmentsRoute
   '/net-worth': typeof NetWorthRoute
   '/settings': typeof SettingsRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/cashflow'
     | '/categories'
     | '/currencies'
+    | '/entry-flow-poc'
     | '/investments'
     | '/net-worth'
     | '/settings'
@@ -229,6 +239,7 @@ export interface FileRouteTypes {
     | '/cashflow'
     | '/categories'
     | '/currencies'
+    | '/entry-flow-poc'
     | '/investments'
     | '/net-worth'
     | '/settings'
@@ -251,6 +262,7 @@ export interface FileRouteTypes {
     | '/cashflow'
     | '/categories'
     | '/currencies'
+    | '/entry-flow-poc'
     | '/investments'
     | '/net-worth'
     | '/settings'
@@ -274,6 +286,7 @@ export interface RootRouteChildren {
   CashflowRoute: typeof CashflowRoute
   CategoriesRoute: typeof CategoriesRoute
   CurrenciesRoute: typeof CurrenciesRoute
+  EntryFlowPocRoute: typeof EntryFlowPocRoute
   InvestmentsRoute: typeof InvestmentsRoute
   NetWorthRoute: typeof NetWorthRoute
   SettingsRoute: typeof SettingsRoute
@@ -326,6 +339,13 @@ declare module '@tanstack/react-router' {
       path: '/currencies'
       fullPath: '/currencies'
       preLoaderRoute: typeof CurrenciesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entry-flow-poc': {
+      id: '/entry-flow-poc'
+      path: '/entry-flow-poc'
+      fullPath: '/entry-flow-poc'
+      preLoaderRoute: typeof EntryFlowPocRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/investments': {
@@ -442,6 +462,7 @@ const rootRouteChildren: RootRouteChildren = {
   CashflowRoute: CashflowRoute,
   CategoriesRoute: CategoriesRoute,
   CurrenciesRoute: CurrenciesRoute,
+  EntryFlowPocRoute: EntryFlowPocRoute,
   InvestmentsRoute: InvestmentsRoute,
   NetWorthRoute: NetWorthRoute,
   SettingsRoute: SettingsRoute,
