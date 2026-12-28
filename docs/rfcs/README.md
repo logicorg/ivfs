@@ -15,3 +15,4 @@ not lost.
 | [0003](0003-deleting-journal-entries.md) | Deleting journal entries | Accepted as [ADR 0011](../adrs/0011-deleting-journal-entries.md) |
 | [0004](0004-deleting-accounts.md) | Deleting accounts | Accepted as [ADR 0012](../adrs/0012-deleting-accounts.md) |
 | [0005](0005-negative-holdings.md) | Holdings that go negative | Accepted as [ADR 0010](../adrs/0010-negative-holdings.md) |
+| [0006](0006-statement-ingestion.md) | Statement ingestion: from an uploaded CSV to an accepted plan of transactions | Under discussion |
