@@ -36,7 +36,7 @@ export const Route = createFileRoute("/categories")({
 })
 
 // An Action is what a category's menu opened, on which category.
-type Action = { kind: "rename" | "move" | "close" | "delete"; category: Category }
+type Action = { kind: "rename" | "move" | "close" | "delete" | "add-subcategory"; category: Category }
 
 function Categories() {
   const { includeClosed } = Route.useSearch()
@@ -88,6 +88,12 @@ function Categories() {
       )}
 
       <CreateCategoryDialog open={creating} onOpenChange={setCreating} categories={all} />
+      <CreateCategoryDialog
+        open={action?.kind === "add-subcategory"}
+        onOpenChange={closeDialog}
+        categories={all}
+        parent={dialogCategory("add-subcategory") ?? undefined}
+      />
       <RenameCategoryDialog category={dialogCategory("rename")} onOpenChange={closeDialog} />
       <MoveCategoryDialog category={dialogCategory("move")} categories={all} onOpenChange={closeDialog} />
       <CloseCategoryDialog category={dialogCategory("close")} onOpenChange={closeDialog} />
@@ -150,6 +156,9 @@ function CategoryMenu({ category, onAction }: { category: Category; onAction: (a
       <DropdownMenuContent align="end">
         {!category.closed && (
           <>
+            <DropdownMenuItem onSelect={() => onAction({ kind: "add-subcategory", category })} className="whitespace-nowrap">
+              Add Subcategory
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => onAction({ kind: "rename", category })}>Rename</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => onAction({ kind: "move", category })}>Move</DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onSelect={() => onAction({ kind: "close", category })}>

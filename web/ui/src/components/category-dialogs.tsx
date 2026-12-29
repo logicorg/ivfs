@@ -70,28 +70,39 @@ type CreateCategoryDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   categories: Category[]
+  // parent presets the new category under it, as from its three dots menu.
+  parent?: Category
 }
 
 // CreateCategoryDialog adds a category. Adding one whose name exists under
 // the same parent finds that category instead (ADR 0005).
-export function CreateCategoryDialog({ open, onOpenChange, categories }: CreateCategoryDialogProps) {
+export function CreateCategoryDialog({ open, onOpenChange, categories, parent }: CreateCategoryDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add a category</DialogTitle>
+          <DialogTitle>{parent ? `Add a subcategory under ${parent.name}` : "Add a category"}</DialogTitle>
           <DialogDescription>Its kind cannot change. It takes entries in any currency.</DialogDescription>
         </DialogHeader>
-        <CreateCategoryForm categories={categories} onDone={() => onOpenChange(false)} />
+        {/* Keyed so a parent chosen for one dialog is not kept for the next. */}
+        <CreateCategoryForm key={parent?.id ?? "top"} categories={categories} parent={parent} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function CreateCategoryForm({ categories, onDone }: { categories: Category[]; onDone: () => void }) {
+function CreateCategoryForm({
+  categories,
+  parent,
+  onDone,
+}: {
+  categories: Category[]
+  parent?: Category
+  onDone: () => void
+}) {
   const form = useForm({
     resolver: zodResolver(zNewCategory),
-    defaultValues: { kind: "expense" },
+    defaultValues: { kind: parent?.kind ?? "expense", parentId: parent?.id },
   })
   const create = useMutation({ ...createCategoryMutation(), onSuccess: useCategoriesChanged(onDone) })
 
